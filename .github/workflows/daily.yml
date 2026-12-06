@@ -8,9 +8,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write # only to update the gh-pages branch that holds the built page
 
 concurrency:
   group: daily-reading
@@ -39,16 +37,13 @@ jobs:
         run: npm run litmus -- snapshot
       - name: Build the page
         run: npm run litmus -- page --out site --url "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Put the page online
+        run: |
+          cd site
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name "daily-reading"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Reading of $(date -u +%Y-%m-%d)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages
