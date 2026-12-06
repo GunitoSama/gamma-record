@@ -1,0 +1,207 @@
+// Turns raw Gamma data into the revenue-quality numbers Litmus Index publishes.
+// Everything here is plain arithmetic on data already read from the chain, so it is easy to test.
+import { BLOCKS_PER_DAY, gammaToUsd } from './units.js';
+
+const share = (part, whole) => (whole > 0n ? Number((part * 10000n) / whole) / 10000 : 0);
+const maxOf = (values) => values.reduce((top, v) => (v > top ? v : top), 0n);
+const sumOf = (values) => values.reduce((total, v) => total + v, 0n);
+
+// A "payer" is the wallet (coldkey) behind the hotkey that spent. Deposits tell us the owner;
+// history fills in owners of deposits that have since been closed.
+function ownerLookup(snapshot, events, series) {
+  const owners = new Map();
+  // Older readings still show the owner of deposits that were closed later.
+  for (const older of series) for (const d of older.deposits) owners.set(`${d.netuid}|${d.hotkey}`, d.coldkey);
+  for (const e of events) {
+    if (!e.coldkey || e.kind === 'GammaSpent') continue;
+    if (e.hotkey) owners.set(`${e.netuid}|${e.hotkey}`, e.coldkey);
+    if (e.kind === 'GammaMoved' && e.service) owners.set(`${e.netuid}|${e.service}`, e.coldkey); // the deposit it moved from
+  }
+  for (const d of snapshot.deposits) owners.set(`${d.netuid}|${d.hotkey}`, d.coldkey);
+  return (netuid, hotkey) => owners.get(`${netuid}|${hotkey}`) ?? `unknown owner of ${hotkey}`;
+}
+
+// The one-line verdict shown next to each subnet. Thresholds are judgment calls, kept in one place.
+export function readLabel(m) {
+  if (m.spentUsd < 100) return { text: 'Too early to tell', tone: 'neutral' };
+  if (m.emissionFundedSpendShare !== null && m.emissionFundedSpendShare >= 0.5) return { text: 'Mostly funded by emissions', tone: 'bad' };
+  if (m.topPayerShare >= 0.6) return { text: 'One wallet dominates', tone: 'warn' };
+  if (m.payers < 5) return { text: 'Very few payers', tone: 'warn' };
+  // If most payers are keys whose wallet we cannot see, the payer count proves nothing yet.
+  if ((m.unknownOwnerPayers ?? 0) * 2 > m.payers) return { text: 'Payer count unconfirmed', tone: 'neutral' };
+  if (m.payers >= 20 && m.topPayerShare < 0.35 && (m.repeatRate === null || m.repeatRate >= 0.4)) {
+    return { text: m.repeatRate === null ? 'Broad demand' : 'Broad, repeat demand', tone: 'good' };
+  }
+  return { text: 'Mixed', tone: 'neutral' };
+}
+
+// Keep readings about a day apart, always ending on the newest one, so that two readings
+// taken on the same day are not mistaken for two days of activity.
+export function dailySeries(snapshots, minGap = Math.floor(BLOCKS_PER_DAY * 0.9)) {
+  const kept = [];
+  for (const snap of snapshots) {
+    if (kept.length === 0 || snap.block - kept.at(-1).block >= minGap) kept.push(snap);
+  }
+  const newest = snapshots.at(-1);
+  if (newest && kept.at(-1) !== newest) {
+    if (kept.length > 1) kept[kept.length - 1] = newest;
+    else kept.push(newest);
+  }
+  return kept;
+}
+
+// On how many separate readings did each payer's running total go up? Readings are a day apart,
+// so two or more means the payer paid on at least two different days.
+function activeDaysFromSeries(series, ownerOf) {
+  const days = new Map(); // "netuid|payer" -> count
+  let before = new Map();
+  for (const reading of series) {
+    const now = new Map();
+    for (const s of reading.spent) {
+      const key = `${s.netuid}|${ownerOf(s.netuid, s.hotkey)}`;
+      now.set(key, (now.get(key) ?? 0n) + s.amount);
+    }
+    for (const [key, total] of now) {
+      if (total > (before.get(key) ?? 0n)) days.set(key, (days.get(key) ?? 0) + 1);
+    }
+    before = now;
+  }
+  return days;
+}
+
+// snapshot: the latest reading. events: full history if it was ever loaded (optional).
+// series: all saved readings, oldest first, about a day apart (optional).
+export function computeMetrics(snapshot, events = [], series = []) {
+  const ownerOf = ownerLookup(snapshot, events, series);
+  const hasEvents = events.length > 0;
+  const hasSeries = series.length >= 3;
+  const hasHistory = hasEvents || hasSeries;
+  const seriesDays = hasSeries ? activeDaysFromSeries(series, ownerOf) : null;
+  const netuids = new Set([...snapshot.enabled, ...snapshot.deposits.map((d) => d.netuid), ...snapshot.spent.map((s) => s.netuid), ...events.map((e) => e.netuid)]);
+
+  const subnets = [];
+  for (const netuid of [...netuids].sort((a, b) => a - b)) {
+    const spentRows = snapshot.spent.filter((s) => s.netuid === netuid);
+    const depositRows = snapshot.deposits.filter((d) => d.netuid === netuid);
+    const subnetEvents = events.filter((e) => e.netuid === netuid);
+
+    const byPayer = new Map();
+    const byService = new Map();
+    for (const s of spentRows) {
+      const payer = ownerOf(netuid, s.hotkey);
+      byPayer.set(payer, (byPayer.get(payer) ?? 0n) + s.amount);
+      byService.set(s.service, (byService.get(s.service) ?? 0n) + s.amount);
+    }
+    const spent = sumOf([...byPayer.values()]);
+
+    const m = {
+      netuid,
+      gammaEnabled: snapshot.enabled.includes(netuid),
+      spentUsd: gammaToUsd(spent),
+      payers: byPayer.size,
+      topPayerShare: share(maxOf([...byPayer.values()]), spent),
+      services: byService.size,
+      topServiceShare: share(maxOf([...byService.values()]), spent),
+      unknownOwnerPayers: [...byPayer.keys()].filter((p) => p.startsWith('unknown owner of ')).length,
+      holders: new Set(depositRows.map((d) => d.coldkey)).size,
+      outstandingUsd: gammaToUsd(sumOf(depositRows.map((d) => d.balance))),
+      // The rest needs history; null means "not known yet", never zero.
+      mintedUsd: null,
+      mints: null,
+      emissionMintedShare: null,
+      emissionFundedSpendShare: null,
+      repeatPayers: null,
+      repeatRate: null,
+    };
+
+    if (hasEvents) {
+      const ownMinted = new Map();
+      const emissionMinted = new Map();
+      const spendDays = new Map();
+      let mints = 0;
+      for (const e of subnetEvents) {
+        if (e.kind === 'GammaMinted' || e.kind === 'GammaEmissionMinted') {
+          mints += 1;
+          const bucket = e.kind === 'GammaMinted' ? ownMinted : emissionMinted;
+          bucket.set(e.coldkey, (bucket.get(e.coldkey) ?? 0n) + e.amount);
+        } else if (e.kind === 'GammaSpent') {
+          const payer = ownerOf(netuid, e.hotkey);
+          if (!spendDays.has(payer)) spendDays.set(payer, new Set());
+          spendDays.get(payer).add(Math.floor(e.block / BLOCKS_PER_DAY));
+        }
+      }
+      const own = sumOf([...ownMinted.values()]);
+      const fromEmissions = sumOf([...emissionMinted.values()]);
+      m.mintedUsd = gammaToUsd(own + fromEmissions);
+      m.mints = mints;
+      m.emissionMintedShare = share(fromEmissions, own + fromEmissions);
+
+      // How much of the spending came from wallets whose Gamma was mostly paid for by emissions.
+      let emissionFundedSpend = 0n;
+      for (const [payer, amount] of byPayer) {
+        const a = ownMinted.get(payer) ?? 0n;
+        const b = emissionMinted.get(payer) ?? 0n;
+        if (b > a) emissionFundedSpend += amount;
+      }
+      m.emissionFundedSpendShare = share(emissionFundedSpend, spent);
+
+      const repeat = [...spendDays.values()].filter((days) => days.size >= 2).length;
+      m.repeatPayers = repeat;
+      m.repeatRate = spendDays.size > 0 ? repeat / spendDays.size : null;
+    }
+
+    if (!hasEvents && hasSeries) {
+      const repeat = [...byPayer.keys()].filter((payer) => (seriesDays.get(`${netuid}|${payer}`) ?? 0) >= 2).length;
+      m.repeatPayers = repeat;
+      m.repeatRate = byPayer.size > 0 ? repeat / byPayer.size : null;
+    }
+
+    m.read = readLabel(m);
+    subnets.push(m);
+  }
+
+  subnets.sort((a, b) => b.spentUsd - a.spentUsd || a.netuid - b.netuid);
+  const allPayers = new Set(snapshot.spent.map((s) => ownerOf(s.netuid, s.hotkey)));
+  return {
+    block: snapshot.block,
+    ts: snapshot.ts,
+    hasHistory,
+    hasEvents,
+    readings: series.length,
+    totals: {
+      subnetsEnabled: snapshot.enabled.length,
+      subnetsWithSpend: subnets.filter((s) => s.spentUsd > 0).length,
+      spentUsd: subnets.reduce((t, s) => t + s.spentUsd, 0),
+      outstandingUsd: subnets.reduce((t, s) => t + s.outstandingUsd, 0),
+      payers: allPayers.size,
+      holders: new Set(snapshot.deposits.map((d) => d.coldkey)).size,
+    },
+    subnets,
+  };
+}
+
+const usd = (n) => (n === null ? '—' : `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`);
+const pct = (n) => (n === null ? '—' : `${Math.round(n * 100)}%`);
+
+export function formatReport(report) {
+  const t = report.totals;
+  const lines = [
+    `Litmus Index · block ${report.block} · ${new Date(report.ts).toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+    `Spent ${usd(t.spentUsd)} by ${t.payers} payers on ${t.subnetsWithSpend} subnets · ${t.subnetsEnabled} subnets accept Gamma · ${usd(t.outstandingUsd)} unspent in ${t.holders} wallets`,
+    report.hasHistory ? `"Came back" = paid on two or more separate days, from ${report.hasEvents ? 'the full history' : `${report.readings} daily readings`}.` : '(History not loaded yet, so "came back" shows —. Run: npm run litmus -- history)',
+    '',
+  ];
+  const cols = (cells) => (report.hasEvents ? cells : cells.filter((_, i) => i !== 5)); // the emissions column needs the full history
+  const rows = [cols(['Subnet', 'Spent', 'Payers', 'Top wallet', 'Came back', 'From emissions', 'Read'])];
+  for (const s of report.subnets) {
+    if (s.spentUsd < 0.5 && s.outstandingUsd < 0.5) continue;
+    const payers = s.unknownOwnerPayers > 0 ? `${s.payers}*` : String(s.payers);
+    rows.push(cols([`SN${s.netuid}`, usd(s.spentUsd), payers, pct(s.topPayerShare), pct(s.repeatRate), pct(s.emissionFundedSpendShare), s.read.text]));
+  }
+  const widths = rows[0].map((_, col) => Math.max(...rows.map((row) => String(row[col]).length)));
+  for (const row of rows) lines.push(row.map((cell, col) => String(cell).padEnd(widths[col])).join('  ').trimEnd());
+  if (report.subnets.some((s) => s.unknownOwnerPayers > 0)) {
+    lines.push('', '* Some payers closed their deposit, so their wallet is not known and each key is counted separately. The real number may be lower.');
+  }
+  return lines.join('\n');
+}

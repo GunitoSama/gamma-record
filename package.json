@@ -1,0 +1,17 @@
+{
+  "name": "gamma-record",
+  "version": "0.1.0",
+  "description": "An independent daily record of who really pays for Bittensor services in Gamma.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "litmus": "node --disable-warning=ExperimentalWarning src/litmus/cli.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "dependencies": {
+    "@polkadot/api": "17.0.2"
+  }
+}
