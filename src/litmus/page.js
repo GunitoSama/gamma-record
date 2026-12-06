@@ -1,0 +1,284 @@
+// Builds the public Litmus Index site from a report: a page for people (index.html),
+// the same numbers for programs and AI agents (feed.json), and a plain guide for AI readers (llms.txt).
+// Only totals are published. No wallet addresses appear anywhere in the output.
+import { gammaToUsd } from './units.js';
+
+// Names for the subnets seen so far. A subnet not listed here is shown by number only.
+export const SUBNET_NAMES = { 24: null, 28: 'SayGM', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 117: 'everyframe' };
+
+// The chain only began keeping a running total of spending on this date.
+export const COUNTING_SINCE = '2026-11-19';
+
+const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const usd = (n) => (n === null || n === undefined ? '—' : `$${Math.round(n).toLocaleString('en-US')}`);
+const pct = (n) => (n === null || n === undefined ? '—' : `${Math.round(n * 100)}%`);
+const day = (ts) => new Date(ts).toISOString().slice(0, 10);
+const label = (netuid) => (SUBNET_NAMES[netuid] ? `SN${netuid} ${SUBNET_NAMES[netuid]}` : `SN${netuid}`);
+
+// Total spent to date at each daily reading.
+export function spendTrend(series) {
+  return series.map((snap) => ({ date: day(snap.ts), spentUsd: Math.round(snap.spent.reduce((t, row) => t + gammaToUsd(row.amount), 0)) }));
+}
+
+// Spent to date on one subnet at each daily reading.
+export function subnetTrend(series, netuid) {
+  return series.map((snap) => ({ date: day(snap.ts), spentUsd: Math.round(snap.spent.filter((row) => row.netuid === netuid).reduce((t, row) => t + gammaToUsd(row.amount), 0)) }));
+}
+
+// What changed over the last seven daily readings, in plain sentences. Empty until there is a week of readings.
+export function weeklyFindings(feed, series) {
+  if (series.length < 8) return [];
+  const then = series.at(-8);
+  const before = new Map();
+  for (const row of then.spent) before.set(row.netuid, (before.get(row.netuid) ?? 0) + gammaToUsd(row.amount));
+  const totalBefore = [...before.values()].reduce((t, v) => t + v, 0);
+  const added = feed.totals.spentUsd - totalBefore;
+  const lines = [`$${Math.round(added).toLocaleString('en-US')} was spent in the last 7 days, bringing the total to $${feed.totals.spentUsd.toLocaleString('en-US')}.`];
+  const movers = feed.subnets
+    .map((s) => ({ s, gain: s.spentUsd - (before.get(s.netuid) ?? 0) }))
+    .filter((m) => m.gain >= 1)
+    .sort((a, b) => b.gain - a.gain);
+  if (movers.length > 0 && added > 0) {
+    const top = movers[0];
+    lines.push(`${label(top.s.netuid)} took in the most: $${Math.round(top.gain).toLocaleString('en-US')}, or ${Math.round((top.gain / added) * 100)}% of the week's spending.`);
+    const rest = movers.slice(1, 4).map((m) => `${label(m.s.netuid)} +$${Math.round(m.gain).toLocaleString('en-US')}`);
+    if (rest.length > 0) lines.push(`Next: ${rest.join(', ')}.`);
+  }
+  const fresh = feed.subnets.filter((s) => s.spentUsd >= 1 && (before.get(s.netuid) ?? 0) < 1);
+  if (fresh.length > 0) lines.push(`First spending seen this week on ${fresh.map((s) => label(s.netuid)).join(', ')}.`);
+  const quiet = feed.subnets.filter((s) => (before.get(s.netuid) ?? 0) >= 100 && s.spentUsd - (before.get(s.netuid) ?? 0) < 1);
+  if (quiet.length > 0) lines.push(`No new spending this week on ${quiet.map((s) => label(s.netuid)).join(', ')}.`);
+  return lines;
+}
+
+export function buildFeed(report, series = []) {
+  return {
+    name: 'Litmus Index',
+    description: 'Who really pays for Bittensor services in Gamma: spending, number of paying wallets, concentration and repeat buyers per subnet. Read directly from the public chain.',
+    updated: new Date(report.ts).toISOString(),
+    block: report.block,
+    countingSince: COUNTING_SINCE,
+    caveats: [
+      `Spending before ${COUNTING_SINCE} is not included, because the chain did not keep a running total until then.`,
+      'A paying wallet is not always one customer: a service can pay on behalf of many customers.',
+      'payersUnconfirmed = true means some payers closed their deposit, so the count may be too high.',
+    ],
+    totals: {
+      spentUsd: Math.round(report.totals.spentUsd),
+      payers: report.totals.payers,
+      subnetsWithSpend: report.totals.subnetsWithSpend,
+      subnetsAcceptingGamma: report.totals.subnetsEnabled,
+      unspentUsd: Math.round(report.totals.outstandingUsd),
+      walletsHoldingGamma: report.totals.holders,
+    },
+    subnets: report.subnets
+      .filter((s) => s.spentUsd >= 0.5 || s.outstandingUsd >= 0.5)
+      .map((s) => ({
+        netuid: s.netuid,
+        name: SUBNET_NAMES[s.netuid] ?? null,
+        spentUsd: Math.round(s.spentUsd),
+        shareOfAllSpend: report.totals.spentUsd > 0 ? Number((s.spentUsd / report.totals.spentUsd).toFixed(4)) : null,
+        payers: s.payers,
+        payersUnconfirmed: s.unknownOwnerPayers > 0,
+        topWalletShare: s.topPayerShare === null ? null : Number(s.topPayerShare.toFixed(4)),
+        repeatPayerShare: s.repeatRate === null ? null : Number(s.repeatRate.toFixed(4)),
+        unspentUsd: Math.round(s.outstandingUsd),
+        read: s.read.text,
+      })),
+    trend: spendTrend(series),
+  };
+}
+
+function withFindings(feed, series) {
+  return { ...feed, thisWeek: weeklyFindings(feed, series) };
+}
+
+export function buildLlmsTxt(feed, baseUrl = '') {
+  const top = feed.subnets.slice(0, 5).map((s) => `- SN${s.netuid}${s.name ? ` ${s.name}` : ''}: $${s.spentUsd.toLocaleString('en-US')} from ${s.payers} paying wallets, ${s.read}`);
+  return [
+    '# Litmus Index',
+    '',
+    '> An independent record of who really pays for Bittensor subnet services in Gamma (USD-pegged credits). Numbers are read from the public Bittensor chain once a day. Litmus Index holds no stake in any subnet.',
+    '',
+    `Updated ${feed.updated.slice(0, 10)} at block ${feed.block}. All data as JSON: ${baseUrl}/feed.json`,
+    '',
+    '## What each field means',
+    '- spentUsd: Gamma spent on the subnet\'s services, in US dollars, since ' + feed.countingSince,
+    '- payers: distinct owner wallets that spent',
+    '- topWalletShare: share of the spending that came from the single largest wallet (high = one customer dominates)',
+    '- repeatPayerShare: share of payers whose spending rose on two or more separate days (high = customers come back)',
+    '- read: a one-line plain summary of the pattern',
+    '',
+    '## Right now',
+    `- Total: $${feed.totals.spentUsd.toLocaleString('en-US')} spent by ${feed.totals.payers} wallets across ${feed.totals.subnetsWithSpend} subnets`,
+    ...top,
+    '',
+    '## Limits to state when quoting',
+    ...feed.caveats.map((c) => `- ${c}`),
+    '',
+  ].join('\n');
+}
+
+const STYLE = `<style>
+  :root { --bg:#fbfaf7; --ink:#1c1b19; --soft:#6b675f; --line:#e3dfd6; --accent:#b4321f; --card:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151412; --ink:#ece8df; --soft:#a09a8e; --line:#2e2c28; --accent:#ef7b63; --card:#1d1c19; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 30px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h1 em { color: var(--accent); font-style: normal; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p { margin: 8px 0; max-width: 68ch; }
+  .soft, small { color: var(--soft); }
+  .tiles { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin: 24px 0; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .tile b { display:block; font-size:24px; font-variant-numeric: tabular-nums; }
+  .scroll { overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+  table { border-collapse:collapse; width:100%; min-width:680px; font-size:15px; }
+  th, td { padding:10px 12px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
+  tr:last-child th, tr:last-child td { border-bottom:0; }
+  thead th { font-size:13px; color:var(--soft); font-weight:600; }
+  .n { text-align:right; font-variant-numeric: tabular-nums; }
+  .trend { display:flex; align-items:flex-end; gap:3px; height:120px; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+  .trend span { flex:1; background:var(--accent); border-radius:2px 2px 0 0; min-width:3px; }
+  a { color: var(--accent); }
+  li { margin: 4px 0; max-width: 68ch; }
+</style>`;
+
+const trendBars = (trend) => {
+  const peak = Math.max(1, ...trend.map((p) => p.spentUsd));
+  return trend.map((p) => `<span title="${p.date}: ${usd(p.spentUsd)}" style="height:${Math.max(1, Math.round((p.spentUsd / peak) * 100))}%"></span>`).join('');
+};
+
+export function buildHtml(feed) {
+  const rows = feed.subnets.filter((s) => s.spentUsd > 0).map((s) => `
+        <tr>
+          <th scope="row"><a href="sn/${s.netuid}.html">${esc(label(s.netuid))}</a></th>
+          <td class="n">${usd(s.spentUsd)}</td>
+          <td class="n">${pct(s.shareOfAllSpend)}</td>
+          <td class="n">${s.payers}${s.payersUnconfirmed ? '*' : ''}</td>
+          <td class="n">${pct(s.topWalletShare)}</td>
+          <td class="n">${pct(s.repeatPayerShare)}</td>
+          <td>${esc(s.read)}</td>
+        </tr>`).join('');
+  const bars = trendBars(feed.trend);
+  const t = feed.totals;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Litmus Index: who really pays on Bittensor</title>
+<meta name="description" content="An independent daily record of real Gamma spending on Bittensor subnets: paying wallets, concentration and repeat buyers.">
+<link rel="alternate" type="application/json" href="feed.json">
+${STYLE}
+</head>
+<body>
+<main>
+  <h1>Litmus <em>Index</em></h1>
+  <p class="soft">Who really pays on Bittensor. An independent record of Gamma spending, read from the public chain every day.</p>
+  <p><small>Updated ${esc(feed.updated.slice(0, 16).replace('T', ' '))} UTC · block ${feed.block}</small></p>
+
+  <div class="tiles">
+    <div class="tile"><b>${usd(t.spentUsd)}</b><small>spent since ${esc(feed.countingSince)}</small></div>
+    <div class="tile"><b>${t.payers}</b><small>paying wallets</small></div>
+    <div class="tile"><b>${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}</b><small>Gamma subnets with any spending</small></div>
+    <div class="tile"><b>${usd(t.unspentUsd)}</b><small>bought but not yet spent</small></div>
+  </div>
+${(feed.thisWeek ?? []).length > 0 ? `
+  <h2>This week</h2>
+  <ul>
+    ${feed.thisWeek.map((line) => `<li>${esc(line)}</li>`).join('\n    ')}
+  </ul>` : ''}
+
+  <h2>By subnet</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Subnet</th><th class="n">Spent</th><th class="n">Share of all</th><th class="n">Paying wallets</th><th class="n">Top wallet</th><th class="n">Came back</th><th>Read</th></tr></thead>
+      <tbody>${rows}
+      </tbody>
+    </table>
+  </div>
+  <p><small><b>Top wallet</b> is the share of a subnet's spending that came from its single largest payer. <b>Came back</b> is the share of payers who spent on two or more separate days.${feed.subnets.some((s) => s.payersUnconfirmed) ? ' * Some payers closed their deposit, so the count may be too high.' : ''}</small></p>
+${feed.trend.length > 1 ? `
+  <h2>Total spent to date</h2>
+  <div class="trend" role="img" aria-label="Total Gamma spent to date, one bar per day, from ${esc(feed.trend[0].date)} (${usd(feed.trend[0].spentUsd)}) to ${esc(feed.trend.at(-1).date)} (${usd(feed.trend.at(-1).spentUsd)})">${bars}</div>
+  <p><small>${esc(feed.trend[0].date)} to ${esc(feed.trend.at(-1).date)}, one bar per day.</small></p>` : ''}
+
+  <h2>How to read this</h2>
+  <ul>
+    <li>Every number comes from the public Bittensor chain. Anyone can check it.</li>
+    ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c)}</li>`).join('\n    ')}
+    <li>Litmus Index holds no stake in any subnet listed here and takes no payment from them.</li>
+  </ul>
+
+  <h2>For programs and AI agents</h2>
+  <p>The same numbers are available as <a href="feed.json">feed.json</a>, with a plain-text guide at <a href="llms.txt">llms.txt</a>. Free to use with a mention of Litmus Index.</p>
+</main>
+</body>
+</html>
+`;
+}
+
+export function buildSubnetHtml(feed, s, trend) {
+  const name = label(s.netuid);
+  const facts = [
+    `${usd(s.spentUsd)} has been spent on ${name} in Gamma since ${feed.countingSince}, which is ${pct(s.shareOfAllSpend)} of all Gamma spending on Bittensor.`,
+    `${s.payers}${s.payersUnconfirmed ? ' or fewer' : ''} wallets have paid.${s.topWalletShare !== null ? ` The largest one accounts for ${pct(s.topWalletShare)} of the spending.` : ''}`,
+    s.repeatPayerShare !== null ? `${pct(s.repeatPayerShare)} of paying wallets spent on two or more separate days.` : null,
+    `${usd(s.unspentUsd)} of Gamma has been bought for this subnet and not yet spent.`,
+  ].filter(Boolean);
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(name)}: who pays in Gamma · Litmus Index</title>
+<meta name="description" content="${esc(name)} on Bittensor: ${usd(s.spentUsd)} of Gamma spent by ${s.payers} paying wallets. ${esc(s.read)}.">
+${STYLE}
+</head>
+<body>
+<main>
+  <p><small><a href="../index.html">Litmus Index</a> · all subnets</small></p>
+  <h1>${esc(name)}</h1>
+  <p class="soft">Who pays for this subnet's services in Gamma. Read from the public Bittensor chain.</p>
+  <p><small>Updated ${esc(feed.updated.slice(0, 16).replace('T', ' '))} UTC · block ${feed.block}</small></p>
+
+  <div class="tiles">
+    <div class="tile"><b>${usd(s.spentUsd)}</b><small>spent since ${esc(feed.countingSince)}</small></div>
+    <div class="tile"><b>${s.payers}${s.payersUnconfirmed ? '*' : ''}</b><small>paying wallets</small></div>
+    <div class="tile"><b>${pct(s.topWalletShare)}</b><small>from the largest wallet</small></div>
+    <div class="tile"><b>${pct(s.repeatPayerShare)}</b><small>of payers came back</small></div>
+  </div>
+
+  <h2>Read: ${esc(s.read)}</h2>
+  <ul>
+    ${facts.map((f) => `<li>${esc(f)}</li>`).join('\n    ')}
+  </ul>
+${trend.length > 1 ? `
+  <h2>Spent to date</h2>
+  <div class="trend" role="img" aria-label="Gamma spent to date on ${esc(name)}, one bar per day, reaching ${usd(trend.at(-1).spentUsd)} on ${esc(trend.at(-1).date)}">${trendBars(trend)}</div>
+  <p><small>${esc(trend[0].date)} to ${esc(trend.at(-1).date)}, one bar per day.</small></p>` : ''}
+
+  <h2>Limits</h2>
+  <ul>
+    ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c)}</li>`).join('\n    ')}${s.payersUnconfirmed ? '\n    <li>* Some payers closed their deposit, so the number of paying wallets may be too high.</li>' : ''}
+    <li>Run this subnet and see something wrong? Tell us and it will be corrected in public.</li>
+  </ul>
+</main>
+</body>
+</html>
+`;
+}
+
+export function buildSite(report, series = [], { baseUrl = '' } = {}) {
+  const feed = withFindings(buildFeed(report, series), series);
+  const pages = {};
+  for (const s of feed.subnets.filter((x) => x.spentUsd > 0)) pages[`sn/${s.netuid}.html`] = buildSubnetHtml(feed, s, subnetTrend(series, s.netuid));
+  return {
+    ...pages,
+    'index.html': buildHtml(feed),
+    'feed.json': `${JSON.stringify(feed, null, 2)}\n`,
+    'llms.txt': buildLlmsTxt(feed, baseUrl),
+  };
+}

@@ -1,0 +1,325 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { normalizeDeposit, normalizeEvent, normalizeSpent, scanEvents, snapshot, withRetry } from '../src/litmus/chain.js';
+import { run } from '../src/litmus/cli.js';
+import { computeMetrics, dailySeries, formatReport, readLabel } from '../src/litmus/metrics.js';
+import { buildSite } from '../src/litmus/page.js';
+import { openLitmusStore } from '../src/litmus/store.js';
+import { gammaToUsd, pick, toBig } from '../src/litmus/units.js';
+
+const USD = 1_000_000_000n;
+
+// Stand-ins shaped like what the chain library returns.
+const codec = (json) => ({ toJSON: () => json, toString: () => String(json) });
+const key = (...args) => ({ args: args.map(codec) });
+const chainEvent = (method, fields) => ({
+  section: 'subtensorModule',
+  method,
+  data: Object.assign(Object.values(fields).map(codec), { names: Object.keys(fields) }),
+});
+
+function fakeApi({ block = 9_653_000, deposits = [], spent = [], enabled = [], eventsByBlock = {}, past = {} } = {}) {
+  const storage = (d, sp, en) => ({
+    gammaDeposits: { entries: async () => d.map((x) => [key(x.netuid, x.hotkey), codec({ coldkey: x.coldkey, balance: x.balance, dailySpendCap: null })]) },
+    gammaSpent: { entries: async () => sp.map((x) => [key(x.netuid, x.service, x.hotkey), codec(x.amount)]) },
+    subnetGammaEnabled: { entries: async () => en.map(([netuid, on]) => [key(netuid), codec(on)]) },
+  });
+  const at = {
+    query: {
+      subtensorModule: {
+        gammaDeposits: { entries: async () => deposits.map((d) => [key(d.netuid, d.hotkey), codec({ coldkey: d.coldkey, balance: d.balance, dailySpendCap: null })]) },
+        gammaSpent: { entries: async () => spent.map((s) => [key(s.netuid, s.service, s.hotkey), codec(s.amount)]) },
+        subnetGammaEnabled: { entries: async () => enabled.map(([netuid, on]) => [key(netuid), codec(on)]) },
+      },
+      timestamp: { now: async () => codec(1796470000000) },
+    },
+  };
+  const atBlock = (n) => ({
+    query: {
+      // A past block has Gamma storage only if the test supplied a reading for it.
+      subtensorModule: past[n] ? storage(past[n].deposits, past[n].spent, past[n].enabled ?? []) : { somethingElse: {} },
+      timestamp: { now: async () => codec(1794000000000 + n) },
+      system: { events: async () => (eventsByBlock[n] ?? []).map((event) => ({ event })) },
+    },
+  });
+  return {
+    rpc: {
+      chain: {
+        getFinalizedHead: async () => '0xhead',
+        getHeader: async (hash) => ({ number: codec(hash === '0xhead' ? block : Number(String(hash).slice(2))) }),
+        getBlockHash: async (n) => `0x${n}`,
+      },
+    },
+    at: async (hash) => (hash === '0xhead' ? at : atBlock(Number(hash.slice(2)))),
+    disconnect: async () => {},
+  };
+}
+
+test('amounts are read exactly, whatever form the chain library uses', () => {
+  assert.equal(toBig(5), 5n);
+  assert.equal(toBig('1,500,000,000'), 1_500_000_000n);
+  assert.equal(toBig('0x3b9aca00'), 1_000_000_000n);
+  assert.equal(toBig(null), 0n);
+  assert.equal(gammaToUsd(2_500_000_000n), 2.5);
+  assert.equal(pick({ dailySpendCap: 7 }, 'daily_spend_cap'), 7);
+  assert.equal(pick({ daily_spend_cap: 7 }, 'dailySpendCap'), 7);
+});
+
+test('raw chain entries become plain rows', () => {
+  assert.deepEqual(normalizeDeposit(key(51, '5Hot').args, codec({ coldkey: '5Cold', balance: '0x3b9aca00' })), { netuid: 51, hotkey: '5Hot', coldkey: '5Cold', balance: USD });
+  assert.equal(normalizeDeposit(key(51, '5Hot').args, codec(null)), null);
+  assert.deepEqual(normalizeSpent(key(51, '5Svc', '5Hot').args, codec(42)), { netuid: 51, service: '5Svc', hotkey: '5Hot', amount: 42n });
+});
+
+test('gamma events are recognised and other events ignored', () => {
+  const minted = normalizeEvent(chainEvent('GammaMinted', { netuid: 51, coldkey: '5C', hotkey: '5H', daily_spend_cap: null, tao: 10, alpha: 20, value: 10, gamma: 5_000_000_000 }), 100);
+  assert.equal(minted.kind, 'GammaMinted');
+  assert.equal(minted.coldkey, '5C');
+  assert.equal(minted.amount, 5n * USD);
+
+  // Emission-funded gamma is credited on the target subnet, and we keep where the money came from.
+  const emission = normalizeEvent(chainEvent('GammaEmissionMinted', { netuid: 44, target: 51, coldkey: '5C', hotkey: '5H', alpha_sold: 1, tao: 1, alpha: 1, value: 1, gamma: 2_000_000_000 }), 101);
+  assert.equal(emission.netuid, 51);
+  assert.equal(emission.source_netuid, 44);
+
+  const spentEvent = normalizeEvent(chainEvent('GammaSpent', { netuid: 51, hotkey: '5H', service: '5S', amount: 1_000_000_000 }), 102);
+  assert.deepEqual([spentEvent.hotkey, spentEvent.service, spentEvent.amount], ['5H', '5S', USD]);
+
+  assert.equal(normalizeEvent({ section: 'balances', method: 'Transfer', data: [] }, 1), null);
+  assert.equal(normalizeEvent(chainEvent('StakeAdded', { netuid: 1 }), 1), null);
+});
+
+test('snapshot reads deposits, spending and which subnets accept gamma', async () => {
+  const api = fakeApi({
+    deposits: [{ netuid: 51, hotkey: '5H1', coldkey: '5C1', balance: 3_000_000_000 }],
+    spent: [{ netuid: 51, service: '5S', hotkey: '5H1', amount: 7_000_000_000 }, { netuid: 51, service: '5S', hotkey: '5H2', amount: 0 }],
+    enabled: [[51, true], [64, true], [3, false]],
+  });
+  const snap = await snapshot(api);
+  assert.equal(snap.block, 9_653_000);
+  assert.deepEqual(snap.enabled, [51, 64]);
+  assert.equal(snap.deposits.length, 1);
+  assert.equal(snap.spent.length, 1, 'zero spending rows are dropped');
+});
+
+test('a chain without gamma storage gives a clear message', async () => {
+  const api = fakeApi();
+  const at = await api.at('0xhead');
+  delete at.query.subtensorModule.gammaSpent;
+  await assert.rejects(() => snapshot(api), /Storage "gammaSpent" not found.*gammaDeposits/);
+});
+
+// Three subnets with different revenue quality.
+function scenario() {
+  const deposits = [];
+  const spent = [];
+  const events = [];
+  // SN51: 24 separate wallets, each spending $100 on two different days.
+  for (let i = 0; i < 24; i += 1) {
+    deposits.push({ netuid: 51, hotkey: `h51-${i}`, coldkey: `c51-${i}`, balance: 10n * USD });
+    spent.push({ netuid: 51, service: 'svc51', hotkey: `h51-${i}`, amount: 100n * USD });
+    events.push({ block: 9_470_000, kind: 'GammaMinted', netuid: 51, coldkey: `c51-${i}`, hotkey: `h51-${i}`, service: null, amount: 110n * USD, source_netuid: null, tao: 1n });
+    events.push({ block: 9_470_100, kind: 'GammaSpent', netuid: 51, coldkey: null, hotkey: `h51-${i}`, service: 'svc51', amount: 50n * USD, source_netuid: null, tao: 0n });
+    events.push({ block: 9_490_000, kind: 'GammaSpent', netuid: 51, coldkey: null, hotkey: `h51-${i}`, service: 'svc51', amount: 50n * USD, source_netuid: null, tao: 0n });
+  }
+  // SN80: one wallet with two hotkeys is 95% of spending.
+  deposits.push({ netuid: 80, hotkey: 'h80-a', coldkey: 'whale', balance: 0n }, { netuid: 80, hotkey: 'h80-b', coldkey: 'whale', balance: 0n }, { netuid: 80, hotkey: 'h80-c', coldkey: 'small', balance: 0n });
+  spent.push({ netuid: 80, service: 'svc80', hotkey: 'h80-a', amount: 500n * USD }, { netuid: 80, service: 'svc80', hotkey: 'h80-b', amount: 450n * USD }, { netuid: 80, service: 'svc80', hotkey: 'h80-c', amount: 50n * USD });
+  events.push({ block: 9_480_000, kind: 'GammaMinted', netuid: 80, coldkey: 'whale', hotkey: 'h80-a', service: null, amount: 950n * USD, source_netuid: null, tao: 1n });
+  events.push({ block: 9_480_001, kind: 'GammaSpent', netuid: 80, coldkey: null, hotkey: 'h80-a', service: 'svc80', amount: 500n * USD, source_netuid: null, tao: 0n });
+  // SN22: all spending comes from a wallet whose gamma was paid for by another subnet's emissions.
+  deposits.push({ netuid: 22, hotkey: 'h22', coldkey: 'insider', balance: 0n });
+  spent.push({ netuid: 22, service: 'svc22', hotkey: 'h22', amount: 300n * USD });
+  events.push({ block: 9_481_000, kind: 'GammaEmissionMinted', netuid: 22, coldkey: 'insider', hotkey: 'h22', service: null, amount: 300n * USD, source_netuid: 44, tao: 0n });
+  events.push({ block: 9_481_001, kind: 'GammaSpent', netuid: 22, coldkey: null, hotkey: 'h22', service: 'svc22', amount: 300n * USD, source_netuid: null, tao: 0n });
+  return { snap: { block: 9_653_000, hash: '0xhead', ts: 1796470000000, enabled: [22, 51, 64, 80], deposits, spent }, events };
+}
+
+test('revenue quality separates broad demand, one dominant wallet and emission-funded spending', () => {
+  const { snap, events } = scenario();
+  const report = computeMetrics(snap, events);
+  const sn = Object.fromEntries(report.subnets.map((s) => [s.netuid, s]));
+
+  assert.equal(sn[51].spentUsd, 2400);
+  assert.equal(sn[51].payers, 24);
+  assert.equal(sn[51].repeatRate, 1);
+  assert.equal(sn[51].read.text, 'Broad, repeat demand');
+
+  assert.equal(sn[80].payers, 2, 'two hotkeys of one wallet count as one payer');
+  assert.equal(sn[80].topPayerShare, 0.95);
+  assert.equal(sn[80].read.text, 'One wallet dominates');
+
+  assert.equal(sn[22].emissionFundedSpendShare, 1);
+  assert.equal(sn[22].read.text, 'Mostly funded by emissions');
+
+  assert.equal(sn[64].spentUsd, 0);
+  assert.equal(sn[64].read.text, 'Too early to tell');
+
+  assert.equal(report.totals.spentUsd, 3700);
+  assert.equal(report.totals.payers, 27);
+  assert.equal(report.subnets[0].netuid, 51, 'sorted by spending');
+});
+
+test('without history, the history-only numbers are unknown, not zero', () => {
+  const { snap } = scenario();
+  const report = computeMetrics(snap, []);
+  const sn51 = report.subnets.find((s) => s.netuid === 51);
+  assert.equal(sn51.repeatRate, null);
+  assert.equal(sn51.emissionFundedSpendShare, null);
+  assert.equal(sn51.read.text, 'Broad demand');
+  assert.match(formatReport(report), /History not loaded yet/);
+  assert.match(formatReport(report), /SN51 +\$2,400 +24 +4% +— +Broad demand/);
+  assert.doesNotMatch(formatReport(report), /From emissions/, 'the emissions column only shows with full history');
+});
+
+test('a closed deposit still counts its past payer once history names the owner', () => {
+  const snap = { block: 1, hash: '0x', ts: 0, enabled: [9], deposits: [], spent: [{ netuid: 9, service: 's', hotkey: 'h1', amount: 200n * USD }, { netuid: 9, service: 's', hotkey: 'h2', amount: 200n * USD }] };
+  const events = [
+    { block: 5, kind: 'GammaMinted', netuid: 9, coldkey: 'same', hotkey: 'h1', service: null, amount: 200n * USD, source_netuid: null, tao: 1n },
+    { block: 6, kind: 'GammaMinted', netuid: 9, coldkey: 'same', hotkey: 'h2', service: null, amount: 200n * USD, source_netuid: null, tao: 1n },
+  ];
+  assert.equal(computeMetrics(snap, []).subnets[0].payers, 2);
+  assert.equal(computeMetrics(snap, []).subnets[0].unknownOwnerPayers, 2);
+  assert.match(formatReport(computeMetrics(snap, [])), /SN9 +\$400 +2\* /);
+  assert.equal(computeMetrics(snap, events).subnets[0].payers, 1);
+});
+
+test('labels follow the thresholds', () => {
+  const base = { spentUsd: 5000, payers: 30, topPayerShare: 0.2, repeatRate: 0.5, emissionFundedSpendShare: 0 };
+  assert.equal(readLabel(base).tone, 'good');
+  assert.equal(readLabel({ ...base, repeatRate: 0.1 }).text, 'Mixed');
+  assert.equal(readLabel({ ...base, payers: 3 }).text, 'Very few payers');
+  assert.equal(readLabel({ ...base, unknownOwnerPayers: 20 }).text, 'Payer count unconfirmed');
+  assert.equal(readLabel({ ...base, spentUsd: 20 }).text, 'Too early to tell');
+});
+
+test('the store keeps snapshots and history, and history scanning resumes', async () => {
+  const store = openLitmusStore(':memory:');
+  const { snap } = scenario();
+  store.saveSnapshot(snap);
+  store.saveSnapshot(snap); // saving the same block twice does not duplicate
+  const back = store.latestSnapshot();
+  assert.equal(back.deposits.length, snap.deposits.length);
+  assert.equal(back.spent.reduce((t, r) => t + r.amount, 0n), snap.spent.reduce((t, r) => t + r.amount, 0n));
+  assert.equal(store.snapshotCount(), 1);
+
+  const api = fakeApi({ eventsByBlock: { 12: [chainEvent('GammaSpent', { netuid: 51, hotkey: 'h', service: 's', amount: 1_000_000_000 })], 17: [chainEvent('GammaMinted', { netuid: 51, coldkey: 'c', hotkey: 'h', daily_spend_cap: null, tao: 1, alpha: 1, value: 1, gamma: 2_000_000_000 })] } });
+  await scanEvents(api, { from: 10, to: 14, batch: 3, onBatch: async (b) => store.saveEvents(b) });
+  assert.deepEqual(store.eventRange(), { from: 10, to: 14 });
+  assert.equal(store.events().length, 1);
+  await scanEvents(api, { from: 13, to: 20, batch: 4, onBatch: async (b) => store.saveEvents(b) }); // overlaps on purpose
+  assert.deepEqual(store.eventRange(), { from: 10, to: 20 });
+  assert.deepEqual(store.events().map((e) => [e.block, e.kind, e.amount]), [[12, 'GammaSpent', USD], [17, 'GammaMinted', 2n * USD]]);
+  store.close();
+});
+
+test('the command line saves a snapshot and prints the scoreboard', async () => {
+  const { snap } = scenario();
+  const api = fakeApi({
+    deposits: snap.deposits.map((d) => ({ ...d, balance: d.balance.toString() })),
+    spent: snap.spent.map((s) => ({ ...s, amount: s.amount.toString() })),
+    enabled: snap.enabled.map((n) => [n, true]),
+  });
+  const out = [];
+  const dbPath = `/tmp/litmus-test-${process.pid}.db`;
+  await run(['snapshot'], { log: (line) => out.push(line), connectImpl: async () => api, dbPath });
+  assert.match(out[0], /Saved block 9653000: 28 deposits, 28 spending records, 4 subnets accept Gamma/);
+  assert.match(out.join('\n'), /SN80 +\$1,000 +2 +95%/);
+
+  const report = [];
+  await run(['report', '--json'], { log: (line) => report.push(line), dbPath });
+  assert.equal(JSON.parse(report[0]).totals.payers, 27);
+  const { rmSync } = await import('node:fs');
+  rmSync(dbPath, { force: true });
+});
+
+test('daily readings show who came back and who owned a deposit that was later closed', () => {
+  const day = (block, spentRows, deposits) => ({ block, hash: `0x${block}`, ts: block, enabled: [7], deposits, spent: spentRows.map(([hotkey, usd]) => ({ netuid: 7, service: 'svc', hotkey, amount: BigInt(usd) * USD })) });
+  const open = [{ netuid: 7, hotkey: 'a1', coldkey: 'alice', balance: 0n }, { netuid: 7, hotkey: 'a2', coldkey: 'alice', balance: 0n }, { netuid: 7, hotkey: 'b1', coldkey: 'bob', balance: 0n }];
+  const series = [
+    day(7200, [['a1', 100]], open),
+    day(14400, [['a1', 100], ['b1', 50]], open),
+    day(21600, [['a1', 100], ['a2', 80], ['b1', 50]], []), // every deposit has been closed by now
+  ];
+  const report = computeMetrics(series.at(-1), [], series);
+  const sn = report.subnets[0];
+  assert.equal(sn.payers, 2, 'owners come from the older readings');
+  assert.equal(sn.unknownOwnerPayers, 0);
+  assert.equal(sn.repeatPayers, 1, 'alice paid on two days (through two keys); bob on one');
+  assert.equal(sn.repeatRate, 0.5);
+  assert.match(formatReport(report), /from 3 daily readings/);
+});
+
+test('two readings on the same day do not count as two days', () => {
+  const snaps = [{ block: 0 }, { block: 7200 }, { block: 14400 }, { block: 15000 }];
+  assert.deepEqual(dailySeries(snaps).map((s) => s.block), [0, 7200, 15000]);
+  assert.deepEqual(dailySeries([{ block: 5 }]).map((s) => s.block), [5]);
+  assert.deepEqual(dailySeries([{ block: 5 }, { block: 9 }]).map((s) => s.block), [5, 9]);
+});
+
+test('a rate limit from the public node is waited out, other errors are not', async () => {
+  const waits = [];
+  let calls = 0;
+  const result = await withRetry(async () => {
+    calls += 1;
+    if (calls < 3) throw new Error('-32004: Historical work rate limit exceeded: {"reason":"budget_exhausted"}');
+    return 'ok';
+  }, { sleep: async (ms) => waits.push(ms) });
+  assert.equal(result, 'ok');
+  assert.deepEqual(waits, [15000, 30000]);
+  await assert.rejects(() => withRetry(async () => { throw new Error('boom'); }, { sleep: async () => {} }), /boom/);
+});
+
+test('history takes one reading per day, skips days before gamma, and can be rerun', async () => {
+  const START = 9_460_000;
+  const dep = [{ netuid: 7, hotkey: 'h', coldkey: 'c', balance: '1000000000' }];
+  const past = {
+    [START + 7200]: { deposits: dep, spent: [] }, // gamma live, running total not there yet
+    [START + 14400]: { deposits: dep, spent: [{ netuid: 7, service: 's', hotkey: 'h', amount: '150000000000' }] },
+    [START + 21600]: { deposits: dep, spent: [{ netuid: 7, service: 's', hotkey: 'h', amount: '300000000000' }] },
+  };
+  const api = fakeApi({ block: START + 25_000, past, deposits: dep, spent: [{ netuid: 7, service: 's', hotkey: 'h', amount: '300000000000' }], enabled: [[7, true]] });
+  const dbPath = `/tmp/litmus-history-${process.pid}.db`;
+  const out = [];
+  const opts = { log: (line) => out.push(line), connectImpl: async () => api, dbPath, sleep: async () => {} };
+  await run(['history'], opts);
+  assert.match(out[0], /4 to load, 0 already saved/);
+  assert.match(out[1], /before Gamma existed, skipped/);
+  assert.match(out.join('\n'), /\$300 spent to date/);
+  assert.match(out.join('\n'), /SN7 +\$300 +1 +100% +100%/);
+
+  out.length = 0;
+  await run(['history'], opts);
+  assert.match(out[0], /1 to load, 3 already saved/, 'only the day without gamma is tried again');
+  const { rmSync } = await import('node:fs');
+  for (const suffix of ['', '-wal', '-shm']) rmSync(dbPath + suffix, { force: true });
+});
+
+test('the public site shows totals and never a wallet address', () => {
+  const snap = (block, usdSpent) => ({ block, hash: `0x${block}`, ts: 1794000000000 + block * 12000, enabled: [51, 64], deposits: [{ netuid: 51, hotkey: 'HOTKEYSECRET', coldkey: 'COLDKEYSECRET', balance: 5n * USD }], spent: [{ netuid: 51, service: 'SERVICESECRET', hotkey: 'HOTKEYSECRET', amount: BigInt(usdSpent) * USD }] });
+  const series = [snap(7200, 100), snap(14400, 250), snap(21600, 400)];
+  const files = buildSite(computeMetrics(series.at(-1), [], series), series, { baseUrl: 'https://example.test' });
+  const feed = JSON.parse(files['feed.json']);
+  assert.equal(feed.totals.spentUsd, 400);
+  assert.equal(feed.subnets[0].name, 'Lium');
+  assert.equal(feed.subnets[0].repeatPayerShare, 1);
+  assert.deepEqual(feed.trend.map((p) => p.spentUsd), [100, 250, 400]);
+  assert.match(files['index.html'], /SN51 Lium/);
+  assert.match(files['llms.txt'], /https:\/\/example\.test\/feed\.json/);
+  for (const content of Object.values(files)) assert.doesNotMatch(content, /SECRET/);
+});
+
+test('each subnet gets its own page, and a week of readings produces findings', () => {
+  const snap = (i) => ({ block: 7200 * (i + 1), hash: '0x', ts: Date.UTC(2026, 10, 20 + i), enabled: [51, 64], deposits: [], spent: [{ netuid: 51, service: 's', hotkey: 'a', amount: BigInt(100 * (i + 1)) * USD }, { netuid: 64, service: 's', hotkey: 'b', amount: 50n * USD }].concat(i === 8 ? [{ netuid: 75, service: 's', hotkey: 'c', amount: 20n * USD }] : []) });
+  const series = Array.from({ length: 9 }, (_, i) => snap(i));
+  const files = buildSite(computeMetrics(series.at(-1), [], series), series);
+  assert.match(files['sn/51.html'], /SN51 Lium/);
+  assert.match(files['sn/51.html'], /\$900/);
+  const feed = JSON.parse(files['feed.json']);
+  assert.match(feed.thisWeek[0], /\$720 was spent in the last 7 days/);
+  assert.match(feed.thisWeek[1], /SN51 Lium took in the most: \$700/);
+  assert.ok(feed.thisWeek.some((line) => /First spending seen this week on SN75 Hippius/.test(line)));
+  assert.ok(!feed.thisWeek.some((line) => /No new spending/.test(line)), 'small subnets are not called out as quiet');
+  const short = buildSite(computeMetrics(series[2], [], series.slice(0, 3)), series.slice(0, 3));
+  assert.deepEqual(JSON.parse(short['feed.json']).thisWeek, []);
+});
