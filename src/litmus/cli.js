@@ -1,4 +1,4 @@
-// Command line for Litmus Index.
+// Command line for Subnet Ledger.
 //
 //   npm run litmus -- snapshot              read today's Gamma totals from the chain and save them
 //   npm run litmus -- history               take one reading per day since Gamma launched (a few minutes; safe to rerun)
@@ -125,7 +125,7 @@ export async function run(args, { log = console.log, connectImpl = connect, dbPa
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   run(process.argv.slice(2)).catch((error) => {
-    console.error(`Litmus Index could not finish: ${error.message}`);
+    console.error(`Subnet Ledger could not finish: ${error.message}`);
     process.exitCode = 1;
   });
 }

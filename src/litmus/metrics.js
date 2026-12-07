@@ -1,4 +1,4 @@
-// Turns raw Gamma data into the revenue-quality numbers Litmus Index publishes.
+// Turns raw Gamma data into the revenue-quality numbers Subnet Ledger publishes.
 // Everything here is plain arithmetic on data already read from the chain, so it is easy to test.
 import { BLOCKS_PER_DAY, gammaToUsd } from './units.js';
 
@@ -186,7 +186,7 @@ const pct = (n) => (n === null ? '—' : `${Math.round(n * 100)}%`);
 export function formatReport(report) {
   const t = report.totals;
   const lines = [
-    `Litmus Index · block ${report.block} · ${new Date(report.ts).toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+    `Subnet Ledger · block ${report.block} · ${new Date(report.ts).toISOString().slice(0, 16).replace('T', ' ')} UTC`,
     `Spent ${usd(t.spentUsd)} by ${t.payers} payers on ${t.subnetsWithSpend} subnets · ${t.subnetsEnabled} subnets accept Gamma · ${usd(t.outstandingUsd)} unspent in ${t.holders} wallets`,
     report.hasHistory ? `"Came back" = paid on two or more separate days, from ${report.hasEvents ? 'the full history' : `${report.readings} daily readings`}.` : '(History not loaded yet, so "came back" shows —. Run: npm run litmus -- history)',
     '',
