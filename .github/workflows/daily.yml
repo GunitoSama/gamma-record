@@ -5,7 +5,12 @@ name: Daily reading
 on:
   schedule:
     - cron: '17 6 * * *' # every day at 06:17 UTC
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      post_to_x:
+        description: Also send today's post to X
+        type: boolean
+        default: false
 
 permissions:
   contents: write # only to update the gh-pages branch that holds the built page
@@ -48,3 +53,28 @@ jobs:
           git add -A
           git commit -q -m "Reading of $(date -u +%Y-%m-%d)"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages
+
+      # ---- Daily post to X. Does nothing until the X keys have been added as secrets. ----
+      - name: Fetch the saved X sign-in
+        if: github.event_name == 'schedule' || inputs.post_to_x
+        run: |
+          mkdir -p state
+          if git fetch -q origin state 2>/dev/null; then git show FETCH_HEAD:x-token.enc > state/x-token.enc; else rmdir state; fi
+      - name: Post today's reading to X
+        if: github.event_name == 'schedule' || inputs.post_to_x
+        env:
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+        run: npm run --silent x -- post --feed site/feed.json --state state/x-token.enc
+      - name: Save the X sign-in for tomorrow
+        if: always() && (github.event_name == 'schedule' || inputs.post_to_x)
+        run: |
+          [ -f state/x-token.enc ] || exit 0
+          cd state
+          git init -q -b state
+          git config user.name "daily-reading"
+          git config user.email "actions@users.noreply.github.com"
+          git add x-token.enc
+          git commit -q -m "Saved sign-in (locked)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" state

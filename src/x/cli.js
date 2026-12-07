@@ -1,0 +1,119 @@
+// Posting to X.
+//
+//   npm run x -- preview     show the post that would go out today (sends nothing)
+//   npm run x -- connect     one-time: link the X account from your own computer
+//   npm run x -- post        send today's post (used by the daily job)
+//
+// Keys are read from the environment and never printed:
+//   X_CLIENT_ID, X_CLIENT_SECRET   from the X developer console
+//   X_REFRESH_TOKEN                printed once by "connect"; only needed for the very first post
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { composePost } from './compose.js';
+import { X_AUTHORIZE_URL, X_SCOPES, createPost, exchangeCode, lockState, pkcePair, refreshAccess, unlockState } from './client.js';
+
+const CALLBACK = 'http://127.0.0.1:8765/callback';
+
+function option(args, name, fallback) {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : fallback;
+}
+
+export async function postToday({ feed, env, statePath, now = new Date(), fetchImpl = fetch, log = console.log }) {
+  const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
+  if (!creds.clientId || !creds.clientSecret) {
+    log('Posting to X is not set up yet (no keys), so nothing was sent.');
+    return { posted: false, reason: 'not-set-up' };
+  }
+  let state = { refreshToken: null, lastPosted: null };
+  if (existsSync(statePath)) state = unlockState(readFileSync(statePath, 'utf8'), creds.clientSecret);
+  const today = now.toISOString().slice(0, 10);
+  if (state.lastPosted === today) {
+    log(`Already posted today (${today}), so nothing was sent.`);
+    return { posted: false, reason: 'already-posted' };
+  }
+  const refreshToken = state.refreshToken ?? env.X_REFRESH_TOKEN;
+  if (!refreshToken) {
+    log('The X account is not linked yet (run "npm run x -- connect" once), so nothing was sent.');
+    return { posted: false, reason: 'not-linked' };
+  }
+
+  const save = (next) => {
+    mkdirSync(dirname(statePath), { recursive: true });
+    writeFileSync(statePath, `${lockState(next, creds.clientSecret)}\n`);
+  };
+  const tokens = await refreshAccess(refreshToken, creds);
+  // Save the new refresh token before posting: if X replaced it, the old one no longer works.
+  state = { ...state, refreshToken: tokens.refreshToken ?? refreshToken };
+  save(state);
+
+  const post = composePost(feed, now);
+  const id = await createPost(post.text, tokens.accessToken, { fetchImpl });
+  save({ ...state, lastPosted: today });
+  log(`Posted (${post.kind}${post.hasLink ? ', with link' : ''}): ${post.text}`);
+  return { posted: true, id, text: post.text };
+}
+
+// One-time: opens X's approval page, waits for the answer on this computer, and prints the token to store.
+async function connect(env, log) {
+  const clientId = env.X_CLIENT_ID;
+  const clientSecret = env.X_CLIENT_SECRET;
+  if (!clientId || !clientSecret) throw new Error('Set X_CLIENT_ID and X_CLIENT_SECRET first.');
+  const { verifier, challenge } = pkcePair();
+  const stateValue = pkcePair().verifier.slice(0, 24);
+  const url = `${X_AUTHORIZE_URL}?${new URLSearchParams({ response_type: 'code', client_id: clientId, redirect_uri: CALLBACK, scope: X_SCOPES, state: stateValue, code_challenge: challenge, code_challenge_method: 'S256' })}`;
+  const code = await new Promise((resolve, reject) => {
+    const server = createServer((req, res) => {
+      const got = new URL(req.url, CALLBACK);
+      if (got.pathname !== '/callback') return res.writeHead(404).end();
+      const ok = got.searchParams.get('state') === stateValue && got.searchParams.get('code');
+      res.writeHead(200, { 'content-type': 'text/html' }).end(`<h2>${ok ? 'Linked. You can close this tab and go back to the Terminal.' : 'That did not work. Go back to the Terminal.'}</h2>`);
+      server.close();
+      return ok ? resolve(got.searchParams.get('code')) : reject(new Error(got.searchParams.get('error') ?? 'X sent back an unexpected answer.'));
+    });
+    server.listen(8765, '127.0.0.1', () => {
+      log('Open this address in the browser where you are signed in to the X account that should post:');
+      log('');
+      log(url);
+      log('');
+      log('Then click "Authorize app". Waiting...');
+    });
+  });
+  const tokens = await exchangeCode(code, verifier, CALLBACK, { clientId, clientSecret });
+  if (!tokens.refreshToken) throw new Error('X did not return a refresh token. Check that the app is a "Web App, Automated App or Bot".');
+  log('');
+  log('Linked. Save the line below as the GitHub secret named X_REFRESH_TOKEN. Do not share it anywhere else.');
+  log('');
+  log(tokens.refreshToken);
+}
+
+export async function run(args, { env = process.env, log = console.log } = {}) {
+  const command = args[0] ?? 'help';
+  const feedPath = option(args, 'feed', 'site/feed.json');
+  if (command === 'preview') {
+    const feed = JSON.parse(readFileSync(feedPath, 'utf8'));
+    const days = Number(option(args, 'days', 1));
+    for (let i = 0; i < days; i += 1) {
+      const date = new Date(Date.now() + i * 86_400_000);
+      const post = composePost(feed, date);
+      log(`${date.toISOString().slice(0, 10)} (${post.kind}, ${post.text.length} characters${post.hasLink ? ', with link' : ''})`);
+      log(post.text);
+      log('');
+    }
+  } else if (command === 'post') {
+    const feed = JSON.parse(readFileSync(feedPath, 'utf8'));
+    await postToday({ feed, env, statePath: option(args, 'state', 'state/x-token.enc'), log });
+  } else if (command === 'connect') {
+    await connect(env, log);
+  } else {
+    log('Commands: preview [--days 7] | connect | post');
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  run(process.argv.slice(2)).catch((error) => {
+    console.error(`Could not finish: ${error.message}`);
+    process.exitCode = 1;
+  });
+}

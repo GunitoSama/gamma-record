@@ -1,0 +1,67 @@
+// Talks to X. Uses OAuth 2.0, the only method X allows for newly created apps.
+//
+// X hands out a short-lived pass (two hours) and a longer-lived "refresh token" that is swapped
+// for a new pass before each post. The swap can also replace the refresh token itself, so the
+// newest one is always saved, locked with a key derived from the app's secret.
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+
+export const X_AUTHORIZE_URL = 'https://x.com/i/oauth2/authorize';
+export const X_TOKEN_URL = 'https://api.x.com/2/oauth2/token';
+export const X_POST_URL = 'https://api.x.com/2/tweets';
+export const X_SCOPES = 'tweet.read tweet.write users.read offline.access';
+
+const basicAuth = (id, secret) => `Basic ${Buffer.from(`${encodeURIComponent(id)}:${encodeURIComponent(secret)}`).toString('base64')}`;
+
+async function tokenRequest(params, { clientId, clientSecret, fetchImpl = fetch }) {
+  const response = await fetchImpl(X_TOKEN_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: basicAuth(clientId, clientSecret) },
+    body: new URLSearchParams({ ...params, client_id: clientId }).toString(),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || !body.access_token) {
+    throw new Error(`X did not accept the sign-in (${response.status}): ${body.error_description ?? body.error ?? 'no details given'}`);
+  }
+  return { accessToken: body.access_token, refreshToken: body.refresh_token ?? null };
+}
+
+export const exchangeCode = (code, verifier, redirectUri, creds) => tokenRequest({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirectUri }, creds);
+
+export const refreshAccess = (refreshToken, creds) => tokenRequest({ grant_type: 'refresh_token', refresh_token: refreshToken }, creds);
+
+export async function createPost(text, accessToken, { fetchImpl = fetch } = {}) {
+  const response = await fetchImpl(X_POST_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ text }),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || !body.data?.id) {
+    throw new Error(`X did not accept the post (${response.status}): ${body.detail ?? body.title ?? JSON.stringify(body).slice(0, 200)}`);
+  }
+  return body.data.id;
+}
+
+// ---- Saved state (the newest refresh token and the date of the last post), locked ----
+
+const keyFrom = (clientSecret) => createHash('sha256').update(`subnet-ledger-state:${clientSecret}`).digest();
+
+export function lockState(state, clientSecret) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', keyFrom(clientSecret), iv);
+  const data = Buffer.concat([cipher.update(JSON.stringify(state), 'utf8'), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64');
+}
+
+export function unlockState(locked, clientSecret) {
+  const raw = Buffer.from(locked.trim(), 'base64');
+  const decipher = createDecipheriv('aes-256-gcm', keyFrom(clientSecret), raw.subarray(0, 12));
+  decipher.setAuthTag(raw.subarray(12, 28));
+  return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8'));
+}
+
+export function pkcePair() {
+  const verifier = randomBytes(48).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  return { verifier, challenge };
+}

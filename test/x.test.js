@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { composePost } from '../src/x/compose.js';
+import { lockState, unlockState } from '../src/x/client.js';
+import { postToday } from '../src/x/cli.js';
+
+const feed = {
+  updated: '2026-12-07T08:59:00.000Z',
+  countingSince: '2026-11-19',
+  totals: { spentUsd: 173127, payers: 253, subnetsWithSpend: 21, subnetsAcceptingGamma: 26, unspentUsd: 57101 },
+  subnets: [
+    { netuid: 51, name: 'Lium', spentUsd: 139488, shareOfAllSpend: 0.8057, payers: 15, payersUnconfirmed: false, topWalletShare: 0.4, repeatPayerShare: 0.6, read: 'Mixed' },
+    { netuid: 80, name: 'OpenRoboto', spentUsd: 8625, shareOfAllSpend: 0.05, payers: 23, payersUnconfirmed: false, topWalletShare: 0.21, repeatPayerShare: 0.52, read: 'Broad, repeat demand' },
+    { netuid: 24, name: null, spentUsd: 4097, shareOfAllSpend: 0.02, payers: 136, payersUnconfirmed: true, topWalletShare: 0.28, repeatPayerShare: 0.79, read: 'Payer count unconfirmed' },
+  ],
+  trend: [{ date: '2026-12-06', spentUsd: 167993 }, { date: '2026-12-07', spentUsd: 173127 }],
+  thisWeek: ['$94,968 was spent in the last 7 days, bringing the total to $173,127.', "SN51 Lium took in the most: $76,257, or 80% of the week's spending."],
+};
+
+test('every day of a month produces a post that fits and only Monday carries the link', () => {
+  const kinds = new Set();
+  for (let d = 1; d <= 31; d += 1) {
+    const date = new Date(Date.UTC(2026, 11, d));
+    const post = composePost(feed, date);
+    kinds.add(post.kind);
+    assert.ok(post.text.length <= 280, post.text);
+    assert.equal(post.text.includes('subnetledger.com'), date.getUTCDay() === 1, post.text);
+    assert.doesNotMatch(post.text, /SN24/, 'a subnet with an unconfirmed payer count is never spotlighted');
+    assert.doesNotMatch(post.text, /undefined|NaN|null/);
+  }
+  assert.deepEqual([...kinds].sort(), ['breadth', 'daily', 'spotlight', 'weekly']);
+});
+
+test('the daily form states the total, the past day and the largest subnet', () => {
+  const date = [1, 2, 3, 4, 5, 6].map((d) => new Date(Date.UTC(2026, 11, d))).find((d) => composePost(feed, d).kind === 'daily');
+  const { text } = composePost(feed, date);
+  assert.match(text, /\$173,127 spent since 2026-11-19 by 253 paying wallets on 21 subnets/);
+  assert.match(text, /\$5,134 of that came in the past day/);
+  assert.match(text, /Lium \(SN51\) is 81% of the total/);
+});
+
+test('saved state can only be opened with the same secret', () => {
+  const locked = lockState({ refreshToken: 'r1', lastPosted: null }, 'secret-a');
+  assert.doesNotMatch(locked, /r1/);
+  assert.deepEqual(unlockState(locked, 'secret-a'), { refreshToken: 'r1', lastPosted: null });
+  assert.throws(() => unlockState(locked, 'secret-b'));
+});
+
+test('posting swaps the token, saves the new one before sending, and never posts twice in a day', async () => {
+  const statePath = `/tmp/x-state-${process.pid}/x-token.enc`;
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, body: init.body, auth: init.headers.authorization });
+    if (url.endsWith('/oauth2/token')) return { ok: true, status: 200, json: async () => ({ access_token: 'access-1', refresh_token: 'refresh-2' }) };
+    return { ok: true, status: 201, json: async () => ({ data: { id: '111' } }) };
+  };
+  const env = { X_CLIENT_ID: 'id', X_CLIENT_SECRET: 'secret', X_REFRESH_TOKEN: 'refresh-1' };
+  const out = [];
+  const now = new Date('2026-12-08T06:30:00Z');
+  const first = await postToday({ feed, env, statePath, now, fetchImpl, log: (l) => out.push(l) });
+  assert.equal(first.posted, true);
+  assert.match(calls[0].body, /refresh_token=refresh-1/);
+  assert.equal(calls[1].auth, 'Bearer access-1');
+  assert.equal(JSON.parse(calls[1].body).text, first.text);
+  assert.deepEqual(unlockState(readFileSync(statePath, 'utf8'), 'secret'), { refreshToken: 'refresh-2', lastPosted: '2026-12-08' });
+  assert.ok(!out.join('\n').includes('refresh-'), 'tokens are never printed');
+
+  const again = await postToday({ feed, env, statePath, now, fetchImpl, log: () => {} });
+  assert.equal(again.reason, 'already-posted');
+  assert.equal(calls.length, 2);
+
+  const nextDay = await postToday({ feed, env, statePath, now: new Date('2026-12-09T06:30:00Z'), fetchImpl, log: () => {} });
+  assert.equal(nextDay.posted, true);
+  assert.match(calls[2].body, /refresh_token=refresh-2/, 'the saved token is used, not the first one');
+  rmSync(`/tmp/x-state-${process.pid}`, { recursive: true, force: true });
+});
+
+test('a failed post keeps the new token and reports the reason; no keys means nothing is sent', async () => {
+  const statePath = `/tmp/x-state-fail-${process.pid}/x-token.enc`;
+  const fetchImpl = async (url) => (url.endsWith('/oauth2/token')
+    ? { ok: true, status: 200, json: async () => ({ access_token: 'a', refresh_token: 'refresh-9' }) }
+    : { ok: false, status: 402, json: async () => ({ title: 'CreditsDepleted', detail: 'Your account has no credits.' }) });
+  const env = { X_CLIENT_ID: 'id', X_CLIENT_SECRET: 'secret', X_REFRESH_TOKEN: 'refresh-1' };
+  await assert.rejects(() => postToday({ feed, env, statePath, fetchImpl, log: () => {} }), /402.*no credits/);
+  assert.deepEqual(unlockState(readFileSync(statePath, 'utf8'), 'secret'), { refreshToken: 'refresh-9', lastPosted: null });
+  rmSync(`/tmp/x-state-fail-${process.pid}`, { recursive: true, force: true });
+
+  const none = await postToday({ feed, env: {}, statePath: '/tmp/never-written.enc', fetchImpl, log: () => {} });
+  assert.equal(none.reason, 'not-set-up');
+  assert.equal(existsSync('/tmp/never-written.enc'), false);
+});

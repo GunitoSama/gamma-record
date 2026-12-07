@@ -9,7 +9,8 @@
   },
   "scripts": {
     "litmus": "node --disable-warning=ExperimentalWarning src/litmus/cli.js",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "x": "node src/x/cli.js"
   },
   "dependencies": {
     "@polkadot/api": "17.0.2"
