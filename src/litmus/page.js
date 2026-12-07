@@ -119,9 +119,10 @@ export function buildLlmsTxt(feed, baseUrl = '') {
   ].join('\n');
 }
 
-const STYLE = `<style>
-  :root { --bg:#fbfaf7; --ink:#1c1b19; --soft:#6b675f; --line:#e3dfd6; --accent:#b4321f; --card:#fff; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#151412; --ink:#ece8df; --soft:#a09a8e; --line:#2e2c28; --accent:#ef7b63; --card:#1d1c19; } }
+const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%232b3440'/%3E%3Ccircle cx='42' cy='62' r='11' fill='%2335c9a5'/%3E%3Crect x='68' y='51' width='104' height='22' rx='11' fill='%23eef1f4'/%3E%3Ccircle cx='42' cy='100' r='11' fill='%23949ba4'/%3E%3Crect x='68' y='89' width='66' height='22' rx='11' fill='%23949ba4'/%3E%3Ccircle cx='42' cy='138' r='11' fill='%23949ba4'/%3E%3Crect x='68' y='127' width='86' height='22' rx='11' fill='%23949ba4'/%3E%3C/svg%3E">
+<style>
+  :root { --bg:#f4f6f8; --ink:#1f2731; --soft:#5d6875; --line:#dde2e8; --accent:#0d8468; --card:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#222a34; --ink:#eef1f4; --soft:#9aa3ad; --line:#3a4552; --accent:#35c9a5; --card:#2b3440; } }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
   main { max-width: 980px; margin: 0 auto; padding: 32px 16px 64px; }
