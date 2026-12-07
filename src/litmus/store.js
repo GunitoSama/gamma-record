@@ -1,4 +1,4 @@
-// Local database for Litmus Index. Amounts are stored as text so no precision is lost.
+// Local database for Subnet Ledger. Amounts are stored as text so no precision is lost.
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';

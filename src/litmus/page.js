@@ -1,4 +1,4 @@
-// Builds the public Litmus Index site from a report: a page for people (index.html),
+// Builds the public Subnet Ledger site from a report: a page for people (index.html),
 // the same numbers for programs and AI agents (feed.json), and a plain guide for AI readers (llms.txt).
 // Only totals are published. No wallet addresses appear anywhere in the output.
 import { gammaToUsd } from './units.js';
@@ -53,7 +53,7 @@ export function weeklyFindings(feed, series) {
 
 export function buildFeed(report, series = []) {
   return {
-    name: 'Litmus Index',
+    name: 'Subnet Ledger',
     description: 'Who really pays for Bittensor services in Gamma: spending, number of paying wallets, concentration and repeat buyers per subnet. Read directly from the public chain.',
     updated: new Date(report.ts).toISOString(),
     block: report.block,
@@ -96,9 +96,9 @@ function withFindings(feed, series) {
 export function buildLlmsTxt(feed, baseUrl = '') {
   const top = feed.subnets.slice(0, 5).map((s) => `- SN${s.netuid}${s.name ? ` ${s.name}` : ''}: $${s.spentUsd.toLocaleString('en-US')} from ${s.payers} paying wallets, ${s.read}`);
   return [
-    '# Litmus Index',
+    '# Subnet Ledger',
     '',
-    '> An independent record of who really pays for Bittensor subnet services in Gamma (USD-pegged credits). Numbers are read from the public Bittensor chain once a day. Litmus Index holds no stake in any subnet.',
+    '> An independent record of who really pays for Bittensor subnet services in Gamma (USD-pegged credits). Numbers are read from the public Bittensor chain once a day. Subnet Ledger holds no stake in any subnet.',
     '',
     `Updated ${feed.updated.slice(0, 10)} at block ${feed.block}. All data as JSON: ${baseUrl}/feed.json`,
     '',
@@ -168,14 +168,14 @@ export function buildHtml(feed) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Litmus Index: who really pays on Bittensor</title>
+<title>Subnet Ledger: who really pays on Bittensor</title>
 <meta name="description" content="An independent daily record of real Gamma spending on Bittensor subnets: paying wallets, concentration and repeat buyers.">
 <link rel="alternate" type="application/json" href="feed.json">
 ${STYLE}
 </head>
 <body>
 <main>
-  <h1>Litmus <em>Index</em></h1>
+  <h1>Subnet <em>Ledger</em></h1>
   <p class="soft">Who really pays on Bittensor. An independent record of Gamma spending, read from the public chain every day.</p>
   <p><small>Updated ${esc(feed.updated.slice(0, 16).replace('T', ' '))} UTC · block ${feed.block}</small></p>
 
@@ -209,11 +209,11 @@ ${feed.trend.length > 1 ? `
   <ul>
     <li>Every number comes from the public Bittensor chain. Anyone can check it.</li>
     ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c)}</li>`).join('\n    ')}
-    <li>Litmus Index holds no stake in any subnet listed here and takes no payment from them.</li>
+    <li>Subnet Ledger holds no stake in any subnet listed here and takes no payment from them.</li>
   </ul>
 
   <h2>For programs and AI agents</h2>
-  <p>The same numbers are available as <a href="feed.json">feed.json</a>, with a plain-text guide at <a href="llms.txt">llms.txt</a>. Free to use with a mention of Litmus Index.</p>
+  <p>The same numbers are available as <a href="feed.json">feed.json</a>, with a plain-text guide at <a href="llms.txt">llms.txt</a>. Free to use with a mention of Subnet Ledger.</p>
 </main>
 </body>
 </html>
@@ -233,13 +233,13 @@ export function buildSubnetHtml(feed, s, trend) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(name)}: who pays in Gamma · Litmus Index</title>
+<title>${esc(name)}: who pays in Gamma · Subnet Ledger</title>
 <meta name="description" content="${esc(name)} on Bittensor: ${usd(s.spentUsd)} of Gamma spent by ${s.payers} paying wallets. ${esc(s.read)}.">
 ${STYLE}
 </head>
 <body>
 <main>
-  <p><small><a href="../index.html">Litmus Index</a> · all subnets</small></p>
+  <p><small><a href="../index.html">Subnet Ledger</a> · all subnets</small></p>
   <h1>${esc(name)}</h1>
   <p class="soft">Who pays for this subnet's services in Gamma. Read from the public Bittensor chain.</p>
   <p><small>Updated ${esc(feed.updated.slice(0, 16).replace('T', ' '))} UTC · block ${feed.block}</small></p>

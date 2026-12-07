@@ -1,4 +1,4 @@
-# Who really pays on Bittensor
+# Subnet Ledger: who really pays on Bittensor
 
 An independent daily record of Gamma spending on Bittensor subnets: how much is spent, by how many wallets, how concentrated it is, and how many payers come back.
 
