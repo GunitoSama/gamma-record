@@ -90,3 +90,18 @@ test('a failed post keeps the new token and reports the reason; no keys means no
   assert.equal(none.reason, 'not-set-up');
   assert.equal(existsSync('/tmp/never-written.enc'), false);
 });
+
+test('a check renews and saves the sign-in but sends no post', async () => {
+  const statePath = `/tmp/x-state-check-${process.pid}/x-token.enc`;
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    return { ok: true, status: 200, json: async () => ({ access_token: 'a', refresh_token: 'refresh-2' }) };
+  };
+  const env = { X_CLIENT_ID: 'id', X_CLIENT_SECRET: 'secret', X_REFRESH_TOKEN: 'refresh-1' };
+  const result = await postToday({ feed, env, statePath, fetchImpl, log: () => {}, checkOnly: true });
+  assert.equal(result.reason, 'check-only');
+  assert.deepEqual(urls, ['https://api.x.com/2/oauth2/token']);
+  assert.deepEqual(unlockState(readFileSync(statePath, 'utf8'), 'secret'), { refreshToken: 'refresh-2', lastPosted: null });
+  rmSync(`/tmp/x-state-check-${process.pid}`, { recursive: true, force: true });
+});

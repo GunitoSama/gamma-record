@@ -3,6 +3,7 @@
 //   npm run x -- preview     show the post that would go out today (sends nothing)
 //   npm run x -- connect     one-time: link the X account from your own computer
 //   npm run x -- post        send today's post (used by the daily job)
+//   npm run x -- check       confirm the sign-in works and renew it, without posting
 //
 // Keys are read from the environment and never printed:
 //   X_CLIENT_ID, X_CLIENT_SECRET   from the X developer console
@@ -20,7 +21,7 @@ function option(args, name, fallback) {
   return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : fallback;
 }
 
-export async function postToday({ feed, env, statePath, now = new Date(), fetchImpl = fetch, log = console.log }) {
+export async function postToday({ feed, env, statePath, now = new Date(), fetchImpl = fetch, log = console.log, checkOnly = false }) {
   const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
   if (!creds.clientId || !creds.clientSecret) {
     log('Posting to X is not set up yet (no keys), so nothing was sent.');
@@ -29,7 +30,7 @@ export async function postToday({ feed, env, statePath, now = new Date(), fetchI
   let state = { refreshToken: null, lastPosted: null };
   if (existsSync(statePath)) state = unlockState(readFileSync(statePath, 'utf8'), creds.clientSecret);
   const today = now.toISOString().slice(0, 10);
-  if (state.lastPosted === today) {
+  if (!checkOnly && state.lastPosted === today) {
     log(`Already posted today (${today}), so nothing was sent.`);
     return { posted: false, reason: 'already-posted' };
   }
@@ -49,6 +50,11 @@ export async function postToday({ feed, env, statePath, now = new Date(), fetchI
   save(state);
 
   const post = composePost(feed, now);
+  if (checkOnly) {
+    log(`The X sign-in works${tokens.refreshToken ? ' and the renewed sign-in was saved' : ''}. Nothing was posted. Today's post would be:`);
+    log(post.text);
+    return { posted: false, reason: 'check-only', text: post.text };
+  }
   const id = await createPost(post.text, tokens.accessToken, { fetchImpl });
   save({ ...state, lastPosted: today });
   log(`Posted (${post.kind}${post.hasLink ? ', with link' : ''}): ${post.text}`);
@@ -104,10 +110,13 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
   } else if (command === 'post') {
     const feed = JSON.parse(readFileSync(feedPath, 'utf8'));
     await postToday({ feed, env, statePath: option(args, 'state', 'state/x-token.enc'), log });
+  } else if (command === 'check') {
+    const feed = JSON.parse(readFileSync(feedPath, 'utf8'));
+    await postToday({ feed, env, statePath: option(args, 'state', 'state/x-token.enc'), log, checkOnly: true });
   } else if (command === 'connect') {
     await connect(env, log);
   } else {
-    log('Commands: preview [--days 7] | connect | post');
+    log('Commands: preview [--days 7] | connect | check | post');
   }
 }
 
