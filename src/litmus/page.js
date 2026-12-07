@@ -281,5 +281,6 @@ export function buildSite(report, series = [], { baseUrl = '' } = {}) {
     'index.html': buildHtml(feed),
     'feed.json': `${JSON.stringify(feed, null, 2)}\n`,
     'llms.txt': buildLlmsTxt(feed, baseUrl),
+    'robots.txt': `User-agent: *\nAllow: /\n`, // everyone, including AI readers, is welcome to read this site
   };
 }
