@@ -32,3 +32,14 @@ npm run litmus -- report     # the table, in the terminal
 npm run litmus -- page       # build the site into site/
 npm test
 ```
+
+## Daily post to X
+
+The daily job can also send one short, factual post from that day's reading. It does nothing until three secrets exist in the repository settings: `X_CLIENT_ID`, `X_CLIENT_SECRET` and `X_REFRESH_TOKEN`.
+
+```
+npm run x -- preview --days 7   # see the next week of posts without sending anything
+npm run x -- connect            # one-time: link the X account from your own computer
+```
+
+The account is labelled as automated on X, and it never replies to, mentions or messages anyone automatically.
