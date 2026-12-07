@@ -36,11 +36,12 @@ jobs:
       - name: Take today's reading
         run: npm run litmus -- snapshot
       - name: Build the page
-        run: npm run litmus -- page --out site --url "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
+        run: npm run litmus -- page --out site --url "https://www.subnetledger.com"
       - name: Put the page online
         run: |
           cd site
           touch .nojekyll
+          echo www.subnetledger.com > CNAME # the site's own address
           git init -q -b gh-pages
           git config user.name "daily-reading"
           git config user.email "actions@users.noreply.github.com"
