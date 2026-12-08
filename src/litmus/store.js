@@ -8,6 +8,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS snapshots (block INTEGER PRIMARY KEY, hash TEXT, ts INTEGER, enabled TEXT);
 CREATE TABLE IF NOT EXISTS deposits (block INTEGER, netuid INTEGER, hotkey TEXT, coldkey TEXT, balance TEXT, PRIMARY KEY (block, netuid, hotkey));
 CREATE TABLE IF NOT EXISTS spent (block INTEGER, netuid INTEGER, service TEXT, hotkey TEXT, amount TEXT, PRIMARY KEY (block, netuid, service, hotkey));
+CREATE TABLE IF NOT EXISTS routes (block INTEGER, source INTEGER, target INTEGER, coldkey TEXT, PRIMARY KEY (block, source, target));
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, block INTEGER, kind TEXT, netuid INTEGER, coldkey TEXT, hotkey TEXT, service TEXT, amount TEXT, source_netuid INTEGER, tao TEXT);
 CREATE INDEX IF NOT EXISTS events_block ON events (block);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -45,6 +46,9 @@ export function openLitmusStore(path = 'data/litmus.db') {
         for (const d of snap.deposits) addDeposit.run(snap.block, d.netuid, d.hotkey, d.coldkey, d.balance.toString());
         const addSpent = db.prepare('INSERT INTO spent (block, netuid, service, hotkey, amount) VALUES (?, ?, ?, ?, ?)');
         for (const s of snap.spent) addSpent.run(snap.block, s.netuid, s.service, s.hotkey, s.amount.toString());
+        db.prepare('DELETE FROM routes WHERE block = ?').run(snap.block);
+        const addRoute = db.prepare('INSERT OR REPLACE INTO routes (block, source, target, coldkey) VALUES (?, ?, ?, ?)');
+        for (const r of snap.routes ?? []) addRoute.run(snap.block, r.source, r.target, r.coldkey);
       });
     },
 
@@ -58,6 +62,7 @@ export function openLitmusStore(path = 'data/litmus.db') {
         enabled: JSON.parse(row.enabled),
         deposits: db.prepare('SELECT netuid, hotkey, coldkey, balance FROM deposits WHERE block = ?').all(row.block).map((d) => ({ ...d, balance: toBig(d.balance) })),
         spent: db.prepare('SELECT netuid, service, hotkey, amount FROM spent WHERE block = ?').all(row.block).map((s) => ({ ...s, amount: toBig(s.amount) })),
+        routes: db.prepare('SELECT source, target, coldkey FROM routes WHERE block = ?').all(row.block).map((r) => ({ ...r })),
       };
     },
 

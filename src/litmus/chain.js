@@ -56,6 +56,12 @@ export function normalizeSpent(keyArgs, value) {
   };
 }
 
+// The subnets a subnet pays emissions into: [[target, share], ...] -> [target, ...], leaving out empty shares.
+export function normalizeShares(value) {
+  const shares = asJson(value) ?? [];
+  return shares.filter(([, part]) => toBig(part) > 0n).map(([target]) => Number(target));
+}
+
 // One chain event -> one plain row, or null if it is not a Gamma event.
 export function normalizeEvent(event, block) {
   if (String(event.section) !== 'subtensorModule' || !GAMMA_EVENTS.has(String(event.method))) return null;
@@ -124,12 +130,24 @@ export async function snapshot(api, { block = null } = {}) {
   }
   if (block === null) gammaStorage(at);
 
-  const [depositEntries, spentEntries, enabledEntries, now] = await Promise.all([
+  const [depositEntries, spentEntries, enabledEntries, shareEntries, now] = await Promise.all([
     pallet.gammaDeposits.entries(),
     pallet.gammaSpent ? pallet.gammaSpent.entries() : [], // the running total was added a few days after launch
     pallet.subnetGammaEnabled ? pallet.subnetGammaEnabled.entries() : [],
+    pallet.subnetGammaEmission ? pallet.subnetGammaEmission.entries() : [],
     at.query.timestamp.now(),
   ]);
+
+  // A subnet can pay part of its own token emissions into another subnet's Gamma. The chain credits
+  // that Gamma to the paying subnet's owner wallet, so those wallets are recorded here.
+  const routes = [];
+  for (const [key, value] of shareEntries) {
+    const source = Number(asJson(key.args[0]));
+    const targets = normalizeShares(value);
+    if (targets.length === 0 || !pallet.subnetOwner) continue;
+    const coldkey = asText(await pallet.subnetOwner(source));
+    for (const target of targets) routes.push({ source, target, coldkey });
+  }
 
   return {
     block: Number(asJson(header.number)),
@@ -138,6 +156,7 @@ export async function snapshot(api, { block = null } = {}) {
     enabled: enabledEntries.filter(([, on]) => asJson(on) === true).map(([key]) => Number(asJson(key.args[0]))).sort((a, b) => a - b),
     deposits: depositEntries.map(([key, value]) => normalizeDeposit(key.args, value)).filter(Boolean),
     spent: spentEntries.map(([key, value]) => normalizeSpent(key.args, value)).filter((row) => row.amount > 0n),
+    routes,
   };
 }
 

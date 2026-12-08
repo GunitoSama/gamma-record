@@ -150,7 +150,7 @@ test('revenue quality separates broad demand, one dominant wallet and emission-f
   assert.equal(sn[80].read.text, 'One wallet dominates');
 
   assert.equal(sn[22].emissionFundedSpendShare, 1);
-  assert.equal(sn[22].read.text, 'Mostly funded by emissions');
+  assert.equal(sn[22].read.text, 'Mostly paid from emissions');
 
   assert.equal(sn[64].spentUsd, 0);
   assert.equal(sn[64].read.text, 'Too early to tell');
@@ -322,4 +322,53 @@ test('each subnet gets its own page, and a week of readings produces findings', 
   assert.ok(!feed.thisWeek.some((line) => /No new spending/.test(line)), 'small subnets are not called out as quiet');
   const short = buildSite(computeMetrics(series[2], [], series.slice(0, 3)), series.slice(0, 3));
   assert.deepEqual(JSON.parse(short['feed.json']).thisWeek, []);
+});
+
+test('spending by owner wallets of subnets that pay emissions here is split from outside money', () => {
+  const deposits = [
+    { netuid: 51, hotkey: 'hkOwner3', coldkey: 'ownerOf3', balance: 0n },
+    { netuid: 51, hotkey: 'hkAlice', coldkey: 'alice', balance: 5n * USD },
+    { netuid: 64, hotkey: 'hkBob', coldkey: 'bob', balance: 0n },
+  ];
+  const spent = [
+    { netuid: 51, service: 'svc', hotkey: 'hkOwner3', amount: 750n * USD },
+    { netuid: 51, service: 'svc', hotkey: 'hkAlice', amount: 250n * USD },
+    { netuid: 64, service: 'svc', hotkey: 'hkBob', amount: 200n * USD },
+  ];
+  const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [51, 64], deposits, spent, routes: [{ source: 3, target: 51, coldkey: 'ownerOf3' }] };
+  const report = computeMetrics(snap);
+  const sn = Object.fromEntries(report.subnets.map((s) => [s.netuid, s]));
+  assert.equal(sn[51].emissionSpentUsd, 750);
+  assert.equal(sn[51].outsideSpentUsd, 250);
+  assert.equal(sn[51].outsidePayers, 1);
+  assert.equal(sn[51].emissionFundedSpendShare, 0.75);
+  assert.equal(sn[51].read.text, 'Mostly paid from emissions');
+  assert.equal(sn[64].emissionSpentUsd, 0);
+  assert.equal(sn[64].outsideSpentUsd, 200);
+  assert.equal(report.totals.outsideSpentUsd, 450);
+  assert.equal(report.totals.emissionSpentUsd, 750);
+
+  // An arrangement seen only in an earlier reading still counts.
+  const later = { ...snap, block: 200, routes: [] };
+  assert.equal(computeMetrics(later, [], [snap, later]).totals.emissionSpentUsd, 750);
+
+  // Readings saved before this was recorded leave the split unknown, never zero.
+  const old = { ...snap, routes: undefined };
+  assert.equal(computeMetrics(old).totals.outsideSpentUsd, null);
+  assert.equal(computeMetrics(old).subnets[0].emissionSpentUsd, null);
+
+  // Saved and loaded again, the arrangement survives.
+  const store = openLitmusStore(':memory:');
+  store.saveSnapshot(snap);
+  assert.deepEqual(store.loadSnapshot(100).routes, snap.routes);
+  store.close();
+
+  const site = buildSite(report, [snap]);
+  const feed = JSON.parse(site['feed.json']);
+  assert.equal(feed.totals.outsideSpentUsd, 450);
+  assert.equal(feed.subnets.find((s) => s.netuid === 51).emissionShare, 0.75);
+  assert.match(site['index.html'], /\$450<\/b><small>outside money/);
+  assert.match(site['index.html'], /Its author holds TAO/);
+  assert.match(site['sn/51.html'], /\$750 of that \(75%\) was paid by other subnets/);
+  assert.doesNotMatch(site['index.html'], /ownerOf3/);
 });

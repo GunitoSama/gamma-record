@@ -1,0 +1,26 @@
+# Temporary: reads the chain and builds the page without publishing anything.
+name: Dry run
+on:
+  push:
+    branches: ['claude/**']
+permissions:
+  contents: read
+jobs:
+  dry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: readings-never
+          restore-keys: readings-
+      - run: npm run litmus -- snapshot
+      - run: npm run litmus -- page --out site --url "https://subnetledger.com"
+      - run: node -e "const f=require('./site/feed.json');console.log('TOTALS',JSON.stringify(f.totals));for(const s of f.subnets.filter(s=>s.spentUsd>=100))console.log('SUB',s.netuid,s.spentUsd,s.outsideSpentUsd,s.emissionSpentUsd,s.emissionShare,s.payers,s.outsidePayers,s.read)"
