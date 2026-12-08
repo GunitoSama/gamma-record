@@ -5,6 +5,8 @@ const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 const pct = (n) => `${Math.round(n * 100)}%`;
 const label = (s) => (s.name ? `${s.name} (SN${s.netuid})` : `SN${s.netuid}`);
 const LIMIT = 280;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const shortDate = (iso) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`;
 
 function dayNumber(date) {
   return Math.floor(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) / 86_400_000);
@@ -15,7 +17,7 @@ function daily(feed) {
   const top = feed.subnets[0];
   const trend = feed.trend ?? [];
   const change = trend.length >= 2 ? t.spentUsd - trend.at(-2).spentUsd : null;
-  const parts = [`Gamma on Bittensor: ${usd(t.spentUsd)} spent since ${feed.countingSince} by ${t.payers} paying wallets on ${t.subnetsWithSpend} subnets.`];
+  const parts = [`Gamma on Bittensor: ${usd(t.spentUsd)} spent since ${shortDate(feed.countingSince)} by ${t.payersUpperBound ? 'up to ' : ''}${t.payers} paying wallets on ${t.subnetsWithSpend} subnets.`];
   if (change !== null && change > 0) parts.push(`${usd(change)} of that came in the past day.`);
   if (top) parts.push(`${label(top)} is ${pct(top.shareOfAllSpend)} of the total.`);
   return parts;

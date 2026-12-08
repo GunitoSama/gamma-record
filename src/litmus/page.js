@@ -66,6 +66,7 @@ export function buildFeed(report, series = []) {
     totals: {
       spentUsd: Math.round(report.totals.spentUsd),
       payers: report.totals.payers,
+      payersUpperBound: report.subnets.some((s) => s.unknownOwnerPayers > 0),
       subnetsWithSpend: report.totals.subnetsWithSpend,
       subnetsAcceptingGamma: report.totals.subnetsEnabled,
       unspentUsd: Math.round(report.totals.outstandingUsd),
@@ -144,7 +145,83 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
   .trend span { flex:1; background:var(--accent); border-radius:2px 2px 0 0; min-width:3px; }
   a { color: var(--accent); }
   li { margin: 4px 0; max-width: 68ch; }
+  .more { margin-top: 10px; }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
+  @media (max-width: 640px) {
+    .scroll { overflow: visible; }
+    table { min-width: 0; }
+    thead { display: none; }
+    tbody tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 8px; padding: 12px; border-bottom: 1px solid var(--line); }
+    tbody tr:last-child { border-bottom: 0; }
+    th, td { border: 0; padding: 0; white-space: normal; }
+    tbody th { grid-column: 1 / -1; font-size: 16px; }
+    td.n { text-align: left; }
+    td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--soft); }
+    td.read { grid-column: 1 / -1; color: var(--soft); }
+  }
 </style>`;
+
+const SITE = 'https://subnetledger.com';
+const CONTACT = 'https://x.com/subnetledger';
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// "2026-11-19" -> "Nov 19, 2026"
+export const niceDate = (iso) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}, ${iso.slice(0, 4)}`;
+const niceTime = (iso) => `${niceDate(iso)}, ${iso.slice(11, 16)} UTC`;
+
+// Drop the empty days before the first spending so a chart starts where the data does.
+export function trimTrend(trend) {
+  const first = trend.findIndex((p) => p.spentUsd > 0);
+  return first <= 0 ? trend : trend.slice(first);
+}
+
+// The first day by which a meaningful part (2%) of today's total had been spent.
+export function startedOn(trend) {
+  const total = trend.at(-1)?.spentUsd ?? 0;
+  if (total <= 0) return null;
+  return trend.find((p) => p.spentUsd >= total * 0.02)?.date ?? null;
+}
+
+const social = (title, description, path) => `<link rel="canonical" href="${SITE}/${path}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Subnet Ledger">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${SITE}/${path}">
+<meta property="og:image" content="${SITE}/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@subnetledger">`;
+
+const FOOTER = `<footer>Subnet Ledger is independent: it holds no stake in any subnet and takes no payment from them. See a number that looks wrong, or run one of these subnets? Message <a href="${CONTACT}">@subnetledger on X</a> and it will be checked and corrected in public.</footer>`;
+
+const READS = [
+  ['Broad, repeat demand', '20 or more paying wallets, no single wallet above 35% of spending, and at least 40% of payers came back.'],
+  ['Few payers, most return', 'Fewer than 20 paying wallets, but no wallet is half the spending and at least half came back.'],
+  ['One wallet dominates', 'A single wallet is 60% or more of the spending.'],
+  ['Very few payers', 'Fewer than 5 paying wallets.'],
+  ['Payer count unconfirmed', 'Most payers closed their deposit, so the wallet behind them cannot be seen.'],
+  ['Mixed', 'None of the patterns above.'],
+  ['Too early to tell', 'Under $100 spent so far.'],
+];
+
+export function notFoundHtml() {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found · Subnet Ledger</title>
+${STYLE}
+</head>
+<body>
+<main>
+  <h1>Subnet <em>Ledger</em></h1>
+  <p>That page does not exist. A subnet only gets a page once it has some Gamma spending.</p>
+  <p><a href="/">Go to the full list of subnets</a></p>
+</main>
+</body>
+</html>
+`;
+}
 
 const trendBars = (trend) => {
   const peak = Math.max(1, ...trend.map((p) => p.spentUsd));
@@ -152,17 +229,19 @@ const trendBars = (trend) => {
 };
 
 export function buildHtml(feed) {
-  const rows = feed.subnets.filter((s) => s.spentUsd > 0).map((s) => `
+  const small = feed.subnets.filter((s) => s.spentUsd > 0 && s.spentUsd < 100);
+  const rows = feed.subnets.filter((s) => s.spentUsd >= 100).map((s) => `
         <tr>
           <th scope="row"><a href="sn/${s.netuid}.html">${esc(label(s.netuid))}</a></th>
-          <td class="n">${usd(s.spentUsd)}</td>
-          <td class="n">${pct(s.shareOfAllSpend)}</td>
-          <td class="n">${s.payers}${s.payersUnconfirmed ? '*' : ''}</td>
-          <td class="n">${pct(s.topWalletShare)}</td>
-          <td class="n">${pct(s.repeatPayerShare)}</td>
-          <td>${esc(s.read)}</td>
+          <td class="n" data-l="Spent">${usd(s.spentUsd)}</td>
+          <td class="n" data-l="Share of all">${pct(s.shareOfAllSpend)}</td>
+          <td class="n" data-l="Paying wallets">${s.payers}${s.payersUnconfirmed ? '*' : ''}</td>
+          <td class="n" data-l="Top wallet">${pct(s.topWalletShare)}</td>
+          <td class="n" data-l="Came back">${pct(s.repeatPayerShare)}</td>
+          <td class="read">${esc(s.read)}</td>
         </tr>`).join('');
-  const bars = trendBars(feed.trend);
+  const trend = trimTrend(feed.trend);
+  const bars = trendBars(trend);
   const t = feed.totals;
   return `<!doctype html>
 <html lang="en">
@@ -172,17 +251,18 @@ export function buildHtml(feed) {
 <title>Subnet Ledger: who really pays on Bittensor</title>
 <meta name="description" content="An independent daily record of real Gamma spending on Bittensor subnets: paying wallets, concentration and repeat buyers.">
 <link rel="alternate" type="application/json" href="feed.json">
+${social('Subnet Ledger: who really pays on Bittensor', `${usd(t.spentUsd)} of Gamma spent on ${t.subnetsWithSpend} Bittensor subnets. See who pays, how concentrated it is, and who comes back. Updated daily from the chain.`, '')}
 ${STYLE}
 </head>
 <body>
 <main>
   <h1>Subnet <em>Ledger</em></h1>
   <p class="soft">Who really pays on Bittensor. An independent record of Gamma spending, read from the public chain every day.</p>
-  <p><small>Updated ${esc(feed.updated.slice(0, 16).replace('T', ' '))} UTC · block ${feed.block}</small></p>
+  <p><small>Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</small></p>
 
   <div class="tiles">
-    <div class="tile"><b>${usd(t.spentUsd)}</b><small>spent since ${esc(feed.countingSince)}</small></div>
-    <div class="tile"><b>${t.payers}</b><small>paying wallets</small></div>
+    <div class="tile"><b>${usd(t.spentUsd)}</b><small>spent since ${esc(niceDate(feed.countingSince))}</small></div>
+    <div class="tile"><b>${t.payers}${t.payersUpperBound ? '*' : ''}</b><small>paying wallets${t.payersUpperBound ? ', at most' : ''}</small></div>
     <div class="tile"><b>${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}</b><small>Gamma subnets with any spending</small></div>
     <div class="tile"><b>${usd(t.unspentUsd)}</b><small>bought but not yet spent</small></div>
   </div>
@@ -200,21 +280,29 @@ ${(feed.thisWeek ?? []).length > 0 ? `
       </tbody>
     </table>
   </div>
-  <p><small><b>Top wallet</b> is the share of a subnet's spending that came from its single largest payer. <b>Came back</b> is the share of payers who spent on two or more separate days.${feed.subnets.some((s) => s.payersUnconfirmed) ? ' * Some payers closed their deposit, so the count may be too high.' : ''}</small></p>
-${feed.trend.length > 1 ? `
+${small.length > 0 ? `  <p class="more"><small>${small.length} more subnet${small.length === 1 ? ' has' : 's have'} under $100 of spending each: ${small.map((s) => `<a href="sn/${s.netuid}.html">${esc(label(s.netuid))}</a> ${usd(s.spentUsd)}`).join(', ')}.</small></p>
+` : ''}  <p><small><b>Top wallet</b> is the share of a subnet's spending that came from its single largest payer. <b>Came back</b> is the share of payers who spent on two or more separate days.${feed.subnets.some((s) => s.payersUnconfirmed) ? ' * Some payers closed their deposit, so the wallet behind them cannot be seen and the count may be too high.' : ''}</small></p>
+${trend.length > 1 ? `
   <h2>Total spent to date</h2>
-  <div class="trend" role="img" aria-label="Total Gamma spent to date, one bar per day, from ${esc(feed.trend[0].date)} (${usd(feed.trend[0].spentUsd)}) to ${esc(feed.trend.at(-1).date)} (${usd(feed.trend.at(-1).spentUsd)})">${bars}</div>
-  <p><small>${esc(feed.trend[0].date)} to ${esc(feed.trend.at(-1).date)}, one bar per day.</small></p>` : ''}
+  <div class="trend" role="img" aria-label="Total Gamma spent to date, one bar per day, from ${esc(niceDate(trend[0].date))} (${usd(trend[0].spentUsd)}) to ${esc(niceDate(trend.at(-1).date))} (${usd(trend.at(-1).spentUsd)})">${bars}</div>
+  <p><small>${esc(niceDate(trend[0].date))} to ${esc(niceDate(trend.at(-1).date))}, one bar per day.</small></p>` : ''}
 
   <h2>How to read this</h2>
   <ul>
     <li>Every number comes from the public Bittensor chain. Anyone can check it.</li>
-    ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c)}</li>`).join('\n    ')}
-    <li>Subnet Ledger holds no stake in any subnet listed here and takes no payment from them.</li>
+    ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c.replace(feed.countingSince, niceDate(feed.countingSince)))}</li>`).join('\n    ')}
+    <li>The wallets themselves are not published here, only totals.</li>
+  </ul>
+
+  <h2>What each read means</h2>
+  <ul>
+    ${READS.map(([name, meaning]) => `<li><b>${name}.</b> ${meaning}</li>`).join('\n    ')}
   </ul>
 
   <h2>For programs and AI agents</h2>
   <p>The same numbers are available as <a href="feed.json">feed.json</a>, with a plain-text guide at <a href="llms.txt">llms.txt</a>. Free to use with a mention of Subnet Ledger.</p>
+
+  ${FOOTER}
 </main>
 </body>
 </html>
@@ -223,10 +311,13 @@ ${feed.trend.length > 1 ? `
 
 export function buildSubnetHtml(feed, s, trend) {
   const name = label(s.netuid);
+  trend = trimTrend(trend);
+  const began = startedOn(trend);
   const facts = [
-    `${usd(s.spentUsd)} has been spent on ${name} in Gamma since ${feed.countingSince}, which is ${pct(s.shareOfAllSpend)} of all Gamma spending on Bittensor.`,
+    `${usd(s.spentUsd)} has been spent on ${name} in Gamma since ${niceDate(feed.countingSince)}, which is ${pct(s.shareOfAllSpend)} of all Gamma spending on Bittensor.`,
     `${s.payers}${s.payersUnconfirmed ? ' or fewer' : ''} wallets have paid.${s.topWalletShare !== null ? ` The largest one accounts for ${pct(s.topWalletShare)} of the spending.` : ''}`,
     s.repeatPayerShare !== null ? `${pct(s.repeatPayerShare)} of paying wallets spent on two or more separate days.` : null,
+    began && began > feed.countingSince ? `Spending here began in earnest on ${niceDate(began)}, so these patterns rest on a short history.` : null,
     `${usd(s.unspentUsd)} of Gamma has been bought for this subnet and not yet spent.`,
   ].filter(Boolean);
   return `<!doctype html>
@@ -236,6 +327,7 @@ export function buildSubnetHtml(feed, s, trend) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(name)}: who pays in Gamma · Subnet Ledger</title>
 <meta name="description" content="${esc(name)} on Bittensor: ${usd(s.spentUsd)} of Gamma spent by ${s.payers} paying wallets. ${esc(s.read)}.">
+${social(`${name}: who pays in Gamma`, `${usd(s.spentUsd)} of Gamma spent by ${s.payers} paying wallets. Largest wallet ${pct(s.topWalletShare)}, ${pct(s.repeatPayerShare)} came back. Updated daily from the chain.`, `sn/${s.netuid}.html`)}
 ${STYLE}
 </head>
 <body>
@@ -243,10 +335,10 @@ ${STYLE}
   <p><small><a href="../index.html">Subnet Ledger</a> · all subnets</small></p>
   <h1>${esc(name)}</h1>
   <p class="soft">Who pays for this subnet's services in Gamma. Read from the public Bittensor chain.</p>
-  <p><small>Updated ${esc(feed.updated.slice(0, 16).replace('T', ' '))} UTC · block ${feed.block}</small></p>
+  <p><small>Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</small></p>
 
   <div class="tiles">
-    <div class="tile"><b>${usd(s.spentUsd)}</b><small>spent since ${esc(feed.countingSince)}</small></div>
+    <div class="tile"><b>${usd(s.spentUsd)}</b><small>spent since ${esc(niceDate(feed.countingSince))}</small></div>
     <div class="tile"><b>${s.payers}${s.payersUnconfirmed ? '*' : ''}</b><small>paying wallets</small></div>
     <div class="tile"><b>${pct(s.topWalletShare)}</b><small>from the largest wallet</small></div>
     <div class="tile"><b>${pct(s.repeatPayerShare)}</b><small>of payers came back</small></div>
@@ -258,14 +350,15 @@ ${STYLE}
   </ul>
 ${trend.length > 1 ? `
   <h2>Spent to date</h2>
-  <div class="trend" role="img" aria-label="Gamma spent to date on ${esc(name)}, one bar per day, reaching ${usd(trend.at(-1).spentUsd)} on ${esc(trend.at(-1).date)}">${trendBars(trend)}</div>
-  <p><small>${esc(trend[0].date)} to ${esc(trend.at(-1).date)}, one bar per day.</small></p>` : ''}
+  <div class="trend" role="img" aria-label="Gamma spent to date on ${esc(name)}, one bar per day, reaching ${usd(trend.at(-1).spentUsd)} on ${esc(niceDate(trend.at(-1).date))}">${trendBars(trend)}</div>
+  <p><small>${esc(niceDate(trend[0].date))} to ${esc(niceDate(trend.at(-1).date))}, one bar per day.</small></p>` : ''}
 
   <h2>Limits</h2>
   <ul>
-    ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c)}</li>`).join('\n    ')}${s.payersUnconfirmed ? '\n    <li>* Some payers closed their deposit, so the number of paying wallets may be too high.</li>' : ''}
-    <li>Run this subnet and see something wrong? Tell us and it will be corrected in public.</li>
+    ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c.replace(feed.countingSince, niceDate(feed.countingSince)))}</li>`).join('\n    ')}${s.payersUnconfirmed ? '\n    <li>* Some payers closed their deposit, so the number of paying wallets may be too high.</li>' : ''}
   </ul>
+
+  ${FOOTER}
 </main>
 </body>
 </html>
@@ -281,6 +374,7 @@ export function buildSite(report, series = [], { baseUrl = '' } = {}) {
     'index.html': buildHtml(feed),
     'feed.json': `${JSON.stringify(feed, null, 2)}\n`,
     'llms.txt': buildLlmsTxt(feed, baseUrl),
+    '404.html': notFoundHtml(),
     'robots.txt': `User-agent: *\nAllow: /\n`, // everyone, including AI readers, is welcome to read this site
   };
 }

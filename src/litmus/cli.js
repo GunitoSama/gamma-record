@@ -11,7 +11,7 @@ import { computeMetrics, dailySeries, formatReport } from './metrics.js';
 import { BLOCKS_PER_DAY, gammaToUsd } from './units.js';
 import { openLitmusStore } from './store.js';
 import { buildSite } from './page.js';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 // Gamma was switched on around this block (Nov 9-11, 2026). History before it has nothing to find.
@@ -108,6 +108,7 @@ export async function run(args, { log = console.log, connectImpl = connect, dbPa
           mkdirSync(dirname(join(out, name)), { recursive: true });
           writeFileSync(join(out, name), content);
         }
+        if (existsSync('assets')) cpSync('assets', out, { recursive: true });
         log(`Built ${Object.keys(files).length} files in ${out}/ (page, feed, AI guide and one page per subnet). Open ${out}/index.html in a browser to see it.`);
       }
     } else if (command === 'probe') {
