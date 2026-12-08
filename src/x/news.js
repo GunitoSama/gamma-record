@@ -119,8 +119,8 @@ export async function readNews({ watchlist, env, statePath, publicKeyPem, outPat
   const results = [];
   for (const item of watchlist) {
     const perQuery = item.max ?? 20;
-    const worstCase = perQuery * (PRICE.post + PRICE.user);
-    if (spent + worstCase > capUsd) {
+    // Stop before a search whose posts alone could take the run past the cap (authors add a little more).
+    if (spent + perQuery * PRICE.post > capUsd) {
       results.push({ ...item, posts: [], users: [], error: 'skipped this run to stay under the spending cap' });
       continue;
     }

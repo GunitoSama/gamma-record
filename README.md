@@ -43,3 +43,16 @@ npm run x -- connect            # one-time: link the X account from your own com
 ```
 
 The account is labelled as automated on X, and it never replies to, mentions or messages anyone automatically.
+
+## Daily X news digest
+
+A second job (`.github/workflows/x-news.yml`) searches X once a day at 13:43 UTC for the searches in `news/watchlist.json` and saves the results on the `news` branch. It uses the same X sign-in as the daily post and never runs at the same time as it. It only reads; it never posts, likes or follows.
+
+The digest is locked with the public key in `news/reader-public.pem`, so the public repository holds only unreadable files and the job log shows counts and the estimated cost, never post text. To read the latest digest with the private key:
+
+```
+git fetch origin news && git show FETCH_HEAD:latest.enc > latest.enc
+npm run x -- read-news --file latest.enc --key reader-private.pem
+```
+
+Each run stops before it could spend more than $0.60 on X (about $0.005 per post and $0.01 per author read). A manual run from the Actions tab can look back further (up to 167 hours) or use a different cap.

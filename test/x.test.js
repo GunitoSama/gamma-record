@@ -137,8 +137,8 @@ test('the news reader renews the sign-in, keeps the last-post date, stays under 
     { id: 'c', label: 'C', query: 'chutes', max: 10 },
   ];
   const logs = [];
-  const result = await readNews({ watchlist, env: { X_CLIENT_ID: 'id', X_CLIENT_SECRET: 'sec' }, statePath, publicKeyPem: publicKey, outPath: `${dir}/d.enc`, hours: 48, capUsd: 0.16, fetchImpl, log: (l) => logs.push(l), now: new Date('2026-12-08T12:00:00Z') });
-  assert.equal(urls.length, 1, 'a second search could pass the cap at worst, so it and the third are skipped');
+  const result = await readNews({ watchlist, env: { X_CLIENT_ID: 'id', X_CLIENT_SECRET: 'sec' }, statePath, publicKeyPem: publicKey, outPath: `${dir}/d.enc`, hours: 48, capUsd: 0.06, fetchImpl, log: (l) => logs.push(l), now: new Date('2026-12-08T12:00:00Z') });
+  assert.equal(urls.length, 1, 'after the first search (one post, one author: $0.015) a second could pass the cap, so it and the third are skipped');
   assert.equal(urls[0].searchParams.get('start_time'), '2026-12-06T12:00:00.000Z');
   assert.equal(result.total, 1);
   const state = unlockState(readFileSync(statePath, 'utf8'), 'sec');
