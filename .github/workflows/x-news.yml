@@ -1,0 +1,77 @@
+# Searches X twice a day for Bittensor news on the watchlist (news/watchlist.json) and saves a locked digest
+# on the "news" branch. Only the holder of the private key can read the digest; the job log shows counts only.
+# Uses the same X sign-in as the daily post, so it shares that job's concurrency group and saved state.
+name: X news
+
+on:
+  schedule:
+    - cron: '43 13 * * *' # 13:43 UTC (8:43 AM New York)
+    - cron: '43 23 * * *' # 23:43 UTC (6:43 PM New York)
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: How far back new searches look, in hours (at most 167)
+        default: '24'
+      cap:
+        description: Most this run may spend on X, in dollars
+        default: '0.30'
+  push:
+    branches: [claude/project-thread-du4ruf] # temporary, for the first run before merging
+
+permissions:
+  contents: write # to save the digest and the renewed X sign-in
+
+concurrency:
+  group: daily-reading # same group as the daily post, so the two never use the X sign-in at once
+  cancel-in-progress: false
+
+jobs:
+  news:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[x-news-run]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch the saved X sign-in
+        run: |
+          mkdir -p state
+          if git fetch -q origin state 2>/dev/null; then git show FETCH_HEAD:x-token.enc > state/x-token.enc; else rmdir state; fi
+      - name: Search X
+        env:
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+        run: >
+          npm run --silent x -- news --state state/x-token.enc --out news-out/digest.enc
+          --hours "${{ inputs.hours || (github.event_name == 'push' && '167') || '24' }}"
+          --cap "${{ inputs.cap || (github.event_name == 'push' && '2.50') || '0.30' }}"
+      - name: Save the X sign-in
+        if: always()
+        run: |
+          [ -f state/x-token.enc ] || exit 0
+          cd state
+          git init -q -b state
+          git config user.name "daily-reading"
+          git config user.email "actions@users.noreply.github.com"
+          git add x-token.enc
+          git commit -q -m "Saved sign-in (locked)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" state
+      - name: Save the locked digest
+        run: |
+          [ -f news-out/digest.enc ] || exit 0
+          stamp=$(date -u +%Y-%m-%d-%H%M)
+          mkdir news-branch && cd news-branch
+          git init -q -b news
+          git config user.name "x-news"
+          git config user.email "actions@users.noreply.github.com"
+          remote="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          if git fetch -q "$remote" news 2>/dev/null; then git reset -q --hard FETCH_HEAD; fi
+          mkdir -p digests
+          cp ../news-out/digest.enc "digests/$stamp.enc"
+          cp ../news-out/digest.enc latest.enc
+          git add -A
+          git commit -q -m "Digest $stamp (locked)"
+          git push -q "$remote" HEAD:news

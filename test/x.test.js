@@ -105,3 +105,57 @@ test('a check renews and saves the sign-in but sends no post', async () => {
   assert.deepEqual(unlockState(readFileSync(statePath, 'utf8'), 'secret'), { refreshToken: 'refresh-2', lastPosted: null });
   rmSync(`/tmp/x-state-check-${process.pid}`, { recursive: true, force: true });
 });
+
+// ---- X news reader ----
+import { generateKeyPairSync } from 'node:crypto';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { readNews, unlockForReader } from '../src/x/news.js';
+
+test('the news reader renews the sign-in, keeps the last-post date, stays under the cap and locks the digest', async () => {
+  const dir = 'test/tmp-news';
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const statePath = `${dir}/x-token.enc`;
+  writeFileSync(statePath, lockState({ refreshToken: 'old', lastPosted: '2026-12-08' }, 'sec'));
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+  const urls = [];
+  const fetchImpl = async (url, init) => {
+    if (String(url).includes('oauth2/token')) {
+      assert.match(init.body, /refresh_token=old/);
+      return new Response(JSON.stringify({ access_token: 'a', refresh_token: 'new' }), { status: 200 });
+    }
+    urls.push(new URL(url));
+    return new Response(JSON.stringify({
+      data: [{ id: '200', text: 'Paid with gamma on Lium today', author_id: 'u1', created_at: '2026-12-08T10:00:00Z', public_metrics: { like_count: 3 } }],
+      includes: { users: [{ id: 'u1', username: 'someone', name: 'Some One', public_metrics: { followers_count: 50 } }] },
+      meta: { newest_id: '200' },
+    }), { status: 200 });
+  };
+  const watchlist = [
+    { id: 'a', label: 'A', query: 'gamma', max: 10 },
+    { id: 'b', label: 'B', query: 'lium', max: 10 },
+    { id: 'c', label: 'C', query: 'chutes', max: 10 },
+  ];
+  const logs = [];
+  const result = await readNews({ watchlist, env: { X_CLIENT_ID: 'id', X_CLIENT_SECRET: 'sec' }, statePath, publicKeyPem: publicKey, outPath: `${dir}/d.enc`, hours: 48, capUsd: 0.16, fetchImpl, log: (l) => logs.push(l), now: new Date('2026-12-08T12:00:00Z') });
+  assert.equal(urls.length, 1, 'a second search could pass the cap at worst, so it and the third are skipped');
+  assert.equal(urls[0].searchParams.get('start_time'), '2026-12-06T12:00:00.000Z');
+  assert.equal(result.total, 1);
+  const state = unlockState(readFileSync(statePath, 'utf8'), 'sec');
+  assert.equal(state.refreshToken, 'new');
+  assert.equal(state.lastPosted, '2026-12-08');
+  assert.deepEqual(state.newsSinceIds, { a: '200' });
+  const locked = readFileSync(`${dir}/d.enc`, 'utf8');
+  assert.doesNotMatch(locked, /Lium/);
+  const digest = unlockForReader(locked, privateKey);
+  assert.match(digest, /@someone \(Some One, 50 followers\)/);
+  assert.match(digest, /skipped this run to stay under the spending cap/);
+  assert.ok(logs.every((l) => !l.includes('Lium')), 'post text never reaches the log');
+
+  // The next run continues from the newest post already read.
+  urls.length = 0;
+  await readNews({ watchlist: watchlist.slice(0, 1), env: { X_CLIENT_ID: 'id', X_CLIENT_SECRET: 'sec' }, statePath, publicKeyPem: publicKey, outPath: `${dir}/d.enc`, fetchImpl: async (url, init) => (String(url).includes('oauth2') ? new Response(JSON.stringify({ access_token: 'a', refresh_token: 'newer' }), { status: 200 }) : fetchImpl(url, init)), log: () => {} });
+  assert.equal(urls[0].searchParams.get('since_id'), '200');
+  assert.equal(urls[0].searchParams.get('start_time'), null);
+  rmSync(dir, { recursive: true, force: true });
+});
