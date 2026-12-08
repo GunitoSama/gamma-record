@@ -18,7 +18,8 @@ function daily(feed) {
   const trend = feed.trend ?? [];
   const change = trend.length >= 2 ? t.spentUsd - trend.at(-2).spentUsd : null;
   const parts = [`Gamma on Bittensor: ${usd(t.spentUsd)} spent since ${shortDate(feed.countingSince)} by ${t.payersUpperBound ? 'up to ' : ''}${t.payers} paying wallets on ${t.subnetsWithSpend} subnets.`];
-  if (change !== null && change > 0) parts.push(`${usd(change)} of that came in the past day.`);
+  if (t.outsideSpentUsd !== null && t.outsideSpentUsd !== undefined) parts.push(`${usd(t.outsideSpentUsd)} of it was outside money. The rest was paid by other subnets from their own emissions.`);
+  if (change !== null && change > 0) parts.push(`${usd(change)} of the total came in the past day.`);
   if (top) parts.push(`${label(top)} is ${pct(top.shareOfAllSpend)} of the total.`);
   return parts;
 }
@@ -28,6 +29,7 @@ function spotlight(feed, n) {
   if (candidates.length === 0) return null;
   const s = candidates[n % candidates.length];
   const parts = [`${label(s)}: ${usd(s.spentUsd)} of Gamma spent by ${s.payers} paying wallets.`, `The largest wallet is ${pct(s.topWalletShare)} of it.`];
+  if (s.emissionShare >= 0.01) parts.splice(1, 0, `${pct(s.emissionShare)} of it was paid by other subnets from their own emissions.`);
   if (s.repeatPayerShare !== null) parts.push(`${pct(s.repeatPayerShare)} of payers have paid on more than one day.`);
   return parts;
 }

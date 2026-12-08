@@ -9,6 +9,9 @@ export const SUBNET_NAMES = { 24: null, 28: 'SayGM', 51: 'Lium', 53: 'Engy', 64:
 // The chain only began keeping a running total of spending on this date.
 export const COUNTING_SINCE = '2026-11-19';
 
+// How the split between outside money and emission-funded spending is made, in one sentence.
+export const EMISSION_NOTE = 'A subnet can pay part of its own token emissions into another subnet\'s Gamma, and the chain credits that Gamma to the paying subnet\'s owner wallet. Spending by those wallets is counted as paid from emissions, and all other spending as outside money. Such a wallet could also buy Gamma with its own TAO, so the emissions figure may be slightly too high.';
+
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const usd = (n) => (n === null || n === undefined ? '—' : `$${Math.round(n).toLocaleString('en-US')}`);
 const pct = (n) => (n === null || n === undefined ? '—' : `${Math.round(n * 100)}%`);
@@ -62,9 +65,12 @@ export function buildFeed(report, series = []) {
       `Spending before ${COUNTING_SINCE} is not included, because the chain did not keep a running total until then.`,
       'A paying wallet is not always one customer: a service can pay on behalf of many customers.',
       'payersUnconfirmed = true means some payers closed their deposit, so the count may be too high.',
+      EMISSION_NOTE,
     ],
     totals: {
       spentUsd: Math.round(report.totals.spentUsd),
+      outsideSpentUsd: report.totals.outsideSpentUsd === null || report.totals.outsideSpentUsd === undefined ? null : Math.round(report.totals.outsideSpentUsd),
+      emissionSpentUsd: report.totals.emissionSpentUsd === null || report.totals.emissionSpentUsd === undefined ? null : Math.round(report.totals.emissionSpentUsd),
       payers: report.totals.payers,
       payersUpperBound: report.subnets.some((s) => s.unknownOwnerPayers > 0),
       subnetsWithSpend: report.totals.subnetsWithSpend,
@@ -78,6 +84,10 @@ export function buildFeed(report, series = []) {
         netuid: s.netuid,
         name: SUBNET_NAMES[s.netuid] ?? null,
         spentUsd: Math.round(s.spentUsd),
+        outsideSpentUsd: s.outsideSpentUsd === null || s.outsideSpentUsd === undefined ? null : Math.round(s.outsideSpentUsd),
+        emissionSpentUsd: s.emissionSpentUsd === null || s.emissionSpentUsd === undefined ? null : Math.round(s.emissionSpentUsd),
+        emissionShare: s.emissionFundedSpendShare === null || s.emissionFundedSpendShare === undefined ? null : Number(s.emissionFundedSpendShare.toFixed(4)),
+        outsidePayers: s.outsidePayers ?? null,
         shareOfAllSpend: report.totals.spentUsd > 0 ? Number((s.spentUsd / report.totals.spentUsd).toFixed(4)) : null,
         payers: s.payers,
         payersUnconfirmed: s.unknownOwnerPayers > 0,
@@ -99,12 +109,14 @@ export function buildLlmsTxt(feed, baseUrl = '') {
   return [
     '# Subnet Ledger',
     '',
-    '> An independent record of who really pays for Bittensor subnet services in Gamma (USD-pegged credits). Numbers are read from the public Bittensor chain once a day. Subnet Ledger holds no stake in any subnet.',
+    '> An independent record of who really pays for Bittensor subnet services in Gamma (USD-pegged credits). Numbers are read from the public Bittensor chain once a day. Subnet Ledger holds no stake in any subnet. Its author holds TAO.',
     '',
     `Updated ${feed.updated.slice(0, 10)} at block ${feed.block}. All data as JSON: ${baseUrl}/feed.json`,
     '',
     '## What each field means',
     '- spentUsd: Gamma spent on the subnet\'s services, in US dollars, since ' + feed.countingSince,
+    '- outsideSpentUsd: the part of spentUsd that did not come from other subnets\' emissions',
+    '- emissionSpentUsd / emissionShare: the part spent by owner wallets of other subnets that pay their emissions into this subnet\'s Gamma',
     '- payers: distinct owner wallets that spent',
     '- topWalletShare: share of the spending that came from the single largest wallet (high = one customer dominates)',
     '- repeatPayerShare: share of payers whose spending rose on two or more separate days (high = customers come back)',
@@ -112,6 +124,7 @@ export function buildLlmsTxt(feed, baseUrl = '') {
     '',
     '## Right now',
     `- Total: $${feed.totals.spentUsd.toLocaleString('en-US')} spent by ${feed.totals.payers} wallets across ${feed.totals.subnetsWithSpend} subnets`,
+    ...(feed.totals.outsideSpentUsd === null ? [] : [`- Of that, $${feed.totals.outsideSpentUsd.toLocaleString('en-US')} was outside money and $${feed.totals.emissionSpentUsd.toLocaleString('en-US')} was paid by other subnets from their emissions`]),
     ...top,
     '',
     '## Limits to state when quoting',
@@ -191,9 +204,10 @@ const social = (title, description, path) => `<link rel="canonical" href="${SITE
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@subnetledger">`;
 
-const FOOTER = `<footer>Subnet Ledger is independent: it holds no stake in any subnet and takes no payment from them. See a number that looks wrong, or run one of these subnets? Message <a href="${CONTACT}">@subnetledger on X</a> and it will be checked and corrected in public.</footer>`;
+const FOOTER = `<footer>Subnet Ledger is independent: it holds no stake in any subnet and takes no payment from them. Its author holds TAO, Bittensor's main token. See a number that looks wrong, or run one of these subnets? Message <a href="${CONTACT}">@subnetledger on X</a> and it will be checked and corrected in public.</footer>`;
 
 const READS = [
+  ['Mostly paid from emissions', 'Half or more of the spending came from other subnets paying with their own token emissions, not from outside customers.'],
   ['Broad, repeat demand', '20 or more paying wallets, no single wallet above 35% of spending, and at least 40% of payers came back.'],
   ['Few payers, most return', 'Fewer than 20 paying wallets, but no wallet is half the spending and at least half came back.'],
   ['One wallet dominates', 'A single wallet is 60% or more of the spending.'],
@@ -234,7 +248,8 @@ export function buildHtml(feed) {
         <tr>
           <th scope="row"><a href="sn/${s.netuid}.html">${esc(label(s.netuid))}</a></th>
           <td class="n" data-l="Spent">${usd(s.spentUsd)}</td>
-          <td class="n" data-l="Share of all">${pct(s.shareOfAllSpend)}</td>
+          <td class="n" data-l="Outside money">${usd(s.outsideSpentUsd)}</td>
+          <td class="n" data-l="From emissions">${pct(s.emissionShare)}</td>
           <td class="n" data-l="Paying wallets">${s.payers}${s.payersUnconfirmed ? '*' : ''}</td>
           <td class="n" data-l="Top wallet">${pct(s.topWalletShare)}</td>
           <td class="n" data-l="Came back">${pct(s.repeatPayerShare)}</td>
@@ -251,7 +266,7 @@ export function buildHtml(feed) {
 <title>Subnet Ledger: who really pays on Bittensor</title>
 <meta name="description" content="An independent daily record of real Gamma spending on Bittensor subnets: paying wallets, concentration and repeat buyers.">
 <link rel="alternate" type="application/json" href="feed.json">
-${social('Subnet Ledger: who really pays on Bittensor', `${usd(t.spentUsd)} of Gamma spent on ${t.subnetsWithSpend} Bittensor subnets. See who pays, how concentrated it is, and who comes back. Updated daily from the chain.`, '')}
+${social('Subnet Ledger: who really pays on Bittensor', `${usd(t.spentUsd)} of Gamma spent on ${t.subnetsWithSpend} Bittensor subnets${t.outsideSpentUsd === null ? '' : `, ${usd(t.outsideSpentUsd)} of it outside money`}. See who pays, how concentrated it is, and who comes back. Updated daily from the chain.`, '')}
 ${STYLE}
 </head>
 <body>
@@ -261,7 +276,8 @@ ${STYLE}
   <p><small>Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</small></p>
 
   <div class="tiles">
-    <div class="tile"><b>${usd(t.spentUsd)}</b><small>spent since ${esc(niceDate(feed.countingSince))}</small></div>
+${t.outsideSpentUsd === null ? `    <div class="tile"><b>${usd(t.spentUsd)}</b><small>spent since ${esc(niceDate(feed.countingSince))}</small></div>` : `    <div class="tile"><b>${usd(t.outsideSpentUsd)}</b><small>outside money spent since ${esc(niceDate(feed.countingSince))}</small></div>
+    <div class="tile"><b>${usd(t.emissionSpentUsd)}</b><small>more paid by other subnets from their emissions</small></div>`}
     <div class="tile"><b>${t.payers}${t.payersUpperBound ? '*' : ''}</b><small>paying wallets${t.payersUpperBound ? ', at most' : ''}</small></div>
     <div class="tile"><b>${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}</b><small>Gamma subnets with any spending</small></div>
     <div class="tile"><b>${usd(t.unspentUsd)}</b><small>bought but not yet spent</small></div>
@@ -275,13 +291,13 @@ ${(feed.thisWeek ?? []).length > 0 ? `
   <h2>By subnet</h2>
   <div class="scroll">
     <table>
-      <thead><tr><th>Subnet</th><th class="n">Spent</th><th class="n">Share of all</th><th class="n">Paying wallets</th><th class="n">Top wallet</th><th class="n">Came back</th><th>Read</th></tr></thead>
+      <thead><tr><th>Subnet</th><th class="n">Spent</th><th class="n">Outside money</th><th class="n">From emissions</th><th class="n">Paying wallets</th><th class="n">Top wallet</th><th class="n">Came back</th><th>Read</th></tr></thead>
       <tbody>${rows}
       </tbody>
     </table>
   </div>
 ${small.length > 0 ? `  <p class="more"><small>${small.length} more subnet${small.length === 1 ? ' has' : 's have'} under $100 of spending each: ${small.map((s) => `<a href="sn/${s.netuid}.html">${esc(label(s.netuid))}</a> ${usd(s.spentUsd)}`).join(', ')}.</small></p>
-` : ''}  <p><small><b>Top wallet</b> is the share of a subnet's spending that came from its single largest payer. <b>Came back</b> is the share of payers who spent on two or more separate days.${feed.subnets.some((s) => s.payersUnconfirmed) ? ' * Some payers closed their deposit, so the wallet behind them cannot be seen and the count may be too high.' : ''}</small></p>
+` : ''}  <p><small><b>Outside money</b> is spending that did not come from another subnet's emissions. <b>From emissions</b> is the share that did. <b>Top wallet</b> is the share of a subnet's spending that came from its single largest payer. <b>Came back</b> is the share of payers who spent on two or more separate days.${feed.subnets.some((s) => s.payersUnconfirmed) ? ' * Some payers closed their deposit, so the wallet behind them cannot be seen and the count may be too high.' : ''}</small></p>
 ${trend.length > 1 ? `
   <h2>Total spent to date</h2>
   <div class="trend" role="img" aria-label="Total Gamma spent to date, one bar per day, from ${esc(niceDate(trend[0].date))} (${usd(trend[0].spentUsd)}) to ${esc(niceDate(trend.at(-1).date))} (${usd(trend.at(-1).spentUsd)})">${bars}</div>
@@ -291,6 +307,7 @@ ${trend.length > 1 ? `
   <ul>
     <li>Every number comes from the public Bittensor chain. Anyone can check it.</li>
     ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c.replace(feed.countingSince, niceDate(feed.countingSince)))}</li>`).join('\n    ')}
+    <li>${esc(EMISSION_NOTE)}</li>
     <li>The wallets themselves are not published here, only totals.</li>
   </ul>
 
@@ -315,6 +332,7 @@ export function buildSubnetHtml(feed, s, trend) {
   const began = startedOn(trend);
   const facts = [
     `${usd(s.spentUsd)} has been spent on ${name} in Gamma since ${niceDate(feed.countingSince)}, which is ${pct(s.shareOfAllSpend)} of all Gamma spending on Bittensor.`,
+    s.emissionShare === null || s.emissionShare === undefined ? null : s.emissionSpentUsd > 0 ? `${usd(s.emissionSpentUsd)} of that (${pct(s.emissionShare)}) was paid by other subnets from their own token emissions. ${usd(s.outsideSpentUsd)} was outside money.` : 'None of it was paid by other subnets from their emissions.',
     `${s.payers}${s.payersUnconfirmed ? ' or fewer' : ''} wallets have paid.${s.topWalletShare !== null ? ` The largest one accounts for ${pct(s.topWalletShare)} of the spending.` : ''}`,
     s.repeatPayerShare !== null ? `${pct(s.repeatPayerShare)} of paying wallets spent on two or more separate days.` : null,
     began && began > feed.countingSince ? `Spending here began in earnest on ${niceDate(began)}, so these patterns rest on a short history.` : null,
@@ -355,7 +373,8 @@ ${trend.length > 1 ? `
 
   <h2>Limits</h2>
   <ul>
-    ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c.replace(feed.countingSince, niceDate(feed.countingSince)))}</li>`).join('\n    ')}${s.payersUnconfirmed ? '\n    <li>* Some payers closed their deposit, so the number of paying wallets may be too high.</li>' : ''}
+    ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c.replace(feed.countingSince, niceDate(feed.countingSince)))}</li>`).join('\n    ')}
+    <li>${esc(EMISSION_NOTE)}</li>${s.payersUnconfirmed ? '\n    <li>* Some payers closed their deposit, so the number of paying wallets may be too high.</li>' : ''}
   </ul>
 
   ${FOOTER}

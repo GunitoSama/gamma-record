@@ -21,10 +21,26 @@ function ownerLookup(snapshot, events, series) {
   return (netuid, hotkey) => owners.get(`${netuid}|${hotkey}`) ?? `unknown owner of ${hotkey}`;
 }
 
+// Which wallets spend emission-funded Gamma on each subnet: the owner wallets of other subnets that
+// pay part of their emissions into it. Any reading that saw such an arrangement counts, so a subnet
+// that later stops is still recognised. Returns null when no reading recorded this at all.
+function emissionWallets(snapshot, series) {
+  const readings = [...series, snapshot].filter((r) => Array.isArray(r.routes));
+  if (!readings.some((r) => r.routes.length > 0)) return null;
+  const wallets = new Map(); // target netuid -> Set of owner wallets
+  for (const r of readings) {
+    for (const route of r.routes) {
+      if (!wallets.has(route.target)) wallets.set(route.target, new Set());
+      wallets.get(route.target).add(route.coldkey);
+    }
+  }
+  return wallets;
+}
+
 // The one-line verdict shown next to each subnet. Thresholds are judgment calls, kept in one place.
 export function readLabel(m) {
   if (m.spentUsd < 100) return { text: 'Too early to tell', tone: 'neutral' };
-  if (m.emissionFundedSpendShare !== null && m.emissionFundedSpendShare >= 0.5) return { text: 'Mostly funded by emissions', tone: 'bad' };
+  if (m.emissionFundedSpendShare !== null && m.emissionFundedSpendShare >= 0.5) return { text: 'Mostly paid from emissions', tone: 'bad' };
   if (m.topPayerShare >= 0.6) return { text: 'One wallet dominates', tone: 'warn' };
   if (m.payers < 5) return { text: 'Very few payers', tone: 'warn' };
   // If most payers are keys whose wallet we cannot see, the payer count proves nothing yet.
@@ -78,6 +94,7 @@ export function computeMetrics(snapshot, events = [], series = []) {
   const hasSeries = series.length >= 3;
   const hasHistory = hasEvents || hasSeries;
   const seriesDays = hasSeries ? activeDaysFromSeries(series, ownerOf) : null;
+  const fromEmissions = emissionWallets(snapshot, series);
   const netuids = new Set([...snapshot.enabled, ...snapshot.deposits.map((d) => d.netuid), ...snapshot.spent.map((s) => s.netuid), ...events.map((e) => e.netuid)]);
 
   const subnets = [];
@@ -111,6 +128,9 @@ export function computeMetrics(snapshot, events = [], series = []) {
       mints: null,
       emissionMintedShare: null,
       emissionFundedSpendShare: null,
+      emissionSpentUsd: null,
+      outsideSpentUsd: null,
+      outsidePayers: null,
       repeatPayers: null,
       repeatRate: null,
     };
@@ -157,6 +177,21 @@ export function computeMetrics(snapshot, events = [], series = []) {
       m.repeatRate = byPayer.size > 0 ? repeat / byPayer.size : null;
     }
 
+    // Split the spending: wallets of other subnets paying from their emissions, and everyone else.
+    if (fromEmissions) {
+      const subsidised = fromEmissions.get(netuid) ?? new Set();
+      let emissionSpent = 0n;
+      let outsidePayers = 0;
+      for (const [payer, amount] of byPayer) {
+        if (subsidised.has(payer)) emissionSpent += amount;
+        else outsidePayers += 1;
+      }
+      m.emissionSpentUsd = gammaToUsd(emissionSpent);
+      m.outsideSpentUsd = gammaToUsd(spent - emissionSpent);
+      m.outsidePayers = outsidePayers;
+      m.emissionFundedSpendShare = share(emissionSpent, spent);
+    }
+
     m.read = readLabel(m);
     subnets.push(m);
   }
@@ -173,6 +208,8 @@ export function computeMetrics(snapshot, events = [], series = []) {
       subnetsEnabled: snapshot.enabled.length,
       subnetsWithSpend: subnets.filter((s) => s.spentUsd > 0).length,
       spentUsd: subnets.reduce((t, s) => t + s.spentUsd, 0),
+      emissionSpentUsd: fromEmissions ? subnets.reduce((t, s) => t + s.emissionSpentUsd, 0) : null,
+      outsideSpentUsd: fromEmissions ? subnets.reduce((t, s) => t + s.outsideSpentUsd, 0) : null,
       outstandingUsd: subnets.reduce((t, s) => t + s.outstandingUsd, 0),
       payers: allPayers.size,
       holders: new Set(snapshot.deposits.map((d) => d.coldkey)).size,
@@ -188,11 +225,13 @@ export function formatReport(report) {
   const t = report.totals;
   const lines = [
     `Subnet Ledger · block ${report.block} · ${new Date(report.ts).toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+    ...(t.outsideSpentUsd === null ? [] : [`Outside money ${usd(t.outsideSpentUsd)} · paid by other subnets from their emissions ${usd(t.emissionSpentUsd)}`]),
     `Spent ${usd(t.spentUsd)} by ${t.payers} payers on ${t.subnetsWithSpend} subnets · ${t.subnetsEnabled} subnets accept Gamma · ${usd(t.outstandingUsd)} unspent in ${t.holders} wallets`,
     report.hasHistory ? `"Came back" = paid on two or more separate days, from ${report.hasEvents ? 'the full history' : `${report.readings} daily readings`}.` : '(History not loaded yet, so "came back" shows —. Run: npm run litmus -- history)',
     '',
   ];
-  const cols = (cells) => (report.hasEvents ? cells : cells.filter((_, i) => i !== 5)); // the emissions column needs the full history
+  const knowsEmissions = report.subnets.some((s) => s.emissionFundedSpendShare !== null);
+  const cols = (cells) => (knowsEmissions ? cells : cells.filter((_, i) => i !== 5));
   const rows = [cols(['Subnet', 'Spent', 'Payers', 'Top wallet', 'Came back', 'From emissions', 'Read'])];
   for (const s of report.subnets) {
     if (s.spentUsd < 0.5 && s.outstandingUsd < 0.5) continue;
