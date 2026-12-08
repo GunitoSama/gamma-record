@@ -35,7 +35,7 @@ test('every day of a month produces a post that fits and only Monday carries the
 test('the daily form states the total, the past day and the largest subnet', () => {
   const date = [1, 2, 3, 4, 5, 6].map((d) => new Date(Date.UTC(2026, 11, d))).find((d) => composePost(feed, d).kind === 'daily');
   const { text } = composePost(feed, date);
-  assert.match(text, /\$173,127 spent since 2026-11-19 by 253 paying wallets on 21 subnets/);
+  assert.match(text, /\$173,127 spent since Nov 19 by 253 paying wallets on 21 subnets/);
   assert.match(text, /\$5,134 of that came in the past day/);
   assert.match(text, /Lium \(SN51\) is 81% of the total/);
 });

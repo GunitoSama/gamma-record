@@ -32,6 +32,7 @@ export function readLabel(m) {
   if (m.payers >= 20 && m.topPayerShare < 0.35 && (m.repeatRate === null || m.repeatRate >= 0.4)) {
     return { text: m.repeatRate === null ? 'Broad demand' : 'Broad, repeat demand', tone: 'good' };
   }
+  if (m.payers < 20 && m.topPayerShare < 0.5 && m.repeatRate !== null && m.repeatRate >= 0.5) return { text: 'Few payers, most return', tone: 'neutral' };
   return { text: 'Mixed', tone: 'neutral' };
 }
 
