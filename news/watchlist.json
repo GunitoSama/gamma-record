@@ -1,0 +1,12 @@
+{
+  "note": "Searches run by the X news job. Each search reads at most 'max' new posts per run (10 to 100). X charges about $0.005 per post and $0.01 per author. Change the list here; the job's spending cap still applies.",
+  "searches": [
+    { "id": "gamma", "label": "Gamma (Bittensor service payments)", "query": "(bittensor OR $TAO OR #TAO OR #bittensor) gamma -is:retweet", "max": 25 },
+    { "id": "buyer-tests", "label": "People testing or reviewing subnet services", "query": "(\"gamma tested\" OR \"subnet review\" OR \"paid with gamma\" OR \"pay with gamma\" OR \"paying with gamma\" OR \"bought with gamma\") -is:retweet", "max": 15 },
+    { "id": "rivals", "label": "Trackers and directories (EnterTAO, Revenue Index, SubnetRadar and others)", "query": "(entertao OR \"revenue index\" OR subnetradar OR \"subnet radar\" OR subnetaiq OR \"tao outsider\" OR subconnect) -is:retweet", "max": 20 },
+    { "id": "routing-agents", "label": "Agents that route work across subnets (Bitts, yuBot, DeBot)", "query": "(bitts OR yubot OR debot) (bittensor OR subnet OR TAO) -is:retweet", "max": 15 },
+    { "id": "services", "label": "Services Subnet Ledger may test (Chutes, Lium, Desearch, Hippius)", "query": "(chutes OR lium OR desearch OR hippius) (gamma OR bittensor OR subnet) -is:retweet", "max": 20 },
+    { "id": "mentions", "label": "Mentions of Subnet Ledger", "query": "(\"subnet ledger\" OR subnetledger OR @subnetledger) -from:subnetledger -is:retweet", "max": 10 },
+    { "id": "core", "label": "Core accounts (Opentensor, Taostats, Chutes, const)", "query": "(from:opentensor OR from:taostats OR from:chutes_ai OR from:const_reborn) -is:reply", "max": 20 }
+  ]
+}
