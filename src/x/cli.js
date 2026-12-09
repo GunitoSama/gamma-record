@@ -4,6 +4,8 @@
 //   npm run x -- connect     one-time: link the X account from your own computer
 //   npm run x -- post        send today's post (used by the daily job)
 //   npm run x -- check       confirm the sign-in works and renew it, without posting
+//   npm run x -- news        search X for the watchlist and write a locked digest (used by the news job)
+//   npm run x -- read-news   unlock a digest with the private key: --file <digest> --key <private key file>
 //
 // Keys are read from the environment and never printed:
 //   X_CLIENT_ID, X_CLIENT_SECRET   from the X developer console
@@ -12,6 +14,7 @@ import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { composePost } from './compose.js';
+import { readNews, unlockForReader } from './news.js';
 import { X_AUTHORIZE_URL, X_SCOPES, createPost, exchangeCode, lockState, pkcePair, refreshAccess, unlockState } from './client.js';
 
 const CALLBACK = 'http://127.0.0.1:8765/callback';
@@ -113,10 +116,23 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
   } else if (command === 'check') {
     const feed = JSON.parse(readFileSync(feedPath, 'utf8'));
     await postToday({ feed, env, statePath: option(args, 'state', 'state/x-token.enc'), log, checkOnly: true });
+  } else if (command === 'news') {
+    await readNews({
+      watchlist: JSON.parse(readFileSync(option(args, 'watchlist', 'news/watchlist.json'), 'utf8')).searches,
+      env,
+      statePath: option(args, 'state', 'state/x-token.enc'),
+      publicKeyPem: readFileSync(option(args, 'public-key', 'news/reader-public.pem'), 'utf8'),
+      outPath: option(args, 'out', 'news-out/digest.enc'),
+      hours: Number(option(args, 'hours', 24)),
+      capUsd: Number(option(args, 'cap', 0.3)),
+      log,
+    });
+  } else if (command === 'read-news') {
+    log(unlockForReader(readFileSync(option(args, 'file', 'latest.enc'), 'utf8'), readFileSync(option(args, 'key', 'reader-private.pem'), 'utf8')));
   } else if (command === 'connect') {
     await connect(env, log);
   } else {
-    log('Commands: preview [--days 7] | connect | check | post');
+    log('Commands: preview [--days 7] | connect | check | post | news | read-news');
   }
 }
 
