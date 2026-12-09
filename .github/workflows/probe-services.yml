@@ -14,16 +14,14 @@ jobs:
         with: { python-version: '3.12' }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - run: pip index versions bittensor-cli --pre 2>&1 | head -3; pip index versions bittensor --pre 2>&1 | head -3
-      - run: pip install -q --pre -U bittensor-cli && btcli --version && btcli -h 2>&1 | sed -n '1,80p'
-      - run: pip install -q --pre -U bittensor && python -c "import bittensor as bt; print(bt.__version__); print([n for n in dir(bt) if 'amma' in n or 'ervice' in n])"
+      - run: pip install -q --pre -U bittensor && python -c "import bittensor as bt; print(bt.__version__); import inspect; print(inspect.signature(bt.MintGamma)); print(inspect.signature(bt.SpendGamma)); print(inspect.getdoc(bt.services))"
       - run: npm ci
       - name: Chain metadata (calls + storage with gamma/service)
         run: |
           cat > /tmp/meta.mjs <<'JS'
           import { ApiPromise, WsProvider } from '@polkadot/api';
           const api = await ApiPromise.create({ provider: new WsProvider('wss://entrypoint-finney.opentensor.ai:443'), noInitWarn: true });
-          console.log('runtime', api.runtime.version.specVersion.toString());
+          console.log('runtime', api.runtimeVersion.specVersion.toString());
           const calls = api.tx.subtensorModule;
           for (const k of Object.keys(calls).filter(k => /gamma|service/i.test(k))) console.log('CALL', k, calls[k].meta.args.map(a => `${a.name}:${a.type}`).join(', '));
           const st = api.query.subtensorModule;
