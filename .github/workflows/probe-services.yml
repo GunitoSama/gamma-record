@@ -1,4 +1,4 @@
-# TEMPORARY read-only probe (removed before merge): what tools can buy Gamma, and which services exist.
+# TEMPORARY read-only probe (removed before merge): reads the published Gamma service documents.
 name: Probe Gamma services
 on:
   push:
@@ -7,28 +7,19 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: pip install -q --pre -U bittensor && python -c "import bittensor as bt; print(bt.__version__); import inspect; print(inspect.signature(bt.MintGamma)); print(inspect.signature(bt.SpendGamma)); print(inspect.getdoc(bt.services))"
-      - run: npm ci
-      - name: Chain metadata (calls + storage with gamma/service)
+      - name: Service documents and the specs they point to
         run: |
-          cat > /tmp/meta.mjs <<'JS'
-          import { ApiPromise, WsProvider } from '@polkadot/api';
-          const api = await ApiPromise.create({ provider: new WsProvider('wss://entrypoint-finney.opentensor.ai:443'), noInitWarn: true });
-          console.log('runtime', api.runtimeVersion.specVersion.toString());
-          const calls = api.tx.subtensorModule;
-          for (const k of Object.keys(calls).filter(k => /gamma|service/i.test(k))) console.log('CALL', k, calls[k].meta.args.map(a => `${a.name}:${a.type}`).join(', '));
-          const st = api.query.subtensorModule;
-          for (const k of Object.keys(st).filter(k => /gamma|service/i.test(k))) console.log('STORAGE', k);
-          for (const k of Object.keys(st).filter(k => /service/i.test(k))) {
-            try { const e = await st[k].entries(); console.log(`== ${k}: ${e.length} entries`); for (const [key, v] of e.slice(0, 80)) console.log(JSON.stringify(key.toHuman()), JSON.stringify(v.toHuman()).slice(0, 400)); } catch (err) { console.log(k, 'err', err.message); }
-          }
-          await api.disconnect();
-          JS
-          cp /tmp/meta.mjs ./meta.mjs && node meta.mjs
+          for u in https://api.chutes.ai/gamma/services.json https://lium.io/api/gamma/service.json https://api.green-compute.com/gamma/services.json https://www.desearch.ai/services.json https://api.hippius.com/api/billing/gamma/service.json https://llm.kubetee.ai/gamma/services.json https://blockmachine.io/services.json; do
+            echo "########## $u"
+            curl -sL --max-time 20 "$u" -o doc.json; head -c 4000 doc.json; echo
+            for s in $(jq -r '.. | objects | (.endpoint?, .spec?) // empty | select(type=="string" and startswith("http"))' doc.json 2>/dev/null | sort -u | head -4); do
+              echo "---- spec $s"
+              curl -sL --max-time 20 "$s" -o spec.txt
+              if jq -e . spec.txt >/dev/null 2>&1; then
+                jq -c '{title: .info.title, version: .info.version, desc: (.info.description // "" | .[0:1500]), servers, ops: [.paths | to_entries[] | .key as $p | .value | to_entries[] | select(.value|type=="object") | "\(.key|ascii_upcase) \($p) \(.value.operationId // "") :: \(.value.summary // .value.description // "" | .[0:140])"]}' spec.txt | head -c 6000
+              else head -c 3000 spec.txt; fi
+              echo
+            done
+          done
