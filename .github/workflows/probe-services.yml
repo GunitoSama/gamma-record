@@ -1,4 +1,4 @@
-# TEMPORARY read-only probe (removed before merge): lists Gamma services on a few subnets.
+# TEMPORARY read-only probe (removed before merge): what tools can buy Gamma, and which services exist.
 name: Probe Gamma services
 on:
   push:
@@ -9,17 +9,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q bittensor-cli && btcli --version
-      - run: btcli gamma --help || true
-      - run: btcli gamma mint --help || true
-      - run: btcli gamma spend --help || true
-      - run: btcli query --help || true
-      - name: services per subnet
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: pip index versions bittensor-cli --pre 2>&1 | head -3; pip index versions bittensor --pre 2>&1 | head -3
+      - run: pip install -q --pre -U bittensor-cli && btcli --version && btcli -h 2>&1 | sed -n '1,80p'
+      - run: pip install -q --pre -U bittensor && python -c "import bittensor as bt; print(bt.__version__); print([n for n in dir(bt) if 'amma' in n or 'ervice' in n])"
+      - run: npm ci
+      - name: Chain metadata (calls + storage with gamma/service)
         run: |
-          for n in 64 51 110 22 75 114 44 50 13; do
-            echo "===== netuid $n ====="
-            timeout 120 btcli query services --netuid $n --network finney --json-output 2>&1 | head -c 6000 || true
-            echo
-          done
+          cat > /tmp/meta.mjs <<'JS'
+          import { ApiPromise, WsProvider } from '@polkadot/api';
+          const api = await ApiPromise.create({ provider: new WsProvider('wss://entrypoint-finney.opentensor.ai:443'), noInitWarn: true });
+          console.log('runtime', api.runtime.version.specVersion.toString());
+          const calls = api.tx.subtensorModule;
+          for (const k of Object.keys(calls).filter(k => /gamma|service/i.test(k))) console.log('CALL', k, calls[k].meta.args.map(a => `${a.name}:${a.type}`).join(', '));
+          const st = api.query.subtensorModule;
+          for (const k of Object.keys(st).filter(k => /gamma|service/i.test(k))) console.log('STORAGE', k);
+          for (const k of Object.keys(st).filter(k => /service/i.test(k))) {
+            try { const e = await st[k].entries(); console.log(`== ${k}: ${e.length} entries`); for (const [key, v] of e.slice(0, 80)) console.log(JSON.stringify(key.toHuman()), JSON.stringify(v.toHuman()).slice(0, 400)); } catch (err) { console.log(k, 'err', err.message); }
+          }
+          await api.disconnect();
+          JS
+          cp /tmp/meta.mjs ./meta.mjs && node meta.mjs
