@@ -92,6 +92,13 @@ def show():
         print(f"- {name} (SN{s['netuid']}): rc={s['show']['rc']} ops={ops[:25]}")
 
 
+def credited(body):
+    try:
+        return float((body or {}).get("credited_usd", 0))
+    except (TypeError, ValueError, AttributeError):
+        return 0.0
+
+
 def find_service_hotkey(netuid):
     res = btcli("service", "show", "--netuid", str(netuid))
     body = res["body"]
@@ -157,13 +164,12 @@ def use_service(netuid, receipt):
             inputs = json.dumps({"model": model, "max_tokens": 200, "messages": [{"role": "user", "content": PROMPT}]})
             calls.append({"step": f"chat with {model}", **btcli("service", "call", "--netuid", "64", "create-chat-completion", "--inputs", inputs, wallet=True)})
     elif netuid == 90:
-        inputs = json.dumps({"model": os.environ.get("KUBETEE_MODEL", ""), "max_tokens": 200, "messages": [{"role": "user", "content": PROMPT}]})
-        calls.append({"step": "list models", **btcli("service", "call", "--netuid", "90", "list-models", wallet=True)})
-        if os.environ.get("KUBETEE_MODEL"):
-            calls.append({"step": "chat", **btcli("service", "call", "--netuid", "90", "create-chat-completion", "--inputs", inputs, wallet=True)})
+        model = os.environ.get("KUBETEE_MODEL", "z-ai/glm-5.3-flash-tee")
+        inputs = json.dumps({"model": model, "max_tokens": 200, "messages": [{"role": "user", "content": PROMPT}]})
+        calls.append({"step": f"chat with {model}", **btcli("service", "call", "--netuid", "90", "create-chat-completion", "--inputs", inputs, wallet=True)})
     elif netuid == 22:
-        inputs = json.dumps({"query": "What is a checksum?"})
-        calls.append({"step": "web search", **btcli("service", "call", "--netuid", "22", os.environ.get("DESEARCH_OP", "search-api"), "--inputs", inputs, wallet=True)})
+        inputs = json.dumps({"query": "What is a checksum?", "mode": "fast", "count": 10})
+        calls.append({"step": "web search", **btcli("service", "call", "--netuid", "22", "search-api-search-post", "--inputs", inputs, wallet=True)})
     receipt["calls"] = calls
     receipt["balance_at_service_after"] = btcli("service", "balance", "--netuid", str(netuid), wallet=True)
 
@@ -203,7 +209,7 @@ def buy(netuid, usd):
         time.sleep(wait)
         bal = btcli("service", "balance", "--netuid", str(netuid), wallet=True)
         receipt.setdefault("credit_checks", []).append({"after_secs": wait, **bal})
-        if bal["rc"] == 0 and bal["body"]:
+        if bal["rc"] == 0 and credited(bal["body"]) > 0:
             break
     use_service(netuid, receipt)
     receipt["wallet_after"] = btcli("wallet", "balance", wallet=True)
@@ -211,11 +217,28 @@ def buy(netuid, usd):
     save(receipt, f"sn{netuid}")
 
 
+def use(netuids):
+    """Use credit already at a service: balance, one ordinary request, balance again."""
+    for netuid in netuids:
+        receipt = {"kind": "use existing credit", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "started": now()}
+        receipt["balance_at_service_before"] = btcli("service", "balance", "--netuid", str(netuid), wallet=True)
+        use_service(netuid, receipt)
+        time.sleep(30)
+        receipt["balance_at_service_30s_later"] = btcli("service", "balance", "--netuid", str(netuid), wallet=True)
+        receipt["finished"] = now()
+        save(receipt, f"sn{netuid}-use")
+        print(f"{receipt['service']}: before {receipt['balance_at_service_before']['body']} after {receipt['balance_at_service_30s_later']['body']}")
+        for c in receipt.get("calls", []):
+            print(f"  {c['step']}: rc={c['rc']} {c['secs']}s {str(c['body'])[:300] if c['rc'] else ''} {c['stderr'][:300]}")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[1] not in ("show", "buy"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("show", "buy", "use"):
         sys.exit(__doc__)
     if sys.argv[1] == "show":
         show()
+    elif sys.argv[1] == "use":
+        use([int(n) for n in sys.argv[2:]])
     else:
         total = 0.0
         pairs = sys.argv[2:]
