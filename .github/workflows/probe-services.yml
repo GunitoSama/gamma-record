@@ -1,0 +1,25 @@
+# TEMPORARY read-only probe (removed before merge): lists Gamma services on a few subnets.
+name: Probe Gamma services
+on:
+  push:
+    branches: [claude/project-thread-mcngxc]
+    paths: [.github/workflows/probe-services.yml]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q bittensor-cli && btcli --version
+      - run: btcli gamma --help || true
+      - run: btcli gamma mint --help || true
+      - run: btcli gamma spend --help || true
+      - run: btcli query --help || true
+      - name: services per subnet
+        run: |
+          for n in 64 51 110 22 75 114 44 50 13; do
+            echo "===== netuid $n ====="
+            timeout 120 btcli query services --netuid $n --network finney --json-output 2>&1 | head -c 6000 || true
+            echo
+          done
