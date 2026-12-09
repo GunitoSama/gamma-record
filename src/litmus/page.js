@@ -172,7 +172,15 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
     td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--soft); }
     td.read { grid-column: 1 / -1; color: var(--soft); }
   }
+.stale{border-left:3px solid #b45309;padding:6px 10px;background:rgba(180,83,9,.08)}
 </style>`;
+
+// A warning that appears in the visitor's browser if the daily reading has not run for over 36 hours.
+// The page is static, so the check has to happen when it is viewed, not when it is built.
+export function staleNote(feed) {
+  return `  <p id="stale" class="stale" hidden data-updated="${esc(feed.updated)}"><small><b>This reading is out of date.</b> The daily update has not run since ${esc(niceTime(feed.updated))}. Numbers below may be stale.</small></p>
+  <script>(function(){var e=document.getElementById('stale');var t=Date.parse(e.getAttribute('data-updated'));if(t&&Date.now()-t>36*3600*1000)e.hidden=false;})();</script>`;
+}
 
 const SITE = 'https://subnetledger.com';
 const CONTACT = 'https://x.com/subnetledger';
@@ -274,6 +282,7 @@ ${STYLE}
   <h1>Subnet <em>Ledger</em></h1>
   <p class="soft">Who really pays on Bittensor. An independent record of Gamma spending, read from the public chain every day.</p>
   <p><small>Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</small></p>
+${staleNote(feed)}
 
   <div class="tiles">
 ${t.outsideSpentUsd === null ? `    <div class="tile"><b>${usd(t.spentUsd)}</b><small>spent since ${esc(niceDate(feed.countingSince))}</small></div>` : `    <div class="tile"><b>${usd(t.outsideSpentUsd)}</b><small>outside money spent since ${esc(niceDate(feed.countingSince))}</small></div>
@@ -354,6 +363,7 @@ ${STYLE}
   <h1>${esc(name)}</h1>
   <p class="soft">Who pays for this subnet's services in Gamma. Read from the public Bittensor chain.</p>
   <p><small>Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</small></p>
+${staleNote(feed)}
 
   <div class="tiles">
     <div class="tile"><b>${usd(s.spentUsd)}</b><small>spent since ${esc(niceDate(feed.countingSince))}</small></div>

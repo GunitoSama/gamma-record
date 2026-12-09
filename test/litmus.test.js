@@ -372,3 +372,10 @@ test('spending by owner wallets of subnets that pay emissions here is split from
   assert.match(site['sn/51.html'], /\$750 of that \(75%\) was paid by other subnets/);
   assert.doesNotMatch(site['index.html'], /ownerOf3/);
 });
+
+test('page carries a hidden out-of-date warning that the browser shows after 36 hours', async () => {
+  const { staleNote } = await import('../src/litmus/page.js');
+  const html = staleNote({ updated: '2026-12-01T00:00:00.000Z' });
+  assert.match(html, /id="stale"[^>]* hidden/);
+  assert.match(html, /36\*3600\*1000/);
+});
