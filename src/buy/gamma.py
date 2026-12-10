@@ -305,7 +305,7 @@ def use_service(netuid, receipt, repeats=1, model_override=None):
         calls.append({"step": "delete bucket", **btcli("service", "call", *svc(75), "objectstore-buckets-destroy", "--inputs", json.dumps({"name": name}), wallet=True)})
     elif netuid == 94:
         key = f"subnetledger-{int(time.time())}"
-        made = btcli("service", "call", *svc(94), "create-sandbox-v1-sandboxes-post", "--inputs", json.dumps({"Idempotency-Key": key, "lifetime_seconds": 300, "max_spend_usd": 0.25}), wallet=True)
+        made = btcli("service", "call", *svc(94), "create-sandbox-v1-sandboxes-post", "--inputs", json.dumps({"Idempotency-Key": key, "required_hardware": "amd_sev_snp", "template": "sealed-1x2", "lifetime_seconds": 300, "max_spend_usd": 0.01}), wallet=True)
         calls.append({"step": "create confidential sandbox", **made})
         sid = inner_field(made, "id", "sandbox_id")
         if sid:
