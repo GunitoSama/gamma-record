@@ -11,7 +11,7 @@ import { computeMetrics, dailySeries, formatReport } from './metrics.js';
 import { BLOCKS_PER_DAY, gammaToUsd } from './units.js';
 import { openLitmusStore } from './store.js';
 import { buildSite } from './page.js';
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 // Gamma was switched on around this block (Nov 9-11, 2026). History before it has nothing to find.
@@ -102,7 +102,9 @@ export async function run(args, { log = console.log, connectImpl = connect, dbPa
       } else {
         const out = option(args, 'out', 'site');
         const series = dailySeries(store.allSnapshots());
-        const files = buildSite(currentReport(store), series, { baseUrl: option(args, 'url', '') });
+        // Hand-written receipts from test purchases. Only entries marked "publish": true appear on the site.
+        const receipts = existsSync('receipts/receipts.json') ? JSON.parse(readFileSync('receipts/receipts.json', 'utf8')) : [];
+        const files = buildSite(currentReport(store), series, { baseUrl: option(args, 'url', ''), receipts });
         mkdirSync(out, { recursive: true });
         for (const [name, content] of Object.entries(files)) {
           mkdirSync(dirname(join(out, name)), { recursive: true });
