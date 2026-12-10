@@ -372,3 +372,23 @@ test('spending by owner wallets of subnets that pay emissions here is split from
   assert.match(site['sn/51.html'], /\$750 of that \(75%\) was paid by other subnets/);
   assert.doesNotMatch(site['index.html'], /ownerOf3/);
 });
+
+test('the site leads with receipts once one is approved, and labels spending as Gamma only', () => {
+  const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [64], deposits: [{ netuid: 64, hotkey: 'h', coldkey: 'c', balance: 0n }], spent: [{ netuid: 64, service: 's', hotkey: 'h', amount: 200n * USD }], routes: [] };
+  const report = computeMetrics(snap);
+  const draft = { publish: false, date: '2026-12-09', service: 'Chutes', netuid: 64, rail: 'Gamma', paidUsd: 2.11, arrived: true, chargeMatched: true, finding: 'DRAFTONLY' };
+  const none = buildSite(report, [snap], { receipts: [draft] });
+  assert.equal(none['receipts.html'], undefined, 'no receipts page until one is approved');
+  assert.doesNotMatch(none['index.html'], /receipts\.html|DRAFTONLY/);
+  assert.match(none['index.html'], /Gamma payments only/);
+  assert.match(none['sn/64.html'], /not a subnet's total revenue/);
+  assert.match(none['method.html'], /Before we publish/);
+  assert.match(none['index.html'], /anthony@subnetledger\.com/);
+
+  const live = buildSite(report, [snap], { receipts: [draft, { ...draft, publish: true, finding: 'Credit showed in 30 seconds' }] });
+  assert.match(live['receipts.html'], /Credit showed in 30 seconds/);
+  assert.doesNotMatch(live['receipts.html'], /DRAFTONLY/);
+  assert.match(live['index.html'], /Latest receipts/);
+  assert.match(live['sn/64.html'], /Our receipts/);
+  assert.match(live['method.html'], /href="receipts\.html"/);
+});
