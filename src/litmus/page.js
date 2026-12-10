@@ -57,7 +57,7 @@ export function weeklyFindings(feed, series) {
 export function buildFeed(report, series = []) {
   return {
     name: 'Subnet Ledger',
-    description: 'Who really pays for Bittensor services in Gamma: spending, number of paying wallets, concentration and repeat buyers per subnet. Read directly from the public chain.',
+    description: 'Gamma spending on Bittensor subnet services: amount spent, number of paying wallets, concentration and repeat buyers per subnet. Read directly from the public chain.',
     updated: new Date(report.ts).toISOString(),
     block: report.block,
     countingSince: COUNTING_SINCE,
@@ -109,7 +109,7 @@ export function buildLlmsTxt(feed, baseUrl = '') {
   return [
     '# Subnet Ledger',
     '',
-    '> An independent record of who really pays for Bittensor subnet services in Gamma (USD-pegged credits). Numbers are read from the public Bittensor chain once a day. Subnet Ledger holds no stake in any subnet. Its author holds TAO.',
+    '> Subnet Ledger is an independent buyer\'s record of Bittensor. This file covers its daily record of Gamma (USD-pegged credits) spending on subnet services, read from the public Bittensor chain once a day. Subnet Ledger holds no stake in any subnet. Its author holds TAO.',
     '',
     `Updated ${feed.updated.slice(0, 10)} at block ${feed.block}. All data as JSON: ${baseUrl}/feed.json`,
     '',
@@ -161,6 +161,7 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
   table { border-collapse:collapse; width:100%; min-width:680px; font-size:15px; }
   th, td { padding:10px 10px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
   td.read, td.wrap { white-space:normal; min-width:130px; }
+  td.found { min-width:260px; }
   tr:last-child th, tr:last-child td { border-bottom:0; }
   thead th { font-size:13px; color:var(--soft); font-weight:600; }
   .n { text-align:right; font-variant-numeric: tabular-nums; }
@@ -204,10 +205,10 @@ export const EMAIL = 'anthony@subnetledger.com';
 const MARK = `<svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" rx="44" fill="#3a4552"/><circle cx="42" cy="62" r="11" fill="#35c9a5"/><rect x="68" y="51" width="104" height="22" rx="11" fill="#eef1f4"/><circle cx="42" cy="100" r="11" fill="#949ba4"/><rect x="68" y="89" width="66" height="22" rx="11" fill="#949ba4"/><circle cx="42" cy="138" r="11" fill="#949ba4"/><rect x="68" y="127" width="86" height="22" rx="11" fill="#949ba4"/></svg>`;
 
 // The bar at the top of every page. "root" is the way back to the site's top folder from this page ('' or '../').
-// The Receipts link only appears once at least one receipt is published.
+// The Purchases link only appears once at least one purchase record is published.
 function topBar(active, root, hasReceipts) {
   const links = [
-    hasReceipts ? ['receipts', 'receipts.html', 'Receipts'] : null,
+    hasReceipts ? ['purchases', 'purchases.html', 'Purchases'] : null,
     ['spending', 'index.html#spending', 'Gamma spending'],
     ['method', 'method.html', 'Method'],
   ].filter(Boolean);
@@ -218,6 +219,12 @@ function topBar(active, root, hasReceipts) {
 }
 
 // Said wherever spending numbers appear, so no subnet thinks its whole revenue is being reported.
+// Our own test purchases are paid in Gamma too, so they are part of the numbers we report. Said on the method page and every subnet page.
+export const OWN_PURCHASES = 'Subnet Ledger\'s own test purchases are paid in Gamma, so they are included in these numbers. They are small, at most about $25 a month in total, but on a subnet with very little spending they can be a visible share of it.';
+
+// The first round of purchases, said on the front page until the first record is published.
+const FIRST_ROUND = 'The first round of purchases, on Dec 9 and 10, 2026, covered 10 services. Each result is sent to the team first and appears here after that.';
+
 export const GAMMA_ONLY = 'These are Gamma payments only. Subnets also sell by card and API key, and that revenue is not on the chain, so it is not counted here. This is not a subnet\'s total revenue.';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // "2026-11-19" -> "Nov 19, 2026"
@@ -294,9 +301,17 @@ function trendChart(trend, label) {
 
 // Receipts are written by hand after each test purchase and kept in receipts/receipts.json.
 // Each one: { date, service, netuid, rail, paidUsd, bought, arrived, chargeMatched, finding }.
-// Only receipts with "publish": true are shown, so a draft can sit in the file until it is approved.
+// Only receipts with "publish": true are shown. One with no service name or no proper date (2026-12-09) is left out,
+// so a slip in the hand-written file can never stop the daily update.
+const usable = (r) => r && typeof r === 'object' && typeof r.service === 'string' && r.service.trim() !== '' && typeof r.date === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(r.date);
 export function publishedReceipts(receipts = []) {
-  return receipts.filter((r) => r && r.publish === true).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  if (!Array.isArray(receipts)) return [];
+  return receipts.filter((r) => usable(r) && r.publish === true).sort((a, b) => b.date.localeCompare(a.date));
+}
+// Entries marked to publish that cannot be shown, so the builder can say so.
+export function unusableReceipts(receipts = []) {
+  if (!Array.isArray(receipts)) return [];
+  return receipts.filter((r) => r && r.publish === true && !usable(r));
 }
 
 const yesNo = (v) => (v === true ? 'Yes' : v === false ? 'No' : v ? String(v) : '—');
@@ -310,13 +325,13 @@ function receiptRows(list) {
           <td data-l="Date">${esc(niceDate(r.date))}</td>
           <td data-l="Paid with">${esc(r.rail ?? '—')}</td>
           <td class="n" data-l="Paid">${esc(money(r.paidUsd))}</td>
-          <td data-l="Arrived">${esc(yesNo(r.arrived))}</td>
-          <td data-l="Charge matched price list">${esc(yesNo(r.chargeMatched))}</td>
-          <td class="read wrap">${esc(r.finding ?? '')}</td>
+          <td class="wrap" data-l="Arrived">${esc(yesNo(r.arrived))}</td>
+          <td data-l="Matched price list">${esc(yesNo(r.chargeMatched))}</td>
+          <td class="read wrap found">${esc(r.finding ?? '')}</td>
         </tr>`).join('');
 }
 
-const RECEIPT_HEAD = '<thead><tr><th>Service</th><th>Date</th><th>Paid with</th><th class="n">Paid</th><th>Arrived</th><th>Charge matched price list</th><th>What we found</th></tr></thead>';
+const RECEIPT_HEAD = '<thead><tr><th>Service</th><th>Date</th><th>Paid with</th><th class="n">Paid</th><th>Arrived</th><th>Matched price list</th><th>What we found</th></tr></thead>';
 
 export function buildReceiptsHtml(receipts) {
   const list = publishedReceipts(receipts);
@@ -325,15 +340,15 @@ export function buildReceiptsHtml(receipts) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Receipts · Subnet Ledger</title>
+<title>Purchases · Subnet Ledger</title>
 <meta name="description" content="Bittensor services bought with our own money: what it cost, what arrived, whether the charge matched the price list, and what went wrong.">
-${social('Subnet Ledger receipts', 'Bittensor services bought with our own money: what it cost, what arrived, and what went wrong.', 'receipts.html')}
+${social('Subnet Ledger purchases', 'Bittensor services bought with our own money: what it cost, what arrived, and what went wrong.', 'purchases.html')}
 ${STYLE}
 </head>
 <body>
-${topBar('receipts', '', list.length > 0)}
+${topBar('purchases', '', list.length > 0)}
 <main>
-  <h1>Receipts</h1>
+  <h1>Purchases</h1>
   <p class="lede">We buy Bittensor services the way a new customer would, with our own money, and write down what happened.</p>
   <p class="soft">Each line is one test purchase: small, ordinary requests, one at a time. We record the price paid, what arrived, whether the charge matched the service's own price list, and anything a buyer would trip over. We do not score answer quality. <a href="method.html">How we buy</a>.</p>
 
@@ -344,7 +359,7 @@ ${topBar('receipts', '', list.length > 0)}
       </tbody>
     </table>
   </div>
-  <p><small>Prices are in US dollars at the time of purchase. Every team named here was sent its result privately before it was published.</small></p>
+  <p><small>Prices are in US dollars at the time of purchase. Each team named here was sent its result privately at least 48 hours before it was published.</small></p>
 
   ${footer('')}
 </main>
@@ -368,7 +383,7 @@ ${STYLE}
 ${topBar('method', '', hasReceipts)}
 <main>
   <h1>Method and independence</h1>
-  <p class="lede">Subnet Ledger is an independent buyer's record of Bittensor. It does two things: it buys services and publishes receipts, and it reads Gamma spending from the public chain every day.</p>
+  <p class="lede">Subnet Ledger is an independent buyer's record of Bittensor. It does two things: it buys subnet services and publishes what happened, and it reads Gamma spending from the public chain every day.</p>
 
   <h2>How we buy</h2>
   <ul>
@@ -377,12 +392,12 @@ ${topBar('method', '', hasReceipts)}
     <li>Requests are ordinary and sent one at a time. We never load-test, probe for weaknesses or try to break a service.</li>
     <li>We record the price paid, what arrived and how long it took, whether the charge matched the service's own price list, any failure, how hard it was to sign up and pay, and the price of the same thing elsewhere where there is a fair comparison.</li>
     <li>We do not score the quality of answers. Others already do that well.</li>
-    <li>We read each service's terms before buying, and follow them.</li>
+    <li>We read each service's published terms before publishing anything about it, and follow them.</li>
   </ul>
 
   <h2>Before we publish</h2>
   <ul>
-    <li>Each team gets its result privately, with at least 48 hours to point out anything we got wrong, before it appears here.</li>
+    <li>We send each team its result privately, at least 48 hours before it appears here, so it can point out anything we got wrong.</li>
     <li>A team can correct facts. It cannot change or remove a finding it does not like.</li>
   </ul>
 
@@ -393,14 +408,15 @@ ${topBar('method', '', hasReceipts)}
     <li>Spending before ${esc(niceDate(COUNTING_SINCE))} is not included, because the chain did not keep a running total until then.</li>
     <li>A paying wallet is not always one customer: a service can pay on behalf of many customers.</li>
     <li>${esc(EMISSION_NOTE)}</li>
+    <li>${esc(OWN_PURCHASES)}</li>
     <li>Wallet addresses are never published, only totals.</li>
   </ul>
 
   <h2>Independence</h2>
   <ul>
     <li>No subnet pays Subnet Ledger, sponsors it or gets a say in what is published.</li>
-    <li>Subnet Ledger holds no stake in any subnet. Its author holds TAO, Bittensor's main token, and will say so here if that ever changes.</li>
-    <li>Subnet Ledger is run by one independent person who works in revenue operations.</li>
+    <li>Subnet Ledger holds no stake in any subnet. Its author holds TAO, Bittensor's main token.</li>
+    <li>Subnet Ledger is independently run and self-funded. Its operator has no employment, investment or commercial relationship with any subnet team, and will disclose it here if that changes.</li>
   </ul>
 
   <h2>Corrections</h2>
@@ -435,20 +451,20 @@ export function buildHtml(feed, receipts = []) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Subnet Ledger: independent receipts for Bittensor</title>
+<title>Subnet Ledger: an independent buyer's record of Bittensor</title>
 <meta name="description" content="An independent buyer's record of Bittensor: services bought with our own money, and a daily record of Gamma spending read from the public chain.">
 <link rel="alternate" type="application/json" href="feed.json">
-${social('Subnet Ledger: independent receipts for Bittensor', `We buy Bittensor services with our own money and publish what happened. Plus a daily record of Gamma spending: ${usd(t.spentUsd)} on ${t.subnetsWithSpend} subnets${t.outsideSpentUsd === null ? '' : `, ${usd(t.outsideSpentUsd)} of it outside money`}.`, '')}
+${social('Subnet Ledger: an independent buyer\'s record of Bittensor', `Subnet services bought at list price with our own funds, and what happened. Plus a daily record of Gamma spending: ${usd(t.spentUsd)} on ${t.subnetsWithSpend} subnets${t.outsideSpentUsd === null ? '' : `, ${usd(t.outsideSpentUsd)} of it outside money`}.`, '')}
 ${STYLE}
 </head>
 <body>
 ${topBar('', '', hasReceipts)}
 <main>
-  <h1>Independent receipts for Bittensor</h1>
-  <p class="lede">We pay, we publish. Subnet Ledger buys Bittensor services with its own money and records what it cost, what arrived and what went wrong.</p>
-  <p class="soft">Alongside that, a daily record of who pays for subnet services in Gamma, read from the public chain. No sponsors, no stake in any subnet. <a href="method.html">How this is done</a>.</p>
+  <h1>An independent buyer's record of Bittensor</h1>
+  <p class="lede">Subnet Ledger buys subnet services at list price with its own funds and publishes what was charged, what was delivered and what failed.</p>
+  <p class="soft">Alongside that, a daily record of who pays for subnet services in Gamma, read from the public chain. No sponsors. No stake in any subnet. <a href="method.html">How this is done</a>.</p>
 ${hasReceipts ? `
-  <h2>Latest receipts</h2>
+  <h2>Latest purchases</h2>
   <div class="scroll">
     <table>
       ${RECEIPT_HEAD}
@@ -456,8 +472,10 @@ ${hasReceipts ? `
       </tbody>
     </table>
   </div>
-  <p class="more"><a href="receipts.html">All ${shown.length} receipt${shown.length === 1 ? '' : 's'}</a></p>
-` : ''}
+  <p class="more"><a href="purchases.html">All ${shown.length} purchase${shown.length === 1 ? '' : 's'}</a></p>
+` : `
+  <p class="note"><small>${esc(FIRST_ROUND)}</small></p>
+`}
   <h2 id="spending">Gamma spending</h2>
   <p><small>Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</small></p>
   <p class="note"><small>${esc(GAMMA_ONLY)}</small></p>
@@ -545,7 +563,7 @@ ${topBar('spending', '../', shown.length > 0)}
     <div class="tile"><b>${pct(s.repeatPayerShare)}</b><small>of payers came back</small></div>
   </div>
 ${mine.length > 0 ? `
-  <h2>Our receipts</h2>
+  <h2>Our purchases</h2>
   <div class="scroll">
     <table>
       ${RECEIPT_HEAD}
@@ -565,7 +583,8 @@ ${trend.length > 1 ? `
   <h2>Limits</h2>
   <ul>
     ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c.replace(feed.countingSince, niceDate(feed.countingSince)))}</li>`).join('\n    ')}
-    <li>${esc(EMISSION_NOTE)}</li>${s.payersUnconfirmed ? '\n    <li>* Some payers closed their deposit, so the number of paying wallets may be too high.</li>' : ''}
+    <li>${esc(EMISSION_NOTE)}</li>
+    <li>${esc(OWN_PURCHASES)}</li>${s.payersUnconfirmed ? '\n    <li>* Some payers closed their deposit, so the number of paying wallets may be too high.</li>' : ''}
   </ul>
 
   ${footer('../')}
@@ -580,7 +599,7 @@ export function buildSite(report, series = [], { baseUrl = '', receipts = [] } =
   const hasReceipts = publishedReceipts(receipts).length > 0;
   const pages = {};
   for (const s of feed.subnets.filter((x) => x.spentUsd > 0)) pages[`sn/${s.netuid}.html`] = buildSubnetHtml(feed, s, subnetTrend(series, s.netuid), receipts);
-  if (hasReceipts) pages['receipts.html'] = buildReceiptsHtml(receipts);
+  if (hasReceipts) pages['purchases.html'] = buildReceiptsHtml(receipts);
   return {
     ...pages,
     'index.html': buildHtml(feed, receipts),

@@ -1,6 +1,10 @@
 # Receipts
 
-`receipts.json` holds one entry per test purchase, written by hand. An entry only appears on the site once it has `"publish": true`, so a draft can wait here until it is approved and the team has had its private heads-up.
+`receipts.json` holds one entry per test purchase, written by hand. An entry only appears on the site once it has `"publish": true`.
+
+This repository is public, so anything in this file can be read by anyone, even with `"publish": false`. Add an entry only after the team has been sent its result privately and its 48 hours have passed.
+
+Every entry needs a `service` name and a `date` written like `2026-12-09`. An entry without them is left off the site, and the daily update says so in its log.
 
 ```json
 {

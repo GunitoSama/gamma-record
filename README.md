@@ -1,6 +1,6 @@
-# Subnet Ledger: who really pays on Bittensor
+# Subnet Ledger: an independent buyer's record of Bittensor
 
-An independent daily record of Gamma spending on Bittensor subnets: how much is spent, by how many wallets, how concentrated it is, and how many payers come back.
+Subnet Ledger buys subnet services with its own funds and publishes what was charged, what was delivered and what failed. It also keeps a daily record of Gamma spending on Bittensor subnets: how much is spent, by how many wallets, how concentrated it is, and how many payers come back.
 
 Every number is read from the public Bittensor chain. This code is public so that anyone can check how the numbers are made. It is read-only: it holds no keys and sends nothing to the chain.
 

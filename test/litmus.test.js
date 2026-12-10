@@ -373,22 +373,40 @@ test('spending by owner wallets of subnets that pay emissions here is split from
   assert.doesNotMatch(site['index.html'], /ownerOf3/);
 });
 
-test('the site leads with receipts once one is approved, and labels spending as Gamma only', () => {
+test('the site shows purchases once one is approved, and labels spending as Gamma only', () => {
   const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [64], deposits: [{ netuid: 64, hotkey: 'h', coldkey: 'c', balance: 0n }], spent: [{ netuid: 64, service: 's', hotkey: 'h', amount: 200n * USD }], routes: [] };
   const report = computeMetrics(snap);
   const draft = { publish: false, date: '2026-12-09', service: 'Chutes', netuid: 64, rail: 'Gamma', paidUsd: 2.11, arrived: true, chargeMatched: true, finding: 'DRAFTONLY' };
   const none = buildSite(report, [snap], { receipts: [draft] });
-  assert.equal(none['receipts.html'], undefined, 'no receipts page until one is approved');
-  assert.doesNotMatch(none['index.html'], /receipts\.html|DRAFTONLY/);
+  assert.equal(none['purchases.html'], undefined, 'no receipts page until one is approved');
+  assert.doesNotMatch(none['index.html'], /purchases\.html|DRAFTONLY/);
   assert.match(none['index.html'], /Gamma payments only/);
   assert.match(none['sn/64.html'], /not a subnet's total revenue/);
   assert.match(none['method.html'], /Before we publish/);
   assert.match(none['index.html'], /anthony@subnetledger\.com/);
 
   const live = buildSite(report, [snap], { receipts: [draft, { ...draft, publish: true, finding: 'Credit showed in 30 seconds' }] });
-  assert.match(live['receipts.html'], /Credit showed in 30 seconds/);
-  assert.doesNotMatch(live['receipts.html'], /DRAFTONLY/);
-  assert.match(live['index.html'], /Latest receipts/);
-  assert.match(live['sn/64.html'], /Our receipts/);
-  assert.match(live['method.html'], /href="receipts\.html"/);
+  assert.match(live['purchases.html'], /Credit showed in 30 seconds/);
+  assert.doesNotMatch(live['purchases.html'], /DRAFTONLY/);
+  assert.match(live['index.html'], /Latest purchases/);
+  assert.match(live['sn/64.html'], /Our purchases/);
+  assert.match(live['method.html'], /href="purchases\.html"/);
+});
+
+test('a slip in the hand-written purchases file never breaks the site', () => {
+  const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [64], deposits: [{ netuid: 64, hotkey: 'h', coldkey: 'c', balance: 0n }], spent: [{ netuid: 64, service: 's', hotkey: 'h', amount: 200n * USD }], routes: [] };
+  const report = computeMetrics(snap);
+  const good = { publish: true, date: '2026-12-09', service: 'Chutes', netuid: 64, finding: 'GOODONE' };
+  const slips = [null, 'text', { publish: true, service: 'NODATE' }, { publish: true, date: 'Dec 9', service: 'BADDATE' }, { publish: true, date: '2026-12-09' }];
+  const site = buildSite(report, [snap], { receipts: [...slips, good] });
+  assert.match(site['purchases.html'], /GOODONE/);
+  assert.doesNotMatch(site['purchases.html'], /NODATE|BADDATE/);
+  for (const notAList of [{ publish: true }, 'oops', null]) {
+    const empty = buildSite(report, [snap], { receipts: notAList ?? undefined });
+    assert.equal(empty['purchases.html'], undefined);
+    assert.match(empty['index.html'], /first round of purchases/);
+  }
+  assert.match(site['method.html'], /own test purchases are paid in Gamma/);
+  assert.doesNotMatch(site['method.html'], /revenue operations|terms before buying/);
+  assert.doesNotMatch(site['index.html'] + site['llms.txt'] + site['feed.json'], /who really pays|We pay, we publish/i);
 });

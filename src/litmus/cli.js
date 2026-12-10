@@ -10,7 +10,7 @@ import { ENDPOINTS, connect, eventsAt, finalizedBlock, scanEvents, snapshot, wit
 import { computeMetrics, dailySeries, formatReport } from './metrics.js';
 import { BLOCKS_PER_DAY, gammaToUsd } from './units.js';
 import { openLitmusStore } from './store.js';
-import { buildSite } from './page.js';
+import { buildSite, unusableReceipts } from './page.js';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -103,7 +103,17 @@ export async function run(args, { log = console.log, connectImpl = connect, dbPa
         const out = option(args, 'out', 'site');
         const series = dailySeries(store.allSnapshots());
         // Hand-written receipts from test purchases. Only entries marked "publish": true appear on the site.
-        const receipts = existsSync('receipts/receipts.json') ? JSON.parse(readFileSync('receipts/receipts.json', 'utf8')) : [];
+        // A slip in that file must never stop the daily update, so a file that cannot be read is skipped with a warning.
+        let receipts = [];
+        try {
+          if (existsSync('receipts/receipts.json')) receipts = JSON.parse(readFileSync('receipts/receipts.json', 'utf8'));
+          if (!Array.isArray(receipts)) throw new Error('it should be a list, starting with [ and ending with ]');
+        } catch (error) {
+          receipts = [];
+          log(`Warning: receipts/receipts.json could not be read, so no purchases are shown (${error.message}).`);
+        }
+        const bad = unusableReceipts(receipts);
+        if (bad.length > 0) log(`Warning: ${bad.length} purchase${bad.length === 1 ? '' : 's'} marked to publish ${bad.length === 1 ? 'is' : 'are'} left out because the service name or the date (like 2026-12-09) is missing.`);
         const files = buildSite(currentReport(store), series, { baseUrl: option(args, 'url', ''), receipts });
         mkdirSync(out, { recursive: true });
         for (const [name, content] of Object.entries(files)) {
