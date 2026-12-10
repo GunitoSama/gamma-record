@@ -25,14 +25,35 @@ PROMPT = "In two short sentences, explain what a checksum is and why it is usefu
 OUT_DIR = os.environ.get("RECEIPT_DIR", "purchases")
 
 SERVICES = {
-    64: "Chutes",
-    22: "Desearch",
-    90: "KubeTEE",
-    110: "Green Compute",
-    75: "Hippius",
-    51: "Lium",
-    19: "Blockmachine",
+    64: "Chutes", 22: "Desearch", 90: "KubeTEE", 110: "Green Compute", 75: "Hippius", 51: "Lium",
+    19: "Blockmachine", 24: "ms.computer", 25: "BringYour", 28: "saygm", 34: "Yugos", 53: "Engy",
+    58: "Robotensor", 76: "Ormas", 80: "OpenRoboto", 81: "Reliqua", 91: "Cascade", 94: "Cathedral",
+    103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils",
 }
+
+# Service hotkeys as published on chain (SubtensorModule.Services, runtime 499, read Dec 9 2026).
+SERVICE_HOTKEYS = {
+    19: "5F74XGivtcYHShWybigRAuqFzdUqp4XxwK6G29rsfT6WNBDs", 22: "5CUu1QhvrfyMDBELUPJLt4c7uJFbi7TKqDHkS1Zz41oD4dyP",
+    24: "5ELAvsvXL9kU9CMzkFcRiqFjw3QGVgA7MrvEfcHsicv5WvWX", 25: "5CyQFykVpfa9xgZVGgBsiNUpjbo1EihBTSkPvDC1FZbL1wxG",
+    28: "5Evgh9QTXJLxYLusVy3tcY5S6Z3GgRSNDb9AzXUchX5dco3P", 34: "5HjBSeeoz52CLfvDWDkzupqrYLHz1oToDPHjdmJjc4TF68LQ",
+    51: "5FTVrwEpjvpNeKwczFtYjs62GHKKLHLCdqCThtj2unZouKg1", 53: "5DXSBCCKH5ENuyHFNaAvtaMfbhEEWpjSJB4rzc4mJfsc1uvJ",
+    58: "5DsnuvVczKJvrFphbzNnuRhiGhH48co7im1EzzvnWibWBp9S", 64: "5CS3g6nVJM6ouns8n9buN9CzFf2C1YDHVcVGRcxoirKs2xbV",
+    75: "5G1Qj93Fy22grpiGKq6BEvqqmS2HVRs3jaEdMhq9absQzs6g", 76: "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK",
+    80: "5HTwtytUfeUhK4p8NRCGppjUZrhJ5ckoRHeVWEQafg2N1Zo6", 81: "5H47sFL6bGi3xPLzKpHxFqjBnmRZkQh4gk5jzkCeNXn4wdDa",
+    90: "5EKtGWqskt8qBqdAZ78pSWRCYRuYmDc5XbwJPDqH1EpiSTEE", 91: "5FcCsoB2R5M55RdrNrvPQv7xmLJRFzs7R7C73UUSxgUCyfsw",
+    94: "5FQsFkui1UvS7S7Sf3JAqN9FPCR7RmufSEZTGuVPPN5EDmsN", 103: "5FCSL8R69CXweUjewpoGUpDnYFcFg3Q1J4tQbNHj23SbLgUc",
+    105: "5HBSExJPHsaHV3TuohhRi4oajphhVXFyanhWN96Ed3DHHTY4", 110: "5CCf21ieTFDMkVMs9BHe2Tb6ysVDGVHqbgKjU21CURLPq32d",
+    117: "5G9K4zDrdcAE8F1MaaZNxLGXuhMApR5ENZGTs2wAEhiptHEf", 118: "5HEouuDaDASnWdqDwYtwQATS5z916W9DyDAtK6WyB2jPRReb",
+    127: "5EKrpcqVNWfVfmKiq8v3LRrgb3E3ENBwYzmAziDhMK58gtb5",
+}
+
+
+def svc(netuid):
+    """Arguments that pick the service: its subnet and, where known, its published hotkey."""
+    args = ["--netuid", str(netuid)]
+    if netuid in SERVICE_HOTKEYS:
+        args += ["--service-hotkey", SERVICE_HOTKEYS[netuid]]
+    return args
 
 
 def btcli(*args, wallet=False, timeout=300):
@@ -79,17 +100,17 @@ def show():
     receipt["services_list"] = btcli("service", "list")
     receipt["services"] = {}
     for netuid, name in SERVICES.items():
-        receipt["services"][name] = {"netuid": netuid, "show": btcli("service", "show", "--netuid", str(netuid), "--schemas")}
+        receipt["services"][name] = {"netuid": netuid, "show": btcli("service", "show", *svc(netuid), "--schemas")}
     save(receipt, "show")
     print(f"Buyer wallet address: {receipt['buyer_coldkey']}")
     print(json.dumps(receipt["wallet_balance"]["body"], default=str)[:800])
     for name, s in receipt["services"].items():
         body = s["show"]["body"]
-        ops = []
-        if isinstance(body, dict):
-            for op in body.get("operations", []) or []:
-                ops.append(op.get("name") or op.get("operation") or str(op)[:60])
-        print(f"- {name} (SN{s['netuid']}): rc={s['show']['rc']} ops={ops[:25]}")
+        if not isinstance(body, dict):
+            print(f"- {name} (SN{s['netuid']}): rc={s['show']['rc']} {s['show']['stderr'][:300]}")
+            continue
+        ops = [f"{op.get('operation')}[{op.get('auth')}]({','.join(op.get('required') or [])})" for op in body.get("operations", []) or []]
+        print(f"- {name} (SN{s['netuid']}): {body.get('description','')[:160]} | pricing={body.get('pricing')} | {len(ops)} ops: {'; '.join(ops[:40])}")
 
 
 def credited(body):
@@ -100,7 +121,9 @@ def credited(body):
 
 
 def find_service_hotkey(netuid):
-    res = btcli("service", "show", "--netuid", str(netuid))
+    if netuid in SERVICE_HOTKEYS:
+        return SERVICE_HOTKEYS[netuid], {"rc": 0, "note": "hotkey from chain list"}
+    res = btcli("service", "show", *svc(netuid))
     body = res["body"]
     if isinstance(body, dict):
         for key in ("hotkey", "service_hotkey", "hotkey_ss58"):
@@ -143,7 +166,7 @@ def use_service(netuid, receipt):
     """One ordinary request at each service, paid from the Gamma just spent there."""
     calls = []
     if netuid == 64:
-        models = btcli("service", "call", "--netuid", "64", "list-gamma-models")
+        models = btcli("service", "call", *svc(64), "list-gamma-models")
         calls.append({"step": "list models", **models})
         model = os.environ.get("CHUTES_MODEL")
         if not model and isinstance(models["body"], dict):
@@ -162,16 +185,16 @@ def use_service(netuid, receipt):
             model = priced[0][1] if priced else None
         if model:
             inputs = json.dumps({"model": model, "max_tokens": 200, "messages": [{"role": "user", "content": PROMPT}]})
-            calls.append({"step": f"chat with {model}", **btcli("service", "call", "--netuid", "64", "create-chat-completion", "--inputs", inputs, wallet=True)})
+            calls.append({"step": f"chat with {model}", **btcli("service", "call", *svc(64), "create-chat-completion", "--inputs", inputs, wallet=True)})
     elif netuid == 90:
         model = os.environ.get("KUBETEE_MODEL", "z-ai/glm-5.3-flash-tee")
         inputs = json.dumps({"model": model, "max_tokens": 200, "messages": [{"role": "user", "content": PROMPT}]})
-        calls.append({"step": f"chat with {model}", **btcli("service", "call", "--netuid", "90", "create-chat-completion", "--inputs", inputs, wallet=True)})
+        calls.append({"step": f"chat with {model}", **btcli("service", "call", *svc(90), "create-chat-completion", "--inputs", inputs, wallet=True)})
     elif netuid == 22:
         inputs = json.dumps({"query": "What is a checksum?", "mode": "fast", "count": 10})
-        calls.append({"step": "web search", **btcli("service", "call", "--netuid", "22", "search-api-search-post", "--inputs", inputs, wallet=True)})
+        calls.append({"step": "web search", **btcli("service", "call", *svc(22), "search-api-search-post", "--inputs", inputs, wallet=True)})
     receipt["calls"] = calls
-    receipt["balance_at_service_after"] = btcli("service", "balance", "--netuid", str(netuid), wallet=True)
+    receipt["balance_at_service_after"] = btcli("service", "balance", *svc(netuid), wallet=True)
 
 
 def buy(netuid, usd):
@@ -192,7 +215,7 @@ def buy(netuid, usd):
         save(receipt, f"sn{netuid}-stopped")
         sys.exit("Stopped: could not read a mint quote. Nothing bought.")
     receipt["amount_tao"] = tao
-    receipt["balance_at_service_before"] = btcli("service", "balance", "--netuid", str(netuid), wallet=True)
+    receipt["balance_at_service_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
     mint = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", "buyer/spend", "--amount-tao", str(tao), wallet=True)
     receipt["mint"] = mint
     if mint["rc"] != 0:
@@ -207,7 +230,7 @@ def buy(netuid, usd):
     # The service credits the spend after a few finalized blocks.
     for wait in (30, 60, 90):
         time.sleep(wait)
-        bal = btcli("service", "balance", "--netuid", str(netuid), wallet=True)
+        bal = btcli("service", "balance", *svc(netuid), wallet=True)
         receipt.setdefault("credit_checks", []).append({"after_secs": wait, **bal})
         if bal["rc"] == 0 and credited(bal["body"]) > 0:
             break
@@ -221,10 +244,10 @@ def use(netuids):
     """Use credit already at a service: balance, one ordinary request, balance again."""
     for netuid in netuids:
         receipt = {"kind": "use existing credit", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "started": now()}
-        receipt["balance_at_service_before"] = btcli("service", "balance", "--netuid", str(netuid), wallet=True)
+        receipt["balance_at_service_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
         use_service(netuid, receipt)
         time.sleep(30)
-        receipt["balance_at_service_30s_later"] = btcli("service", "balance", "--netuid", str(netuid), wallet=True)
+        receipt["balance_at_service_30s_later"] = btcli("service", "balance", *svc(netuid), wallet=True)
         receipt["finished"] = now()
         save(receipt, f"sn{netuid}-use")
         print(f"{receipt['service']}: before {receipt['balance_at_service_before']['body']} after {receipt['balance_at_service_30s_later']['body']}")
