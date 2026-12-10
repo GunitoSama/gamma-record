@@ -19,8 +19,8 @@ import time
 from datetime import datetime, timezone
 
 WALLET = ["-w", "buyer", "-H", "spend"]
-PER_SUBNET_CAP_USD = 5.0
-RUN_CAP_USD = 10.0
+PER_SUBNET_CAP_USD = 10.0  # $10 single mint at Chutes approved by Anthony Dec 10 (buy plan C6); keep others small
+RUN_CAP_USD = 15.0
 PROMPT = "In two short sentences, explain what a checksum is and why it is useful."
 OUT_DIR = os.environ.get("RECEIPT_DIR", "purchases")
 
