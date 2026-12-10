@@ -162,37 +162,88 @@ def tao_for_usd(netuid, usd):
     return round(probe_tao * usd / gamma, 6), res
 
 
-def use_service(netuid, receipt):
-    """One ordinary request at each service, paid from the Gamma just spent there."""
+def cheapest_model(listing):
+    """Pick the cheapest priced text model from a service's model list, whatever shape it uses."""
+    body = listing.get("body") if isinstance(listing, dict) else None
+    data = body.get("body", body) if isinstance(body, dict) else body
+    if isinstance(data, dict):
+        data = data.get("data") or data.get("models") or []
+    priced, first = [], None
+    for m in data if isinstance(data, list) else []:
+        if not isinstance(m, dict):
+            continue
+        mid = m.get("id") or m.get("model") or m.get("name")
+        if not mid or any(w in str(mid).lower() for w in ("uncensored", "embed", "abliterat", "image", "video", "tts", "whisper", "rerank")):
+            continue
+        first = first or mid
+        p = m.get("pricing") or m.get("price") or {}
+        def num(v):
+            if isinstance(v, dict):
+                v = v.get("usd", v.get("value"))
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                return None
+        a = num(p.get("prompt", p.get("input"))) if isinstance(p, dict) else None
+        b = num(p.get("completion", p.get("output"))) if isinstance(p, dict) else None
+        if a is not None and b is not None and a + b > 0:
+            priced.append((a + b, mid))
+    priced.sort()
+    return priced[0][1] if priced else first
+
+
+def chat(netuid, model, label=None):
+    inputs = {"max_tokens": 200, "messages": [{"role": "user", "content": PROMPT}]}
+    if model:
+        inputs["model"] = model
+    return {"step": label or f"chat with {model or 'default model'}", **btcli("service", "call", *svc(netuid), "create-chat-completion", "--inputs", json.dumps(inputs), wallet=True)}
+
+
+def use_service(netuid, receipt, repeats=1):
+    """Ordinary requests at a service, paid from the Gamma credit there. One at a time."""
     calls = []
-    if netuid == 64:
-        models = btcli("service", "call", *svc(64), "list-gamma-models")
-        calls.append({"step": "list models", **models})
-        model = os.environ.get("CHUTES_MODEL")
-        if not model and isinstance(models["body"], dict):
-            data = models["body"].get("body", models["body"])
-            data = data.get("data", data) if isinstance(data, dict) else data
-            priced = []
-            for m in data if isinstance(data, list) else []:
-                p = m.get("pricing") or m.get("price") or {}
-                try:
-                    total = float(p.get("prompt", p.get("input", 0))) + float(p.get("completion", p.get("output", 0)))
-                except (TypeError, ValueError):
-                    continue
-                if total > 0 and not any(w in m.get("id", "").lower() for w in ("uncensored", "embed", "abliterat")):
-                    priced.append((total, m.get("id")))
-            priced.sort()
-            model = priced[0][1] if priced else None
-        if model:
-            inputs = json.dumps({"model": model, "max_tokens": 200, "messages": [{"role": "user", "content": PROMPT}]})
-            calls.append({"step": f"chat with {model}", **btcli("service", "call", *svc(64), "create-chat-completion", "--inputs", inputs, wallet=True)})
-    elif netuid == 90:
-        model = os.environ.get("KUBETEE_MODEL", "z-ai/glm-5.3-flash-tee")
-        inputs = json.dumps({"model": model, "max_tokens": 200, "messages": [{"role": "user", "content": PROMPT}]})
-        calls.append({"step": f"chat with {model}", **btcli("service", "call", *svc(90), "create-chat-completion", "--inputs", inputs, wallet=True)})
+    if netuid in (64, 28, 53, 90, 118):  # chat services with a model list
+        op = "list-gamma-models" if netuid == 64 else "list-models"
+        listing = btcli("service", "call", *svc(netuid), op, wallet=True)
+        calls.append({"step": "list models", "rc": listing["rc"], "secs": listing["secs"], "stderr": listing["stderr"]})
+        model = cheapest_model(listing) if netuid != 118 else None
+        if netuid == 90 and not model:
+            model = "z-ai/glm-5.3-flash-tee"
+        for i in range(repeats):
+            calls.append(chat(netuid, model, f"chat {i + 1} with {model or 'default model'}"))
+            time.sleep(2)
+    elif netuid == 34:  # Yugos picks the model itself
+        for i in range(repeats):
+            calls.append(chat(34, "yugos", f"chat {i + 1} (auto model)"))
+            time.sleep(2)
     elif netuid == 22:
-        inputs = json.dumps({"query": "What is a checksum?", "mode": "fast", "count": 10})
-        calls.append({"step": "web search", **btcli("service", "call", *svc(22), "search-api-search-post", "--inputs", inputs, wallet=True)})
+        queries = ["What is a checksum?", "How does TCP detect corrupted packets?", "What is a Merkle tree used for?"]
+        for i in range(repeats):
+            inputs = json.dumps({"query": queries[i % len(queries)], "mode": "fast", "count": 10})
+            calls.append({"step": f"web search {i + 1}", **btcli("service", "call", *svc(22), "search-api-search-post", "--inputs", inputs, wallet=True)})
+            time.sleep(2)
+    elif netuid == 19:
+        for i in range(repeats):
+            inputs = json.dumps({"jsonrpc": "2.0", "method": "system_health", "params": [], "id": i + 1})
+            calls.append({"step": f"rpc system_health {i + 1}", **btcli("service", "call", *svc(19), "json-rpc-request", "--inputs", inputs, wallet=True)})
+            time.sleep(2)
+    elif netuid == 91:
+        history = [100 + (i % 7) * 3 + i * 0.5 for i in range(60)]  # a simple weekly-pattern series
+        inputs = json.dumps({"mode": "route", "series": [{"values": history, "freq": "D"}], "horizon": 7})
+        calls.append({"step": "7-day forecast", **btcli("service", "call", *svc(91), "run-forecast", "--inputs", inputs, wallet=True)})
+    elif netuid == 24:
+        key = f"subnetledger-{int(time.time())}"
+        made = btcli("service", "call", *svc(24), "create-sandbox", "--inputs", json.dumps({"Idempotency-Key": key, "ttl_seconds": 300}), wallet=True)
+        calls.append({"step": "create sandbox", **made})
+        sid = None
+        try:
+            inner = made["body"].get("body", {})
+            sid = inner.get("id") or inner.get("sandbox_id")
+        except AttributeError:
+            pass
+        if sid:
+            calls.append({"step": "run a command", **btcli("service", "call", *svc(24), "exec-command", "--inputs", json.dumps({"sandbox_id": sid, "cmd": "echo hello && uname -a"}), wallet=True)})
+            calls.append({"step": "delete sandbox", **btcli("service", "call", *svc(24), "delete-sandbox", "--inputs", json.dumps({"sandbox_id": sid}), wallet=True)})
     receipt["calls"] = calls
     receipt["balance_at_service_after"] = btcli("service", "balance", *svc(netuid), wallet=True)
 
@@ -240,19 +291,21 @@ def buy(netuid, usd):
     save(receipt, f"sn{netuid}")
 
 
-def use(netuids):
-    """Use credit already at a service: balance, one ordinary request, balance again."""
-    for netuid in netuids:
+def use(targets):
+    """Use credit already at a service: balance, ordinary requests, balance again. "64x5" = 5 requests."""
+    for target in targets:
+        netuid, _, rep = str(target).partition("x")
+        netuid, repeats = int(netuid), int(rep or 1)
         receipt = {"kind": "use existing credit", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "started": now()}
         receipt["balance_at_service_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
-        use_service(netuid, receipt)
+        use_service(netuid, receipt, repeats)
         time.sleep(30)
         receipt["balance_at_service_30s_later"] = btcli("service", "balance", *svc(netuid), wallet=True)
         receipt["finished"] = now()
         save(receipt, f"sn{netuid}-use")
         print(f"{receipt['service']}: before {receipt['balance_at_service_before']['body']} after {receipt['balance_at_service_30s_later']['body']}")
         for c in receipt.get("calls", []):
-            print(f"  {c['step']}: rc={c['rc']} {c['secs']}s {str(c['body'])[:300] if c['rc'] else ''} {c['stderr'][:300]}")
+            print(f"  {c['step']}: rc={c['rc']} {c.get('secs')}s {str(c.get('body'))[:300] if c['rc'] else ''} {(c.get('stderr') or '')[:300]}")
 
 
 if __name__ == "__main__":
@@ -261,7 +314,7 @@ if __name__ == "__main__":
     if sys.argv[1] == "show":
         show()
     elif sys.argv[1] == "use":
-        use([int(n) for n in sys.argv[2:]])
+        use(sys.argv[2:])
     else:
         total = 0.0
         pairs = sys.argv[2:]
