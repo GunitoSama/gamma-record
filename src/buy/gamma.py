@@ -173,7 +173,7 @@ def cheapest_model(listing):
         if not isinstance(m, dict):
             continue
         mid = m.get("id") or m.get("model") or m.get("name")
-        if not mid or any(w in str(mid).lower() for w in ("uncensored", "embed", "abliterat", "image", "video", "tts", "whisper", "rerank")):
+        if not mid or any(w in str(mid).lower() for w in ("uncensored", "embed", "abliterat", "image", "video", "tts", "whisper", "rerank", "minilm", "sentence-transformers", "bge-", "/e5")):
             continue
         first = first or mid
         p = m.get("pricing") or m.get("price") or {}
@@ -206,7 +206,7 @@ def use_service(netuid, receipt, repeats=1):
         op = "list-gamma-models" if netuid == 64 else "list-models"
         listing = btcli("service", "call", *svc(netuid), op, wallet=True)
         calls.append({"step": "list models", "rc": listing["rc"], "secs": listing["secs"], "stderr": listing["stderr"]})
-        model = cheapest_model(listing) if netuid != 118 else None
+        model = cheapest_model(listing)
         if netuid == 90 and not model:
             model = "z-ai/glm-5.3-flash-tee"
         for i in range(repeats):
