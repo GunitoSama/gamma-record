@@ -193,7 +193,7 @@ def cheapest_model(listing):
 
 
 def chat(netuid, model, label=None):
-    inputs = {"max_tokens": 200, "messages": [{"role": "user", "content": PROMPT}]}
+    inputs = {"max_tokens": int(os.environ.get("CHAT_MAX_TOKENS", "800")), "messages": [{"role": "user", "content": PROMPT}]}
     if model:
         inputs["model"] = model
     return {"step": label or f"chat with {model or 'default model'}", **btcli("service", "call", *svc(netuid), "create-chat-completion", "--inputs", json.dumps(inputs), wallet=True)}
