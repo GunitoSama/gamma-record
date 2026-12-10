@@ -1,0 +1,51 @@
+# TEMPORARY read-only probe (removed before merge): find and scan each service's terms page.
+name: Probe terms
+on:
+  push:
+    branches: [claude/project-thread-mcngxc]
+    paths: [.github/workflows/probe-terms.yml]
+jobs:
+  terms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          scan() { # $1 name, $2.. candidate urls
+            name=$1; shift
+            for u in "$@"; do
+              code=$(curl -sL -A "Mozilla/5.0 subnetledger-terms-check" --max-time 20 -o page.html -w '%{http_code}' "$u")
+              size=$(wc -c < page.html)
+              if [ "$code" = 200 ] && [ "$size" -gt 3000 ] && grep -qiE 'terms|agreement' page.html; then
+                python3 -c "import re,html,sys;t=html.unescape(re.sub(r'<script.*?</script>|<style.*?</style>|<[^>]+>',' ',open('page.html',errors='ignore').read(),flags=re.S));t=re.sub(r'\s+',' ',t);print(len(t),'chars');[print('  >',m.group(0)) for m in re.finditer(r'.{0,160}(benchmark|publish|review|resell|resale|reverse engineer|load test|stress|automated|scrap|competitor|non-refundable|refund).{0,160}',t,re.I)][:0]" 2>/dev/null
+                echo "### $name: $u ($code, $size bytes)"
+                python3 - <<'PY'
+          import re,html
+          t=html.unescape(re.sub(r'<script.*?</script>|<style.*?</style>|<[^>]+>',' ',open('page.html',errors='ignore').read(),flags=re.S)); t=re.sub(r'\s+',' ',t)
+          d=re.search(r'(Last updated|Effective|Updated)[^.]{0,60}',t,re.I); print('  date:', d.group(0) if d else '?')
+          seen=0
+          for m in re.finditer(r'.{0,180}(benchmark|publish|review|resell|resale|competit|load test|stress test|non-refundable|refund).{0,180}',t,re.I):
+              print('  >',m.group(0)); seen+=1
+              if seen>=8: break
+          if not seen: print('  (no clause on benchmarking, publishing, reviews, resale or refunds found)')
+          PY
+                return
+              fi
+            done
+            echo "### $name: no terms page found at: $*"
+          }
+          scan Desearch https://desearch.ai/terms https://www.desearch.ai/terms https://desearch.ai/terms-of-service https://www.desearch.ai/terms-of-service
+          scan KubeTEE https://kubetee.ai/terms https://www.kubetee.ai/terms https://kubetee.ai/terms-of-service
+          scan saygm https://saygm.com/terms https://www.saygm.com/terms https://saygm.com/legal/terms
+          scan Yugos https://yugos.ai/terms https://www.yugos.ai/terms https://yugos.ai/legal/terms
+          scan Engy https://engy.ai/terms https://www.engy.ai/terms https://engy.ai/terms-of-service
+          scan Ditto https://heyditto.ai/terms https://www.heyditto.ai/terms https://heyditto.ai/terms-of-service
+          scan Blockmachine https://blockmachine.io/terms https://www.blockmachine.io/terms https://blockmachine.io/terms-of-service
+          scan Cascade https://cascade.industries/terms https://www.cascade.industries/terms
+          scan ms.computer https://ms.computer/terms https://www.ms.computer/terms
+          scan Cathedral https://cathedral.computer/terms https://www.cathedral.computer/terms https://polaris.computer/terms
+          scan EveryFrame https://everyframe.studio/terms https://app.everyframe.studio/terms https://www.everyframe.studio/terms
+          scan Zils https://zils.ai/terms https://www.zils.ai/terms https://training.zils.ai/terms
+          echo "== Gamma terms links in service documents"
+          for u in https://api.ormas.ai/services.json https://www.desearch.ai/services.json https://api.saygm.com/services.json https://saygm.com/services.json https://api.yugos.ai/services.json https://engy.ai/services.json https://api.cascade.industries/services.json https://api.ms.computer/services.json https://cathedral.computer/v1/gamma/services.json https://app.everyframe.studio/services.json https://training.zils.ai/decision/v1/gamma/services.json https://api.heyditto.ai/api/v5/chain-gamma/public/services.json https://llm.kubetee.ai/gamma/services.json https://blockmachine.io/services.json; do
+            echo "-- $u: $(curl -sL --max-time 15 "$u" | jq -c '[.. | objects | to_entries[] | select(.key|test("terms|legal|policy";"i")) | {(.key): .value}]' 2>/dev/null | head -c 400)"
+          done
