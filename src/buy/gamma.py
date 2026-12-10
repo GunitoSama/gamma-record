@@ -242,7 +242,7 @@ def lium_test():
             if status.upper() in ("RUNNING", "READY", "ACTIVE") or status.upper().startswith("FAIL"):
                 break
     finally:
-        calls.append({"step": "stop pod", **btcli("service", "call", *svc(51), "delete-pod", "--inputs", json.dumps({"id": pod, "reason": "short billing test"}), wallet=True)})
+        calls.append({"step": "stop pod", **btcli("service", "call", *svc(51), "delete-pod", "--inputs", json.dumps({"id": pod, "reason": "short billing test", "feedback_text": "Short billing test by Subnet Ledger; pod worked."}), wallet=True)})
     return calls
 
 
@@ -405,7 +405,20 @@ def use(targets):
             print(f"  {c['step']}: rc={c['rc']} {c.get('secs')}s {str(c.get('body'))[:300] if c['rc'] else ''} {(c.get('stderr') or '')[:300]}")
 
 
+def call(netuid, op, inputs):
+    """One raw service call, for clean-up steps."""
+    res = btcli("service", "call", *svc(netuid), op, "--inputs", inputs, wallet=True)
+    receipt = {"kind": "single call", "netuid": netuid, "op": op, "at": now(), "result": res,
+               "balance_after": btcli("service", "balance", *svc(netuid), wallet=True)}
+    save(receipt, f"sn{netuid}-{op}")
+    print(f"{op}: rc={res['rc']} {json.dumps(res['body'])[:400]} {res['stderr'][:300]}")
+    print(f"balance: {json.dumps(receipt['balance_after']['body'])[:300]}")
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 5 and sys.argv[1] == "call":
+        call(int(sys.argv[2]), sys.argv[3], sys.argv[4])
+        sys.exit(0)
     if len(sys.argv) < 2 or sys.argv[1] not in ("show", "buy", "use"):
         sys.exit(__doc__)
     if sys.argv[1] == "show":
