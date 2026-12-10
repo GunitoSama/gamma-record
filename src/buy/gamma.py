@@ -417,7 +417,7 @@ def call(netuid, op, inputs):
 
 if __name__ == "__main__":
     if len(sys.argv) >= 5 and sys.argv[1] == "call":
-        call(int(sys.argv[2]), sys.argv[3], sys.argv[4])
+        call(int(sys.argv[2]), sys.argv[3], " ".join(sys.argv[4:]))
         sys.exit(0)
     if len(sys.argv) < 2 or sys.argv[1] not in ("show", "buy", "use"):
         sys.exit(__doc__)
