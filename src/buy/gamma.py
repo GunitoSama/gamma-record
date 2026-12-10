@@ -199,14 +199,61 @@ def chat(netuid, model, label=None):
     return {"step": label or f"chat with {model or 'default model'}", **btcli("service", "call", *svc(netuid), "create-chat-completion", "--inputs", json.dumps(inputs), wallet=True)}
 
 
-def use_service(netuid, receipt, repeats=1):
+def inner_field(result, *keys):
+    """Read a field from a service call's JSON reply, if there is one."""
+    body = result.get("body") if isinstance(result, dict) else None
+    inner = body.get("body") if isinstance(body, dict) else None
+    if isinstance(inner, dict):
+        for k in keys:
+            if inner.get(k):
+                return inner[k]
+        for nest in ("pod", "data", "sandbox", "speech"):
+            if isinstance(inner.get(nest), dict):
+                for k in keys:
+                    if inner[nest].get(k):
+                        return inner[nest][k]
+    return None
+
+
+def lium_test():
+    """Rent the cheapest RTX 4090 for a few minutes, see it start, then stop it. Billed by the second."""
+    calls = []
+    key_path = "/tmp/lium_test_key"
+    if not os.path.exists(key_path):
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key_path], check=True)
+    pub = open(key_path + ".pub").read().strip()
+    spec = {"pod_name": f"subnetledger-{int(time.time())}", "user_public_key": pub, "gpu_type": "RTX4090", "gpu_count": 1,
+            "max_price_per_gpu_hour": 0.8, "termination_hours": 1, "Idempotency-Key": f"sl-{int(time.time())}"}
+    calls.append({"step": "quote (dry run)", **btcli("service", "call", *svc(51), "rent-by-spec", "--inputs", json.dumps({**spec, "dry_run": True}), wallet=True)})
+    started = time.time()
+    rented = btcli("service", "call", *svc(51), "rent-by-spec", "--inputs", json.dumps(spec), wallet=True)
+    calls.append({"step": "rent", **rented})
+    pod = inner_field(rented, "id", "pod_id", "uuid")
+    if not pod:
+        listed = btcli("service", "call", *svc(51), "my-rentals", wallet=True)
+        calls.append({"step": "my rentals", **listed})
+        return calls
+    try:
+        for _ in range(24):  # up to about 6 minutes to start
+            time.sleep(15)
+            got = btcli("service", "call", *svc(51), "get-pod-by-id", "--inputs", json.dumps({"id": pod}), wallet=True)
+            status = str(inner_field(got, "status", "state") or "")
+            calls.append({"step": f"check pod at {int(time.time() - started)} s: {status}", "rc": got["rc"], "secs": got["secs"], "body": got["body"] if not status else {"status": status}, "stderr": got["stderr"]})
+            if status.upper() in ("RUNNING", "READY", "ACTIVE") or status.upper().startswith("FAIL"):
+                break
+    finally:
+        calls.append({"step": "stop pod", **btcli("service", "call", *svc(51), "delete-pod", "--inputs", json.dumps({"id": pod, "reason": "short billing test"}), wallet=True)})
+    return calls
+
+
+def use_service(netuid, receipt, repeats=1, model_override=None):
     """Ordinary requests at a service, paid from the Gamma credit there. One at a time."""
     calls = []
     if netuid in (64, 28, 53, 90, 118):  # chat services with a model list
         op = "list-gamma-models" if netuid == 64 else "list-models"
         listing = btcli("service", "call", *svc(netuid), op, wallet=True)
         calls.append({"step": "list models", "rc": listing["rc"], "secs": listing["secs"], "stderr": listing["stderr"]})
-        model = cheapest_model(listing)
+        model = model_override or cheapest_model(listing)
         if netuid == 90 and not model:
             model = "z-ai/glm-5.3-flash-tee"
         for i in range(repeats):
@@ -244,6 +291,55 @@ def use_service(netuid, receipt, repeats=1):
         if sid:
             calls.append({"step": "run a command", **btcli("service", "call", *svc(24), "exec-command", "--inputs", json.dumps({"sandbox_id": sid, "cmd": "echo hello && uname -a"}), wallet=True)})
             calls.append({"step": "delete sandbox", **btcli("service", "call", *svc(24), "delete-sandbox", "--inputs", json.dumps({"sandbox_id": sid}), wallet=True)})
+    elif netuid == 51:
+        calls += lium_test()
+    elif netuid == 75:
+        name = f"subnetledger-{int(time.time())}"
+        calls.append({"step": "create storage token", **btcli("service", "call", *svc(75), "objectstore-master-tokens-create", "--inputs", json.dumps({"name": name}), wallet=True)})
+        calls.append({"step": "create bucket", **btcli("service", "call", *svc(75), "objectstore-buckets-create", "--inputs", json.dumps({"name": name}), wallet=True)})
+        with open("/tmp/sl-test.txt", "w") as f:
+            f.write("Subnet Ledger storage test\n")
+        calls.append({"step": "upload a small file", **btcli("service", "call", *svc(75), "objectstore-buckets-objects-create", "--inputs", json.dumps({"name": name, "key": "test.txt"}), "--file", "file=/tmp/sl-test.txt", wallet=True)})
+        calls.append({"step": "list objects", **btcli("service", "call", *svc(75), "objectstore-buckets-objects-retrieve", "--inputs", json.dumps({"name": name}), wallet=True)})
+        calls.append({"step": "delete file", **btcli("service", "call", *svc(75), "objectstore-buckets-objects-destroy", "--inputs", json.dumps({"name": name, "key": "test.txt"}), wallet=True)})
+        calls.append({"step": "delete bucket", **btcli("service", "call", *svc(75), "objectstore-buckets-destroy", "--inputs", json.dumps({"name": name}), wallet=True)})
+    elif netuid == 94:
+        key = f"subnetledger-{int(time.time())}"
+        made = btcli("service", "call", *svc(94), "create-sandbox-v1-sandboxes-post", "--inputs", json.dumps({"Idempotency-Key": key, "lifetime_seconds": 300, "max_spend_usd": 0.25}), wallet=True)
+        calls.append({"step": "create confidential sandbox", **made})
+        sid = inner_field(made, "id", "sandbox_id")
+        if sid:
+            time.sleep(10)
+            calls.append({"step": "run a command", **btcli("service", "call", *svc(94), "exec-sandbox-v1-sandboxes-sandbox-id-exec-post", "--inputs", json.dumps({"sandbox_id": sid, "Idempotency-Key": key + "-x"}), "--body", json.dumps({"command": ["sh", "-c", "echo hello && uname -a"]}), wallet=True)})
+            calls.append({"step": "delete sandbox", **btcli("service", "call", *svc(94), "delete-sandbox-v1-sandboxes-sandbox-id-delete", "--inputs", json.dumps({"sandbox_id": sid, "Idempotency-Key": key + "-d"}), wallet=True)})
+    elif netuid == 117:
+        models = btcli("service", "call", *svc(117), "list-speech-models", wallet=True)
+        calls.append({"step": "list speech models", "rc": models["rc"], "body": models["body"], "stderr": models["stderr"]})
+        model = None
+        body = models["body"].get("body") if isinstance(models["body"], dict) else None
+        items = body.get("data", body.get("models", body)) if isinstance(body, dict) else body
+        if isinstance(items, list) and items:
+            first = items[0]
+            model = first.get("id") or first.get("model") if isinstance(first, dict) else first
+        if model:
+            text = "This is a short test from Subnet Ledger."
+            calls.append({"step": "quote speech", **btcli("service", "call", *svc(117), "quote-speech", "--inputs", json.dumps({"model": model, "text": text}), wallet=True)})
+            made = btcli("service", "call", *svc(117), "create-speech", "--inputs", json.dumps({"model": model, "text": text}), wallet=True)
+            calls.append({"step": f"create speech with {model}", **made})
+            sid = inner_field(made, "id")
+            for _ in range(6):
+                if not sid:
+                    break
+                time.sleep(10)
+                got = btcli("service", "call", *svc(117), "get-speech", "--inputs", json.dumps({"id": sid}), wallet=True)
+                calls.append({"step": "check speech", **got})
+                if '"completed"' in json.dumps(got["body"]) or '"succeeded"' in json.dumps(got["body"]) or '"done"' in json.dumps(got["body"]):
+                    break
+    elif netuid == 127:
+        calls.append({"step": "list models", **btcli("service", "call", *svc(127), "get-v1-models", wallet=True)})
+        inputs = {"model": "zils-shared", "state": {"service": "a GPU rental", "uptime_last_30_days": 0.997, "price_per_hour_usd": 0.5, "refund_policy": "none"},
+                  "questions": {"reliable": {"type": "noul", "instructions": "Is this service reliable enough for a one-hour batch job?"}}}
+        calls.append({"step": "ask a yes/no question", **btcli("service", "call", *svc(127), "post-v1-systemone", "--inputs", json.dumps(inputs), wallet=True)})
     receipt["calls"] = calls
     receipt["balance_at_service_after"] = btcli("service", "balance", *svc(netuid), wallet=True)
 
@@ -294,11 +390,12 @@ def buy(netuid, usd):
 def use(targets):
     """Use credit already at a service: balance, ordinary requests, balance again. "64x5" = 5 requests."""
     for target in targets:
-        netuid, _, rep = str(target).partition("x")
+        target, _, model_override = str(target).partition("@")
+        netuid, _, rep = target.partition("x")
         netuid, repeats = int(netuid), int(rep or 1)
         receipt = {"kind": "use existing credit", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "started": now()}
         receipt["balance_at_service_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
-        use_service(netuid, receipt, repeats)
+        use_service(netuid, receipt, repeats, model_override or None)
         time.sleep(30)
         receipt["balance_at_service_30s_later"] = btcli("service", "balance", *svc(netuid), wallet=True)
         receipt["finished"] = now()
