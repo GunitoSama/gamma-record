@@ -7,7 +7,7 @@
 //   npm run litmus -- page                  build the public site (page, feed and AI guide) into the site/ folder
 //   npm run litmus -- probe                 show the raw chain data, for troubleshooting
 import { ENDPOINTS, connect, eventsAt, finalizedBlock, scanEvents, snapshot, withRetry } from './chain.js';
-import { computeMetrics, dailySeries, formatReport } from './metrics.js';
+import { computeMetrics, dailySeries, formatReport, withoutWallets } from './metrics.js';
 import { BLOCKS_PER_DAY, gammaToUsd } from './units.js';
 import { openLitmusStore } from './store.js';
 import { buildSite, unusableReceipts } from './page.js';
@@ -101,7 +101,12 @@ export async function run(args, { log = console.log, connectImpl = connect, dbPa
         log('Nothing saved yet. Run: npm run litmus -- snapshot');
       } else {
         const out = option(args, 'out', 'site');
-        const series = dailySeries(store.allSnapshots());
+        // Subnet Ledger's own test-purchase wallet is left out of the published numbers when its addresses are given
+        // in OWN_WALLET_KEYS (separated by commas). They are kept out of this public code on purpose.
+        const ownKeys = (process.env.OWN_WALLET_KEYS ?? '').split(/[\s,]+/).filter(Boolean);
+        const mine = withoutWallets(ownKeys, store.latestSnapshot(), store.events(), dailySeries(store.allSnapshots()));
+        const series = mine.series;
+        if (ownKeys.length > 0) log('Our own test-purchase wallet is left out of the numbers.');
         // Hand-written receipts from test purchases. Only entries marked "publish": true appear on the site.
         // A slip in that file must never stop the daily update, so a file that cannot be read is skipped with a warning.
         let receipts = [];
@@ -114,7 +119,7 @@ export async function run(args, { log = console.log, connectImpl = connect, dbPa
         }
         const bad = unusableReceipts(receipts);
         if (bad.length > 0) log(`Warning: ${bad.length} purchase${bad.length === 1 ? '' : 's'} marked to publish ${bad.length === 1 ? 'is' : 'are'} left out because the service name or the date (like 2026-12-09) is missing.`);
-        const files = buildSite(currentReport(store), series, { baseUrl: option(args, 'url', ''), receipts });
+        const files = buildSite(computeMetrics(mine.snapshot, mine.events, series), series, { baseUrl: option(args, 'url', ''), receipts, ownExcluded: ownKeys.length > 0 });
         mkdirSync(out, { recursive: true });
         for (const [name, content] of Object.entries(files)) {
           mkdirSync(dirname(join(out, name)), { recursive: true });

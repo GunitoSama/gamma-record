@@ -6,6 +6,20 @@ const share = (part, whole) => (whole > 0n ? Number((part * 10000n) / whole) / 1
 const maxOf = (values) => values.reduce((top, v) => (v > top ? v : top), 0n);
 const sumOf = (values) => values.reduce((total, v) => total + v, 0n);
 
+// Leaves chosen wallets out of the readings before anything is counted. Used for Subnet Ledger's own
+// test-purchase wallet, so it is never counted as a customer. "keys" holds wallet addresses (coldkeys or hotkeys).
+// Returns the same shapes it was given: the latest reading, the events and the daily readings.
+export function withoutWallets(keys, snapshot, events = [], series = []) {
+  const out = new Set(keys);
+  if (out.size === 0) return { snapshot, events, series };
+  // Every hotkey that belongs to one of those wallets, including ones whose deposit was closed later.
+  const hot = new Set(out);
+  for (const snap of [...series, snapshot]) for (const d of snap.deposits) if (out.has(d.coldkey)) hot.add(d.hotkey);
+  for (const e of events) if (e.coldkey && e.hotkey && out.has(e.coldkey)) hot.add(e.hotkey);
+  const clean = (snap) => ({ ...snap, deposits: snap.deposits.filter((d) => !out.has(d.coldkey) && !hot.has(d.hotkey)), spent: snap.spent.filter((s) => !hot.has(s.hotkey)) });
+  return { snapshot: clean(snapshot), events: events.filter((e) => !out.has(e.coldkey) && !hot.has(e.hotkey)), series: series.map(clean) };
+}
+
 // A "payer" is the wallet (coldkey) behind the hotkey that spent. Deposits tell us the owner;
 // history fills in owners of deposits that have since been closed.
 function ownerLookup(snapshot, events, series) {

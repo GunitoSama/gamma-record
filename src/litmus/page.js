@@ -221,6 +221,8 @@ function topBar(active, root, hasReceipts) {
 // Said wherever spending numbers appear, so no subnet thinks its whole revenue is being reported.
 // Our own test purchases are paid in Gamma too, so they are part of the numbers we report. Said on the method page and every subnet page.
 export const OWN_PURCHASES = 'Subnet Ledger\'s own test purchases are paid in Gamma, so they are included in these numbers. They are small, at most about $25 a month in total, but on a subnet with very little spending they can be a visible share of it.';
+export const OWN_PURCHASES_EXCLUDED = 'Subnet Ledger\'s own test purchases are paid in Gamma. They are left out of these numbers, so we never count ourselves as a customer. That makes a total here slightly lower than the chain\'s, by at most about $25 a month.';
+const ownNote = (excluded) => (excluded ? OWN_PURCHASES_EXCLUDED : OWN_PURCHASES);
 
 // The first round of purchases, said on the front page until the first record is published.
 const FIRST_ROUND = 'The first round of purchases, on Dec 9 and 10, 2026, covered 10 services. Each result is sent to the team first and appears here after that.';
@@ -368,7 +370,7 @@ ${topBar('purchases', '', list.length > 0)}
 `;
 }
 
-export function buildMethodHtml(hasReceipts) {
+export function buildMethodHtml(hasReceipts, ownExcluded = false) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -408,7 +410,7 @@ ${topBar('method', '', hasReceipts)}
     <li>Spending before ${esc(niceDate(COUNTING_SINCE))} is not included, because the chain did not keep a running total until then.</li>
     <li>A paying wallet is not always one customer: a service can pay on behalf of many customers.</li>
     <li>${esc(EMISSION_NOTE)}</li>
-    <li>${esc(OWN_PURCHASES)}</li>
+    <li>${esc(ownNote(ownExcluded))}</li>
     <li>Wallet addresses are never published, only totals.</li>
   </ul>
 
@@ -584,7 +586,7 @@ ${trend.length > 1 ? `
   <ul>
     ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c.replace(feed.countingSince, niceDate(feed.countingSince)))}</li>`).join('\n    ')}
     <li>${esc(EMISSION_NOTE)}</li>
-    <li>${esc(OWN_PURCHASES)}</li>${s.payersUnconfirmed ? '\n    <li>* Some payers closed their deposit, so the number of paying wallets may be too high.</li>' : ''}
+    <li>${esc(ownNote(feed.ownPurchasesExcluded))}</li>${s.payersUnconfirmed ? '\n    <li>* Some payers closed their deposit, so the number of paying wallets may be too high.</li>' : ''}
   </ul>
 
   ${footer('../')}
@@ -594,8 +596,10 @@ ${trend.length > 1 ? `
 `;
 }
 
-export function buildSite(report, series = [], { baseUrl = '', receipts = [] } = {}) {
-  const feed = withFindings(buildFeed(report, series), series);
+export function buildSite(report, series = [], { baseUrl = '', receipts = [], ownExcluded = false } = {}) {
+  const built = withFindings(buildFeed(report, series), series);
+  // When our own wallet has been left out of the readings, say so to people and to programs.
+  const feed = ownExcluded ? { ...built, ownPurchasesExcluded: true, caveats: [...built.caveats, OWN_PURCHASES_EXCLUDED] } : built;
   const hasReceipts = publishedReceipts(receipts).length > 0;
   const pages = {};
   for (const s of feed.subnets.filter((x) => x.spentUsd > 0)) pages[`sn/${s.netuid}.html`] = buildSubnetHtml(feed, s, subnetTrend(series, s.netuid), receipts);
@@ -603,7 +607,7 @@ export function buildSite(report, series = [], { baseUrl = '', receipts = [] } =
   return {
     ...pages,
     'index.html': buildHtml(feed, receipts),
-    'method.html': buildMethodHtml(hasReceipts),
+    'method.html': buildMethodHtml(hasReceipts, ownExcluded),
     'feed.json': `${JSON.stringify(feed, null, 2)}\n`,
     'llms.txt': buildLlmsTxt(feed, baseUrl),
     '404.html': notFoundHtml(hasReceipts),

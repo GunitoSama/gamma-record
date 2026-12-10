@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalizeDeposit, normalizeEvent, normalizeSpent, scanEvents, snapshot, withRetry } from '../src/litmus/chain.js';
 import { run } from '../src/litmus/cli.js';
-import { computeMetrics, dailySeries, formatReport, readLabel } from '../src/litmus/metrics.js';
+import { computeMetrics, dailySeries, formatReport, readLabel, withoutWallets } from '../src/litmus/metrics.js';
 import { buildSite } from '../src/litmus/page.js';
 import { openLitmusStore } from '../src/litmus/store.js';
 import { gammaToUsd, pick, toBig } from '../src/litmus/units.js';
@@ -409,4 +409,32 @@ test('a slip in the hand-written purchases file never breaks the site', () => {
   assert.match(site['method.html'], /own test purchases are paid in Gamma/);
   assert.doesNotMatch(site['method.html'], /revenue operations|terms before buying/);
   assert.doesNotMatch(site['index.html'] + site['llms.txt'] + site['feed.json'], /who really pays|We pay, we publish/i);
+});
+
+test('our own test-purchase wallet can be left out of every number', () => {
+  const day = (n, ourSpend, theirSpend) => ({ block: 100 + n, hash: `0x${n}`, ts: Date.UTC(2026, 11, 8 + n), enabled: [22],
+    deposits: [{ netuid: 22, hotkey: 'ourHot', coldkey: 'ourCold', balance: 5n * USD }, { netuid: 22, hotkey: 'theirHot', coldkey: 'theirCold', balance: 0n }],
+    spent: [{ netuid: 22, service: 's', hotkey: 'ourHot', amount: ourSpend * USD }, { netuid: 22, service: 's', hotkey: 'theirHot', amount: theirSpend * USD }], routes: [] });
+  const series = [day(0, 0n, 100n), day(1, 50n, 150n)];
+  const latest = series.at(-1);
+
+  const all = buildSite(computeMetrics(latest, [], series), series);
+  assert.equal(JSON.parse(all['feed.json']).totals.spentUsd, 200);
+  assert.match(all['method.html'], /they are included in these numbers/);
+
+  // Either address is enough: the wallet itself, or the hotkey it spends with.
+  for (const keys of [['ourCold'], ['ourHot']]) {
+    const mine = withoutWallets(keys, latest, [], series);
+    const site = buildSite(computeMetrics(mine.snapshot, mine.events, mine.series), mine.series, { ownExcluded: true });
+    const feed = JSON.parse(site['feed.json']);
+    assert.equal(feed.totals.spentUsd, 150);
+    assert.equal(feed.totals.payers, 1);
+    assert.equal(feed.totals.unspentUsd, 0);
+    assert.equal(feed.trend.at(-1).spentUsd, 150);
+    assert.equal(feed.ownPurchasesExcluded, true);
+    assert.match(site['method.html'], /left out of these numbers/);
+    assert.match(site['sn/22.html'], /left out of these numbers/);
+    assert.doesNotMatch(Object.values(site).join(''), /ourCold|ourHot/);
+  }
+  assert.equal(withoutWallets([], latest, [], series).snapshot, latest);
 });
