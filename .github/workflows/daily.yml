@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: write # only to update the gh-pages branch that holds the built page
+  issues: write # only to open an alert issue when the daily reading fails
 
 concurrency:
   group: daily-reading
@@ -89,3 +90,18 @@ jobs:
           git add x-token.enc
           git commit -q -m "Saved sign-in (locked)"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" state
+
+      # ---- Alert: if any step above failed, open (or add to) one issue so GitHub notifies the owner. ----
+      - name: Alert when the daily reading fails
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          OPEN=$(gh issue list --repo "${{ github.repository }}" --label daily-failure --state open --json number --jq '.[0].number' || true)
+          if [ -n "$OPEN" ]; then
+            gh issue comment "$OPEN" --repo "${{ github.repository }}" --body "Failed again on $(date -u +%F). Run: $RUN_URL"
+          else
+            gh label create daily-failure --repo "${{ github.repository }}" --color B45309 --description "The daily reading failed" 2>/dev/null || true
+            gh issue create --repo "${{ github.repository }}" --label daily-failure --title "Daily reading failed $(date -u +%F)" --body "The daily reading did not finish, so subnetledger.com was not updated. The page shows an out-of-date warning to visitors after 36 hours. Run: $RUN_URL"
+          fi

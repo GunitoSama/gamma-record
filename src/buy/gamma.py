@@ -1,0 +1,540 @@
+"""Subnet Ledger Gamma test purchases, written down as receipts.
+
+    python src/buy/gamma.py show            # read-only: services, prices, wallet balance
+    python src/buy/gamma.py buy 64 2.00     # mint about $2 of Gamma on SN64 and spend it at Chutes, then use it
+
+Uses the pre-release Bittensor kit (pip install --pre bittensor==11.3.9rc90), whose btcli has
+`gamma` and `service` commands. Wallet "buyer" (coldkey) with hotkey "spend" must already exist.
+
+Limits, checked before anything is bought: at most PER_SUBNET_CAP_USD per subnet per run and
+RUN_CAP_USD per run. Gamma is non-refundable, so amounts stay small. One request at a time.
+Mnemonics and keys are never printed.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+
+WALLET = ["-w", "buyer", "-H", "spend"]
+PER_SUBNET_CAP_USD = 10.0  # $10 single mint at Chutes approved by Anthony Dec 10 (buy plan C6); keep others small
+RUN_CAP_USD = 15.0
+PROMPT = "In two short sentences, explain what a checksum is and why it is useful."
+OUT_DIR = os.environ.get("RECEIPT_DIR", "purchases")
+
+SERVICES = {
+    64: "Chutes", 22: "Desearch", 90: "KubeTEE", 110: "Green Compute", 75: "Hippius", 51: "Lium",
+    19: "Blockmachine", 24: "ms.computer", 25: "BringYour", 28: "saygm", 34: "Yugos", 53: "Engy",
+    58: "Robotensor", 76: "Ormas", 80: "OpenRoboto", 81: "Reliqua", 91: "Cascade", 94: "Cathedral",
+    103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils",
+}
+
+# Service hotkeys as published on chain (SubtensorModule.Services, runtime 499, read Dec 9 2026).
+SERVICE_HOTKEYS = {
+    19: "5F74XGivtcYHShWybigRAuqFzdUqp4XxwK6G29rsfT6WNBDs", 22: "5CUu1QhvrfyMDBELUPJLt4c7uJFbi7TKqDHkS1Zz41oD4dyP",
+    24: "5ELAvsvXL9kU9CMzkFcRiqFjw3QGVgA7MrvEfcHsicv5WvWX", 25: "5CyQFykVpfa9xgZVGgBsiNUpjbo1EihBTSkPvDC1FZbL1wxG",
+    28: "5Evgh9QTXJLxYLusVy3tcY5S6Z3GgRSNDb9AzXUchX5dco3P", 34: "5HjBSeeoz52CLfvDWDkzupqrYLHz1oToDPHjdmJjc4TF68LQ",
+    51: "5FTVrwEpjvpNeKwczFtYjs62GHKKLHLCdqCThtj2unZouKg1", 53: "5DXSBCCKH5ENuyHFNaAvtaMfbhEEWpjSJB4rzc4mJfsc1uvJ",
+    58: "5DsnuvVczKJvrFphbzNnuRhiGhH48co7im1EzzvnWibWBp9S", 64: "5CS3g6nVJM6ouns8n9buN9CzFf2C1YDHVcVGRcxoirKs2xbV",
+    75: "5G1Qj93Fy22grpiGKq6BEvqqmS2HVRs3jaEdMhq9absQzs6g", 76: "5CqaQ34dznCVTdrpcxoiTKcSTbZ87x3oSjJh5G1rTERmcCWK",
+    80: "5HTwtytUfeUhK4p8NRCGppjUZrhJ5ckoRHeVWEQafg2N1Zo6", 81: "5H47sFL6bGi3xPLzKpHxFqjBnmRZkQh4gk5jzkCeNXn4wdDa",
+    90: "5EKtGWqskt8qBqdAZ78pSWRCYRuYmDc5XbwJPDqH1EpiSTEE", 91: "5FcCsoB2R5M55RdrNrvPQv7xmLJRFzs7R7C73UUSxgUCyfsw",
+    94: "5FQsFkui1UvS7S7Sf3JAqN9FPCR7RmufSEZTGuVPPN5EDmsN", 103: "5FCSL8R69CXweUjewpoGUpDnYFcFg3Q1J4tQbNHj23SbLgUc",
+    105: "5HBSExJPHsaHV3TuohhRi4oajphhVXFyanhWN96Ed3DHHTY4", 110: "5CCf21ieTFDMkVMs9BHe2Tb6ysVDGVHqbgKjU21CURLPq32d",
+    117: "5G9K4zDrdcAE8F1MaaZNxLGXuhMApR5ENZGTs2wAEhiptHEf", 118: "5HEouuDaDASnWdqDwYtwQATS5z916W9DyDAtK6WyB2jPRReb",
+    127: "5EKrpcqVNWfVfmKiq8v3LRrgb3E3ENBwYzmAziDhMK58gtb5",
+}
+
+
+def svc(netuid):
+    """Arguments that pick the service: its subnet and, where known, its published hotkey."""
+    args = ["--netuid", str(netuid)]
+    if netuid in SERVICE_HOTKEYS:
+        args += ["--service-hotkey", SERVICE_HOTKEYS[netuid]]
+    return args
+
+
+RATE_LIMIT_MARK = "rate limited this source"
+
+
+def btcli(*args, wallet=False, timeout=300):
+    cmd = ["btcli", "--json", "-y", *args] + (WALLET if wallet else [])
+    started = time.time()
+    # The public chain node limits new connections per minute. Hitting that limit is our
+    # side, not the service's, so wait and retry instead of logging a false failure.
+    for attempt in range(4):
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        if RATE_LIMIT_MARK not in (proc.stdout + proc.stderr):
+            break
+        time.sleep(60 + 15 * attempt)
+    out = proc.stdout.strip()
+    try:
+        body = json.loads(out) if out else None
+    except json.JSONDecodeError:
+        body = out[:4000]
+    err = proc.stderr.strip()[-2000:]
+    if "mnemonic" in (err or "").lower():
+        err = "<stderr hidden: mentioned a mnemonic>"
+    return {"cmd": " ".join(a for a in args), "rc": proc.returncode, "secs": round(time.time() - started, 2), "body": body, "stderr": err}
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def save(receipt, name):
+    os.makedirs(OUT_DIR, exist_ok=True)
+    path = os.path.join(OUT_DIR, f"{datetime.now(timezone.utc).strftime('%Y-%m-%dT%H%M')}-{name}.json")
+    with open(path, "w") as f:
+        json.dump(receipt, f, indent=2, default=str)
+    print(f"Receipt saved: {path}")
+    return path
+
+
+def coldkey_address():
+    with open(os.path.expanduser("~/.bittensor/wallets/buyer/coldkeypub.txt")) as f:
+        text = f.read()
+    try:
+        return json.loads(text).get("ss58Address")
+    except json.JSONDecodeError:
+        return text.strip()
+
+
+def show():
+    receipt = {"kind": "read-only check", "at": now(), "buyer_coldkey": coldkey_address()}
+    receipt["wallet_balance"] = btcli("wallet", "balance", wallet=True)
+    receipt["gamma_deposits"] = btcli("gamma", "list", wallet=True)
+    receipt["services_list"] = btcli("service", "list")
+    receipt["services"] = {}
+    for netuid, name in SERVICES.items():
+        receipt["services"][name] = {"netuid": netuid, "show": btcli("service", "show", *svc(netuid), "--schemas")}
+    # Published price lists, saved raw once a day so every price change has a date.
+    receipt["price_lists"] = {}
+    for netuid, op in ((64, "list-gamma-models"), (28, "list-models"), (53, "list-models"), (90, "list-models"),
+                       (118, "list-models"), (127, "get-v1-models"), (117, "list-speech-models")):
+        receipt["price_lists"][str(netuid)] = btcli("service", "call", *svc(netuid), op, wallet=True)
+    save(receipt, "show")
+    print(f"Buyer wallet address: {receipt['buyer_coldkey']}")
+    print(json.dumps(receipt["wallet_balance"]["body"], default=str)[:800])
+    for name, s in receipt["services"].items():
+        body = s["show"]["body"]
+        if not isinstance(body, dict):
+            print(f"- {name} (SN{s['netuid']}): rc={s['show']['rc']} {s['show']['stderr'][:300]}")
+            continue
+        ops = [f"{op.get('operation')}[{op.get('auth')}]({','.join(op.get('required') or [])})" for op in body.get("operations", []) or []]
+        print(f"- {name} (SN{s['netuid']}): {body.get('description','')[:160]} | pricing={body.get('pricing')} | {len(ops)} ops: {'; '.join(ops[:40])}")
+
+
+def credited(body):
+    try:
+        return float((body or {}).get("credited_usd", 0))
+    except (TypeError, ValueError, AttributeError):
+        return 0.0
+
+
+def find_service_hotkey(netuid):
+    if netuid in SERVICE_HOTKEYS:
+        return SERVICE_HOTKEYS[netuid], {"rc": 0, "note": "hotkey from chain list"}
+    res = btcli("service", "show", *svc(netuid))
+    body = res["body"]
+    if isinstance(body, dict):
+        for key in ("hotkey", "service_hotkey", "hotkey_ss58"):
+            if isinstance(body.get(key), str):
+                return body[key], res
+        pubs = body.get("publishers") or []
+        if pubs and isinstance(pubs[0], dict):
+            return pubs[0].get("hotkey"), res
+    return None, res
+
+
+def tao_for_usd(netuid, usd):
+    """Ask the chain for a quote with a tiny dry run, then scale to the dollar target."""
+    probe_tao = 0.01
+    res = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", "buyer/spend", "--amount-tao", str(probe_tao), "--dry-run", wallet=True)
+    gamma = None
+    body = res["body"]
+
+    def dig(node):
+        nonlocal gamma
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k in ("gamma", "quote_gamma", "expected_gamma") and gamma is None:
+                    try:
+                        gamma = float(v)
+                    except (TypeError, ValueError):
+                        pass
+                dig(v)
+        elif isinstance(node, list):
+            for v in node:
+                dig(v)
+
+    dig(body)
+    if not gamma:
+        return None, res
+    return round(probe_tao * usd / gamma, 6), res
+
+
+def cheapest_model(listing):
+    """Pick the cheapest priced text model from a service's model list, whatever shape it uses."""
+    body = listing.get("body") if isinstance(listing, dict) else None
+    data = body.get("body", body) if isinstance(body, dict) else body
+    if isinstance(data, dict):
+        data = data.get("data") or data.get("models") or []
+    priced, first = [], None
+    for m in data if isinstance(data, list) else []:
+        if not isinstance(m, dict):
+            continue
+        mid = m.get("id") or m.get("model") or m.get("name")
+        if not mid or any(w in str(mid).lower() for w in ("uncensored", "embed", "abliterat", "image", "video", "tts", "whisper", "rerank", "minilm", "sentence-transformers", "bge-", "/e5")):
+            continue
+        first = first or mid
+        p = m.get("pricing") or m.get("price") or {}
+        def num(v):
+            if isinstance(v, dict):
+                v = v.get("usd", v.get("value"))
+            try:
+                return float(v)
+            except (TypeError, ValueError):
+                return None
+        a = num(p.get("prompt", p.get("input"))) if isinstance(p, dict) else None
+        b = num(p.get("completion", p.get("output"))) if isinstance(p, dict) else None
+        if a is not None and b is not None and a + b > 0:
+            priced.append((a + b, mid))
+    priced.sort()
+    return priced[0][1] if priced else first
+
+
+def chat(netuid, model, label=None):
+    inputs = {"max_tokens": int(os.environ.get("CHAT_MAX_TOKENS", "800")), "messages": [{"role": "user", "content": PROMPT}]}
+    if model:
+        inputs["model"] = model
+    return {"step": label or f"chat with {model or 'default model'}", **btcli("service", "call", *svc(netuid), "create-chat-completion", "--inputs", json.dumps(inputs), wallet=True)}
+
+
+def inner_field(result, *keys):
+    """Read a field from a service call's JSON reply, if there is one."""
+    body = result.get("body") if isinstance(result, dict) else None
+    inner = body.get("body") if isinstance(body, dict) else None
+    if isinstance(inner, dict):
+        for k in keys:
+            if inner.get(k):
+                return inner[k]
+        for nest in ("pod", "data", "sandbox", "speech"):
+            if isinstance(inner.get(nest), dict):
+                for k in keys:
+                    if inner[nest].get(k):
+                        return inner[nest][k]
+    return None
+
+
+def lium_test():
+    """Rent the cheapest RTX 4090 for a few minutes, see it start, then stop it. Billed by the second."""
+    calls = []
+    key_path = "/tmp/lium_test_key"
+    if not os.path.exists(key_path):
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key_path], check=True)
+    pub = open(key_path + ".pub").read().strip()
+    spec = {"pod_name": f"subnetledger-{int(time.time())}", "user_public_key": pub, "gpu_type": "RTX4090", "gpu_count": 1,
+            "max_price_per_gpu_hour": 0.8, "termination_hours": 1, "Idempotency-Key": f"sl-{int(time.time())}"}
+    calls.append({"step": "quote (dry run)", **btcli("service", "call", *svc(51), "rent-by-spec", "--inputs", json.dumps({**spec, "dry_run": True}), wallet=True)})
+    started = time.time()
+    rented = btcli("service", "call", *svc(51), "rent-by-spec", "--inputs", json.dumps(spec), wallet=True)
+    calls.append({"step": "rent", **rented})
+    pod = inner_field(rented, "id", "pod_id", "uuid")
+    if not pod:
+        listed = btcli("service", "call", *svc(51), "my-rentals", wallet=True)
+        calls.append({"step": "my rentals", **listed})
+        return calls
+    try:
+        for _ in range(24):  # up to about 6 minutes to start
+            time.sleep(15)
+            got = btcli("service", "call", *svc(51), "get-pod-by-id", "--inputs", json.dumps({"id": pod}), wallet=True)
+            status = str(inner_field(got, "status", "state") or "")
+            calls.append({"step": f"check pod at {int(time.time() - started)} s: {status}", "rc": got["rc"], "secs": got["secs"], "body": got["body"] if not status else {"status": status}, "stderr": got["stderr"]})
+            if status.upper() in ("RUNNING", "READY", "ACTIVE") or status.upper().startswith("FAIL"):
+                break
+    finally:
+        calls.append({"step": "stop pod", **btcli("service", "call", *svc(51), "delete-pod", "--inputs", json.dumps({"id": pod, "reason": "short billing test", "feedback_text": "Short billing test by Subnet Ledger; pod worked."}), wallet=True)})
+    return calls
+
+
+def use_service(netuid, receipt, repeats=1, model_override=None):
+    """Ordinary requests at a service, paid from the Gamma credit there. One at a time."""
+    calls = []
+    if netuid in (64, 28, 53, 90, 118):  # chat services with a model list
+        op = "list-gamma-models" if netuid == 64 else "list-models"
+        listing = btcli("service", "call", *svc(netuid), op, wallet=True)
+        calls.append({"step": "list models", "rc": listing["rc"], "secs": listing["secs"], "stderr": listing["stderr"]})
+        model = model_override or cheapest_model(listing)
+        if netuid == 90 and not model:
+            model = "z-ai/glm-5.3-flash-tee"
+        for i in range(repeats):
+            calls.append(chat(netuid, model, f"chat {i + 1} with {model or 'default model'}"))
+            time.sleep(2)
+    elif netuid == 34:  # Yugos picks the model itself
+        for i in range(repeats):
+            calls.append(chat(34, "yugos", f"chat {i + 1} (auto model)"))
+            time.sleep(2)
+    elif netuid == 22:
+        queries = ["What is a checksum?", "How does TCP detect corrupted packets?", "What is a Merkle tree used for?"]
+        for i in range(repeats):
+            inputs = json.dumps({"query": queries[i % len(queries)], "mode": "fast", "count": 10})
+            calls.append({"step": f"web search {i + 1}", **btcli("service", "call", *svc(22), "search-api-search-post", "--inputs", inputs, wallet=True)})
+            time.sleep(2)
+    elif netuid == 19:
+        for i in range(repeats):
+            inputs = json.dumps({"jsonrpc": "2.0", "method": "system_health", "params": [], "id": i + 1})
+            calls.append({"step": f"rpc system_health {i + 1}", **btcli("service", "call", *svc(19), "json-rpc-request", "--inputs", inputs, wallet=True)})
+            time.sleep(2)
+    elif netuid == 91:
+        history = [100 + (i % 7) * 3 + i * 0.5 for i in range(60)]  # a simple weekly-pattern series
+        inputs = json.dumps({"mode": "route", "series": [{"values": history, "freq": "D"}], "horizon": 7})
+        calls.append({"step": "7-day forecast", **btcli("service", "call", *svc(91), "run-forecast", "--inputs", inputs, wallet=True)})
+    elif netuid == 24:
+        key = f"subnetledger-{int(time.time())}"
+        made = btcli("service", "call", *svc(24), "create-sandbox", "--inputs", json.dumps({"Idempotency-Key": key, "ttl_seconds": 300}), wallet=True)
+        calls.append({"step": "create sandbox", **made})
+        sid = None
+        try:
+            inner = made["body"].get("body", {})
+            sid = inner.get("id") or inner.get("sandbox_id")
+        except AttributeError:
+            pass
+        if sid:
+            calls.append({"step": "run a command", **btcli("service", "call", *svc(24), "exec-command", "--inputs", json.dumps({"sandbox_id": sid, "cmd": "echo hello && uname -a"}), wallet=True)})
+            calls.append({"step": "delete sandbox", **btcli("service", "call", *svc(24), "delete-sandbox", "--inputs", json.dumps({"sandbox_id": sid}), wallet=True)})
+    elif netuid == 51:
+        calls += lium_test()
+    elif netuid == 75:
+        name = f"subnetledger-{int(time.time())}"
+        calls.append({"step": "create storage token", **btcli("service", "call", *svc(75), "objectstore-master-tokens-create", "--inputs", json.dumps({"name": name}), wallet=True)})
+        calls.append({"step": "create bucket", **btcli("service", "call", *svc(75), "objectstore-buckets-create", "--inputs", json.dumps({"name": name}), wallet=True)})
+        with open("/tmp/sl-test.txt", "w") as f:
+            f.write("Subnet Ledger storage test\n")
+        calls.append({"step": "upload a small file", **btcli("service", "call", *svc(75), "objectstore-buckets-objects-create", "--inputs", json.dumps({"name": name, "key": "test.txt"}), "--file", "file=/tmp/sl-test.txt", wallet=True)})
+        calls.append({"step": "list objects", **btcli("service", "call", *svc(75), "objectstore-buckets-objects-retrieve", "--inputs", json.dumps({"name": name}), wallet=True)})
+        calls.append({"step": "delete file", **btcli("service", "call", *svc(75), "objectstore-buckets-objects-destroy", "--inputs", json.dumps({"name": name, "key": "test.txt"}), wallet=True)})
+        calls.append({"step": "delete bucket", **btcli("service", "call", *svc(75), "objectstore-buckets-destroy", "--inputs", json.dumps({"name": name}), wallet=True)})
+    elif netuid == 94:
+        key = f"subnetledger-{int(time.time())}"
+        made = btcli("service", "call", *svc(94), "create-sandbox-v1-sandboxes-post", "--inputs", json.dumps({"Idempotency-Key": key, "required_hardware": "amd_sev_snp", "template": "sealed-1x2", "lifetime_seconds": 300, "max_spend_usd": 0.01}), wallet=True)
+        calls.append({"step": "create confidential sandbox", **made})
+        sid = inner_field(made, "id", "sandbox_id")
+        if sid:
+            time.sleep(10)
+            calls.append({"step": "run a command", **btcli("service", "call", *svc(94), "exec-sandbox-v1-sandboxes-sandbox-id-exec-post", "--inputs", json.dumps({"sandbox_id": sid, "Idempotency-Key": key + "-x"}), "--body", json.dumps({"command": ["sh", "-c", "echo hello && uname -a"]}), wallet=True)})
+            calls.append({"step": "delete sandbox", **btcli("service", "call", *svc(94), "delete-sandbox-v1-sandboxes-sandbox-id-delete", "--inputs", json.dumps({"sandbox_id": sid, "Idempotency-Key": key + "-d"}), wallet=True)})
+    elif netuid == 117:
+        models = btcli("service", "call", *svc(117), "list-speech-models", wallet=True)
+        calls.append({"step": "list speech models", "rc": models["rc"], "body": models["body"], "stderr": models["stderr"]})
+        model = None
+        body = models["body"].get("body") if isinstance(models["body"], dict) else None
+        items = body.get("data", body.get("models", body)) if isinstance(body, dict) else body
+        if isinstance(items, list) and items:
+            first = items[0]
+            model = first.get("id") or first.get("model") if isinstance(first, dict) else first
+        if model:
+            text = "This is a short test from Subnet Ledger."
+            calls.append({"step": "quote speech", **btcli("service", "call", *svc(117), "quote-speech", "--inputs", json.dumps({"model": model, "text": text}), wallet=True)})
+            made = btcli("service", "call", *svc(117), "create-speech", "--inputs", json.dumps({"model": model, "text": text}), wallet=True)
+            calls.append({"step": f"create speech with {model}", **made})
+            sid = inner_field(made, "id")
+            for _ in range(6):
+                if not sid:
+                    break
+                time.sleep(10)
+                got = btcli("service", "call", *svc(117), "get-speech", "--inputs", json.dumps({"id": sid}), wallet=True)
+                calls.append({"step": "check speech", **got})
+                if '"completed"' in json.dumps(got["body"]) or '"succeeded"' in json.dumps(got["body"]) or '"done"' in json.dumps(got["body"]):
+                    break
+    elif netuid == 127:
+        calls.append({"step": "list models", **btcli("service", "call", *svc(127), "get-v1-models", wallet=True)})
+        inputs = {"model": "zils-shared", "state": {"service": "a GPU rental", "uptime_last_30_days": 0.997, "price_per_hour_usd": 0.5, "refund_policy": "none"},
+                  "questions": {"reliable": {"type": "noul", "instructions": "Is this service reliable enough for a one-hour batch job?"}}}
+        calls.append({"step": "ask a yes/no question", **btcli("service", "call", *svc(127), "post-v1-systemone", "--inputs", json.dumps(inputs), wallet=True)})
+    receipt["calls"] = calls
+    receipt["balance_at_service_after"] = btcli("service", "balance", *svc(netuid), wallet=True)
+
+
+def buy(netuid, usd):
+    if usd > PER_SUBNET_CAP_USD:
+        sys.exit(f"${usd} is over the ${PER_SUBNET_CAP_USD} per-subnet cap. Nothing bought.")
+    receipt = {"kind": "gamma purchase", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "target_usd": usd, "started": now(), "buyer_coldkey": coldkey_address()}
+    receipt["wallet_before"] = btcli("wallet", "balance", wallet=True)
+    hotkey, show_res = find_service_hotkey(netuid)
+    receipt["service_hotkey"] = hotkey
+    if not hotkey:
+        receipt["stopped"] = "could not find the service hotkey"
+        receipt["service_show"] = show_res
+        save(receipt, f"sn{netuid}-stopped")
+        sys.exit("Stopped: no service hotkey found. Nothing bought.")
+    tao, quote = tao_for_usd(netuid, usd)
+    receipt["quote"] = quote
+    if not tao:
+        save(receipt, f"sn{netuid}-stopped")
+        sys.exit("Stopped: could not read a mint quote. Nothing bought.")
+    receipt["amount_tao"] = tao
+    receipt["balance_at_service_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
+    mint = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", "buyer/spend", "--amount-tao", str(tao), wallet=True)
+    receipt["mint"] = mint
+    if mint["rc"] != 0:
+        save(receipt, f"sn{netuid}-mint-failed")
+        sys.exit("Mint failed. See receipt.")
+    deposit = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", "buyer/spend")
+    receipt["deposit_after_mint"] = deposit
+    spend = btcli("gamma", "spend", "--netuid", str(netuid), "--service-hotkey", hotkey, "--amount-gamma", "all", wallet=True)
+    if spend["rc"] != 0:  # "all" may not be accepted; fall back to the dollar target less 1%
+        spend = btcli("gamma", "spend", "--netuid", str(netuid), "--service-hotkey", hotkey, "--amount-gamma", f"{usd * 0.99:.2f}", wallet=True)
+    receipt["spend"] = spend
+    # The service credits the spend after a few finalized blocks.
+    for wait in (30, 60, 90):
+        time.sleep(wait)
+        bal = btcli("service", "balance", *svc(netuid), wallet=True)
+        receipt.setdefault("credit_checks", []).append({"after_secs": wait, **bal})
+        if bal["rc"] == 0 and credited(bal["body"]) > 0:
+            break
+    use_service(netuid, receipt)
+    receipt["wallet_after"] = btcli("wallet", "balance", wallet=True)
+    receipt["finished"] = now()
+    save(receipt, f"sn{netuid}")
+
+
+def use(targets):
+    """Use credit already at a service: balance, ordinary requests, balance again. "64x5" = 5 requests.
+    Up to 3 services run side by side (each service still gets one request at a time), and all
+    share one 30-second wait before the second balance reading, so an hourly panel stays short."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def guarded(fn, arg):
+        try:
+            return fn(arg)
+        except Exception as exc:  # one service failing must not stop the rest of the panel
+            print(f"::warning::panel item failed: {exc}")
+            return None
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        receipts = [r for r in pool.map(lambda t: guarded(use_requests, t), targets) if r]
+        time.sleep(30)
+        list(pool.map(lambda r: guarded(use_finish, r), receipts))
+
+
+def use_requests(target):
+    target, _, model_override = str(target).partition("@")
+    netuid, _, rep = target.partition("x")
+    netuid, repeats = int(netuid), int(rep or 1)
+    receipt = {"kind": "use existing credit", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "started": now()}
+    receipt["balance_at_service_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
+    use_service(netuid, receipt, repeats, model_override or None)
+    receipt["requests_done"] = now()
+    return receipt
+
+
+def use_finish(receipt):
+    netuid = receipt["netuid"]
+    receipt["balance_at_service_30s_later"] = btcli("service", "balance", *svc(netuid), wallet=True)
+    receipt["finished"] = now()
+    save(receipt, f"sn{netuid}-use")
+    lines = [f"{receipt['service']}: before {receipt['balance_at_service_before']['body']} after {receipt['balance_at_service_30s_later']['body']}"]
+    for c in receipt.get("calls", []):
+        lines.append(f"  {c['step']}: rc={c['rc']} {c.get('secs')}s {str(c.get('body'))[:300] if c['rc'] else ''} {(c.get('stderr') or '')[:300]}")
+    print("\n".join(lines), flush=True)
+
+
+def remaining(body):
+    """Dollars left at a service, whatever the field is called there."""
+    if not isinstance(body, dict):
+        return None
+    for key in ("remaining_usd", "balance_usd"):
+        if body.get(key) is not None:
+            try:
+                return float(body[key])
+            except (TypeError, ValueError):
+                pass
+    try:
+        return float(body.get("credited_usd", 0)) - float(body.get("used_usd", 0)) - float(body.get("reserved_usd", 0) or 0)
+    except (TypeError, ValueError):
+        return None
+
+
+# Automatic top-ups (buy plan v2): when credit at a service falls below the floor, buy one
+# top-up. Credit held stays within the plan's limits ($25 Chutes and Lium, $2.50 at services
+# that have delivered for less than two weeks). The wallet balance is the hard budget: it only
+# holds what Anthony sends.
+TOPUP_FLOOR_USD = 0.50
+TOPUP_USD = {64: 10.0, 51: 10.0}
+TOPUP_DEFAULT_USD = 2.50
+MIN_WALLET_TAO = 0.01
+
+
+def wallet_tao():
+    body = btcli("wallet", "balance", wallet=True)["body"]
+    try:
+        return float(body["free_tao"])
+    except (TypeError, KeyError, ValueError):
+        return None
+
+
+def topup(netuids):
+    spent = 0.0
+    receipt = {"kind": "top-up check", "at": now(), "items": []}
+    for netuid in netuids:
+        bal = btcli("service", "balance", *svc(netuid), wallet=True)
+        left = remaining(bal["body"]) if bal["rc"] == 0 else None
+        item = {"netuid": netuid, "remaining_usd": left}
+        receipt["items"].append(item)
+        if left is None or left >= TOPUP_FLOOR_USD:
+            continue
+        usd = TOPUP_USD.get(netuid, TOPUP_DEFAULT_USD)
+        if spent + usd > RUN_CAP_USD:
+            item["skipped"] = "run cap reached; next day"
+            continue
+        tao = wallet_tao()
+        item["wallet_tao"] = tao
+        if tao is not None and tao < MIN_WALLET_TAO:
+            item["skipped"] = "buyer wallet low"
+            print(f"::warning::Buyer wallet low ({tao} TAO): top-up of SN{netuid} skipped")
+            continue
+        print(f"Top-up SN{netuid}: ${left:.3f} left, buying ${usd}", flush=True)
+        try:
+            buy(netuid, usd)
+            item["bought_usd"] = usd
+            spent += usd
+        except SystemExit as exc:
+            item["failed"] = str(exc)
+    save(receipt, "topup-check")
+
+
+def call(netuid, op, inputs):
+    """One raw service call, for clean-up steps."""
+    res = btcli("service", "call", *svc(netuid), op, "--inputs", inputs, wallet=True)
+    receipt = {"kind": "single call", "netuid": netuid, "op": op, "at": now(), "result": res,
+               "balance_after": btcli("service", "balance", *svc(netuid), wallet=True)}
+    save(receipt, f"sn{netuid}-{op}")
+    print(f"{op}: rc={res['rc']} {json.dumps(res['body'])[:400]} {res['stderr'][:300]}")
+    print(f"balance: {json.dumps(receipt['balance_after']['body'])[:300]}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 5 and sys.argv[1] == "call":
+        call(int(sys.argv[2]), sys.argv[3], " ".join(sys.argv[4:]))
+        sys.exit(0)
+    if len(sys.argv) >= 2 and sys.argv[1] == "topup":
+        topup([int(n) for n in sys.argv[2:]])
+        sys.exit(0)
+    if len(sys.argv) < 2 or sys.argv[1] not in ("show", "buy", "use"):
+        sys.exit(__doc__)
+    if sys.argv[1] == "show":
+        show()
+    elif sys.argv[1] == "use":
+        use(sys.argv[2:])
+    else:
+        total = 0.0
+        pairs = sys.argv[2:]
+        for i in range(0, len(pairs), 2):
+            total += float(pairs[i + 1])
+        if total > RUN_CAP_USD:
+            sys.exit(f"${total} is over the ${RUN_CAP_USD} run cap. Nothing bought.")
+        for i in range(0, len(pairs), 2):
+            buy(int(pairs[i]), float(pairs[i + 1]))

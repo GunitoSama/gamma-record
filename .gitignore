@@ -6,3 +6,5 @@ data/
 *.db-shm
 site/
 state/
+purchases/
+__pycache__/
