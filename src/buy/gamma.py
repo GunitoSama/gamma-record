@@ -56,10 +56,19 @@ def svc(netuid):
     return args
 
 
+RATE_LIMIT_MARK = "rate limited this source"
+
+
 def btcli(*args, wallet=False, timeout=300):
     cmd = ["btcli", "--json", "-y", *args] + (WALLET if wallet else [])
     started = time.time()
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    # The public chain node limits new connections per minute. Hitting that limit is our
+    # side, not the service's, so wait and retry instead of logging a false failure.
+    for attempt in range(4):
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        if RATE_LIMIT_MARK not in (proc.stdout + proc.stderr):
+            break
+        time.sleep(60 + 15 * attempt)
     out = proc.stdout.strip()
     try:
         body = json.loads(out) if out else None
@@ -397,7 +406,7 @@ def use(targets):
     Different services run side by side (each service still gets one request at a time), so a
     panel of every service takes about a minute instead of ten."""
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         for fut in [pool.submit(use_one, t) for t in targets]:
             try:
                 fut.result()
