@@ -1,0 +1,44 @@
+# Prints the linked X account's own public profile (name, bio, link, banner). Reads only; posts nothing.
+# Shares the X sign-in with the daily post, so it uses the same concurrency group and saves the renewed sign-in.
+name: X profile check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # only to save the renewed X sign-in
+
+concurrency:
+  group: daily-reading
+  cancel-in-progress: false
+
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch the saved X sign-in
+        run: |
+          mkdir -p state
+          if git fetch -q origin state 2>/dev/null; then git show FETCH_HEAD:x-token.enc > state/x-token.enc; else rmdir state; fi
+      - name: Read the profile
+        env:
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+        run: npm run --silent x -- profile --state state/x-token.enc
+      - name: Save the X sign-in
+        if: always()
+        run: |
+          [ -f state/x-token.enc ] || exit 0
+          cd state
+          git init -q -b state
+          git config user.name "daily-reading"
+          git config user.email "actions@users.noreply.github.com"
+          git add x-token.enc
+          git commit -q -m "Saved sign-in (locked)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" state
