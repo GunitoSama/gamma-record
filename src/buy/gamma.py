@@ -101,6 +101,11 @@ def show():
     receipt["services"] = {}
     for netuid, name in SERVICES.items():
         receipt["services"][name] = {"netuid": netuid, "show": btcli("service", "show", *svc(netuid), "--schemas")}
+    # Published price lists, saved raw once a day so every price change has a date.
+    receipt["price_lists"] = {}
+    for netuid, op in ((64, "list-gamma-models"), (28, "list-models"), (53, "list-models"), (90, "list-models"),
+                       (118, "list-models"), (127, "get-v1-models"), (117, "list-speech-models")):
+        receipt["price_lists"][str(netuid)] = btcli("service", "call", *svc(netuid), op, wallet=True)
     save(receipt, "show")
     print(f"Buyer wallet address: {receipt['buyer_coldkey']}")
     print(json.dumps(receipt["wallet_balance"]["body"], default=str)[:800])
@@ -388,21 +393,97 @@ def buy(netuid, usd):
 
 
 def use(targets):
-    """Use credit already at a service: balance, ordinary requests, balance again. "64x5" = 5 requests."""
-    for target in targets:
-        target, _, model_override = str(target).partition("@")
-        netuid, _, rep = target.partition("x")
-        netuid, repeats = int(netuid), int(rep or 1)
-        receipt = {"kind": "use existing credit", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "started": now()}
-        receipt["balance_at_service_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
-        use_service(netuid, receipt, repeats, model_override or None)
-        time.sleep(30)
-        receipt["balance_at_service_30s_later"] = btcli("service", "balance", *svc(netuid), wallet=True)
-        receipt["finished"] = now()
-        save(receipt, f"sn{netuid}-use")
-        print(f"{receipt['service']}: before {receipt['balance_at_service_before']['body']} after {receipt['balance_at_service_30s_later']['body']}")
-        for c in receipt.get("calls", []):
-            print(f"  {c['step']}: rc={c['rc']} {c.get('secs')}s {str(c.get('body'))[:300] if c['rc'] else ''} {(c.get('stderr') or '')[:300]}")
+    """Use credit already at a service: balance, ordinary requests, balance again. "64x5" = 5 requests.
+    Different services run side by side (each service still gets one request at a time), so a
+    panel of every service takes about a minute instead of ten."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for fut in [pool.submit(use_one, t) for t in targets]:
+            try:
+                fut.result()
+            except Exception as exc:  # one service failing must not stop the rest of the panel
+                print(f"::warning::panel item failed: {exc}")
+
+
+def use_one(target):
+    target, _, model_override = str(target).partition("@")
+    netuid, _, rep = target.partition("x")
+    netuid, repeats = int(netuid), int(rep or 1)
+    receipt = {"kind": "use existing credit", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "started": now()}
+    receipt["balance_at_service_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
+    use_service(netuid, receipt, repeats, model_override or None)
+    time.sleep(30)
+    receipt["balance_at_service_30s_later"] = btcli("service", "balance", *svc(netuid), wallet=True)
+    receipt["finished"] = now()
+    save(receipt, f"sn{netuid}-use")
+    lines = [f"{receipt['service']}: before {receipt['balance_at_service_before']['body']} after {receipt['balance_at_service_30s_later']['body']}"]
+    for c in receipt.get("calls", []):
+        lines.append(f"  {c['step']}: rc={c['rc']} {c.get('secs')}s {str(c.get('body'))[:300] if c['rc'] else ''} {(c.get('stderr') or '')[:300]}")
+    print("\n".join(lines), flush=True)
+
+
+def remaining(body):
+    """Dollars left at a service, whatever the field is called there."""
+    if not isinstance(body, dict):
+        return None
+    for key in ("remaining_usd", "balance_usd"):
+        if body.get(key) is not None:
+            try:
+                return float(body[key])
+            except (TypeError, ValueError):
+                pass
+    try:
+        return float(body.get("credited_usd", 0)) - float(body.get("used_usd", 0)) - float(body.get("reserved_usd", 0) or 0)
+    except (TypeError, ValueError):
+        return None
+
+
+# Automatic top-ups (buy plan v2): when credit at a service falls below the floor, buy one
+# top-up. Credit held stays within the plan's limits ($25 Chutes and Lium, $2.50 at services
+# that have delivered for less than two weeks). The wallet balance is the hard budget: it only
+# holds what Anthony sends.
+TOPUP_FLOOR_USD = 0.50
+TOPUP_USD = {64: 10.0, 51: 10.0}
+TOPUP_DEFAULT_USD = 2.50
+MIN_WALLET_TAO = 0.01
+
+
+def wallet_tao():
+    body = btcli("wallet", "balance", wallet=True)["body"]
+    try:
+        return float(body["free_tao"])
+    except (TypeError, KeyError, ValueError):
+        return None
+
+
+def topup(netuids):
+    spent = 0.0
+    receipt = {"kind": "top-up check", "at": now(), "items": []}
+    for netuid in netuids:
+        bal = btcli("service", "balance", *svc(netuid), wallet=True)
+        left = remaining(bal["body"]) if bal["rc"] == 0 else None
+        item = {"netuid": netuid, "remaining_usd": left}
+        receipt["items"].append(item)
+        if left is None or left >= TOPUP_FLOOR_USD:
+            continue
+        usd = TOPUP_USD.get(netuid, TOPUP_DEFAULT_USD)
+        if spent + usd > RUN_CAP_USD:
+            item["skipped"] = "run cap reached; next day"
+            continue
+        tao = wallet_tao()
+        item["wallet_tao"] = tao
+        if tao is not None and tao < MIN_WALLET_TAO:
+            item["skipped"] = "buyer wallet low"
+            print(f"::warning::Buyer wallet low ({tao} TAO): top-up of SN{netuid} skipped")
+            continue
+        print(f"Top-up SN{netuid}: ${left:.3f} left, buying ${usd}", flush=True)
+        try:
+            buy(netuid, usd)
+            item["bought_usd"] = usd
+            spent += usd
+        except SystemExit as exc:
+            item["failed"] = str(exc)
+    save(receipt, "topup-check")
 
 
 def call(netuid, op, inputs):
@@ -418,6 +499,9 @@ def call(netuid, op, inputs):
 if __name__ == "__main__":
     if len(sys.argv) >= 5 and sys.argv[1] == "call":
         call(int(sys.argv[2]), sys.argv[3], " ".join(sys.argv[4:]))
+        sys.exit(0)
+    if len(sys.argv) >= 2 and sys.argv[1] == "topup":
+        topup([int(n) for n in sys.argv[2:]])
         sys.exit(0)
     if len(sys.argv) < 2 or sys.argv[1] not in ("show", "buy", "use"):
         sys.exit(__doc__)
