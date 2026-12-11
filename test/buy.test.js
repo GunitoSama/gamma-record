@@ -24,3 +24,15 @@ test('balance is read only from fields that clearly hold it', () => {
 test('model names match across price lists', () => {
   assert.equal(baseName('Qwen/Qwen3-32B-TEE'), baseName('qwen/qwen3-32b'));
 });
+
+import { baseName as orBase, matchModel, worstCaseUsd } from '../src/buy/openrouter.js';
+
+test('openrouter: matches panel models to OpenRouter ids', () => {
+  const list = [{ id: 'thinkingmachines/inkling-2-mini' }, { id: 'thinkingmachines/inkling-2-mini:free' }, { id: 'moonshotai/kimi-k3.1-pro' }, { id: 'qwen/qwen3.7-max-preview' }, { id: 'qwen/qwen3.7-max' }];
+  assert.equal(orBase('thinkingmachines/Inkling-2-Mini-TEE'), 'inkling-2-mini');
+  assert.equal(matchModel('thinkingmachines/Inkling-2-Mini-TEE', list).id, 'thinkingmachines/inkling-2-mini');
+  assert.equal(matchModel('moonshotai/kimi-k3.1-pro-tee', list).id, 'moonshotai/kimi-k3.1-pro');
+  assert.equal(matchModel('qwen3.7-max', list).id, 'qwen/qwen3.7-max');
+  assert.equal(matchModel('claude-fable-5', list), null);
+  assert.ok(Math.abs(worstCaseUsd({ pricing: { prompt: '0.000001', completion: '0.00001' } }, 100, 800) - 0.0081) < 1e-9);
+});
