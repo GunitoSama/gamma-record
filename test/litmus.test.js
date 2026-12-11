@@ -446,3 +446,11 @@ test('our own test-purchase wallet can be left out of every number', () => {
   assert.deepEqual(JSON.parse(shown['feed.json']).ownBuyerWallets, ['ourCold']);
   assert.doesNotMatch(shown['index.html'] + shown['sn/22.html'], /ourCold|ourHot/);
 });
+
+test('the chart scale tops out at a round number at or above the largest value', async () => {
+  const { niceTop } = await import('../src/litmus/page.js');
+  assert.equal(niceTop(220921), 250000);
+  assert.equal(niceTop(19160), 20000);
+  assert.equal(niceTop(100), 100);
+  assert.equal(niceTop(0), 1);
+});

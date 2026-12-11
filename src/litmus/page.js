@@ -165,11 +165,17 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
   tr:last-child th, tr:last-child td { border-bottom:0; }
   thead th { font-size:13px; color:var(--soft); font-weight:600; }
   .n { text-align:right; font-variant-numeric: tabular-nums; }
-  .chart { position:relative; border:1px solid var(--line); border-radius:10px; background:var(--card); padding:28px 12px 8px; }
-  .chart .peak { position:absolute; top:6px; left:12px; font-size:13px; color:var(--soft); font-variant-numeric: tabular-nums; }
-  .chart .axis { display:flex; justify-content:space-between; font-size:12px; color:var(--soft); padding-top:6px; border-top:1px solid var(--line); margin-top:4px; }
-  .trend { display:flex; align-items:flex-end; gap:3px; height:120px; }
-  .trend span { flex:1; background:var(--accent); border-radius:2px 2px 0 0; min-width:3px; }
+  .chart { border:1px solid var(--line); border-radius:10px; background:var(--card); padding:14px 16px 10px; max-width:760px; }
+  .chart .peak { display:block; font-size:14px; color:var(--soft); font-variant-numeric: tabular-nums; margin-bottom:14px; }
+  .chart .peak b { color:var(--ink); font-size:20px; font-weight:650; margin-right:6px; }
+  .chart .plot { display:flex; gap:8px; height:190px; }
+  .chart .yaxis { display:flex; flex-direction:column; justify-content:space-between; text-align:right; font-size:12px; color:var(--soft); font-variant-numeric: tabular-nums; line-height:1; margin:-6px 0; }
+  .chart .area { position:relative; flex:1; min-width:0; background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat, linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat; border-bottom:1px solid var(--soft); }
+  .chart svg { display:block; width:100%; height:100%; overflow:visible; }
+  .chart .fill { fill:var(--accent); opacity:.14; }
+  .chart .line { fill:none; stroke:var(--accent); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+  .chart .dot { position:absolute; right:-5px; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:var(--accent); border:2px solid var(--card); box-sizing:border-box; }
+  .chart .axis { display:flex; justify-content:space-between; font-size:12px; color:var(--soft); padding-top:6px; }
   a { color: var(--accent); }
   li { margin: 4px 0; max-width: 68ch; }
   .more { margin-top: 10px; }
@@ -293,14 +299,34 @@ ${topBar('', '/', hasReceipts)}
 `;
 }
 
-// A bar chart of a running total, with its peak value written on and the first and last dates underneath.
+// A round number at or just above the largest value, so the scale reads cleanly (1, 2, 2.5, 5 or 10 times a power of ten).
+export function niceTop(value) {
+  if (!(value > 0)) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  return [1, 2, 2.5, 5, 10].map((m) => m * power).find((top) => top >= value);
+}
+// Short money for a chart scale: $250K, $1.5M, $40.
+const shortUsd = (n) => (n >= 1e6 ? `$${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `$${+(n / 1000).toFixed(1)}K` : `$${+n.toFixed(n < 10 ? 2 : 0)}`);
+const shortDate = (iso) => niceDate(iso).split(',')[0];
+
+// A line chart of a running total, one point per day, with a money scale on the left and dates underneath.
 function trendChart(trend, label) {
-  const peak = Math.max(1, ...trend.map((p) => p.spentUsd));
-  const bars = trend.map((p) => `<span title="${p.date}: ${usd(p.spentUsd)}" style="height:${Math.max(1, Math.round((p.spentUsd / peak) * 100))}%"></span>`).join('');
+  const last = trend.at(-1);
+  const top = niceTop(Math.max(...trend.map((p) => p.spentUsd)));
+  const x = (i) => +((i / (trend.length - 1)) * 100).toFixed(2);
+  const y = (v) => +(100 - (v / top) * 100).toFixed(2);
+  const points = trend.map((p, i) => `${x(i)},${y(p.spentUsd)}`).join(' ');
+  const middle = trend[Math.floor((trend.length - 1) / 2)];
   return `<div class="chart">
-    <span class="peak">${usd(trend.at(-1).spentUsd)} spent to date</span>
-    <div class="trend" role="img" aria-label="${esc(label)}, one bar per day, from ${esc(niceDate(trend[0].date))} (${usd(trend[0].spentUsd)}) to ${esc(niceDate(trend.at(-1).date))} (${usd(trend.at(-1).spentUsd)})">${bars}</div>
-    <div class="axis"><span>${esc(niceDate(trend[0].date))}</span><span>${esc(niceDate(trend.at(-1).date))}</span></div>
+    <span class="peak"><b>${usd(last.spentUsd)}</b>spent to date</span>
+    <div class="plot">
+      <div class="yaxis" aria-hidden="true"><span>${shortUsd(top)}</span><span>${shortUsd(top / 2)}</span><span>$0</span></div>
+      <div class="area" role="img" aria-label="${esc(label)}, one point per day, from ${esc(niceDate(trend[0].date))} (${usd(trend[0].spentUsd)}) to ${esc(niceDate(last.date))} (${usd(last.spentUsd)})">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon class="fill" points="0,100 ${points} 100,100"/><polyline class="line" points="${points}"/></svg>
+        <span class="dot" style="top:${y(last.spentUsd)}%" title="${esc(niceDate(last.date))}: ${usd(last.spentUsd)}"></span>
+      </div>
+    </div>
+    <div class="axis" style="padding-left:${shortUsd(top).length * 0.62 + 0.6}em"><span>${esc(shortDate(trend[0].date))}</span>${trend.length > 4 ? `<span>${esc(shortDate(middle.date))}</span>` : ''}<span>${esc(niceDate(last.date))}</span></div>
   </div>`;
 }
 
