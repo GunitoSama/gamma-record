@@ -437,4 +437,12 @@ test('our own test-purchase wallet can be left out of every number', () => {
     assert.doesNotMatch(Object.values(site).join(''), /ourCold|ourHot/);
   }
   assert.equal(withoutWallets([], latest, [], series).snapshot, latest);
+
+  // The public buyer wallet is shown on the Method page and in the feed, and nowhere else.
+  const open = withoutWallets(['ourCold'], latest, [], series);
+  const shown = buildSite(computeMetrics(open.snapshot, open.events, open.series), open.series, { ownExcluded: true, ownWallets: ['ourCold'] });
+  assert.match(shown['method.html'], /Our buyer wallet is public[^<]*<code[^>]*>ourCold<\/code>/);
+  assert.match(shown['method.html'], /No other wallet addresses are published/);
+  assert.deepEqual(JSON.parse(shown['feed.json']).ownBuyerWallets, ['ourCold']);
+  assert.doesNotMatch(shown['index.html'] + shown['sn/22.html'], /ourCold|ourHot/);
 });

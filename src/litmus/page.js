@@ -1,6 +1,6 @@
 // Builds the public Subnet Ledger site from a report: a page for people (index.html),
 // the same numbers for programs and AI agents (feed.json), and a plain guide for AI readers (llms.txt).
-// Only totals are published. No wallet addresses appear anywhere in the output.
+// Only totals are published. The one wallet address that appears is Subnet Ledger's own buyer wallet.
 import { gammaToUsd } from './units.js';
 
 // Names for the subnets seen so far. A subnet not listed here is shown by number only.
@@ -220,8 +220,11 @@ function topBar(active, root, hasReceipts) {
 
 // Said wherever spending numbers appear, so no subnet thinks its whole revenue is being reported.
 // Our own test purchases are paid in Gamma too, so they are part of the numbers we report. Said on the method page and every subnet page.
-export const OWN_PURCHASES = 'Subnet Ledger\'s own test purchases are paid in Gamma, so they are included in these numbers. They are small, at most about $25 a month in total, but on a subnet with very little spending they can be a visible share of it.';
-export const OWN_PURCHASES_EXCLUDED = 'Subnet Ledger\'s own test purchases are paid in Gamma. They are left out of these numbers, so we never count ourselves as a customer. That makes a total here slightly lower than the chain\'s, by at most about $25 a month.';
+// The wallet Subnet Ledger buys with. It is public on purpose, so anyone can check our purchases on the chain,
+// and it is always left out of the spending numbers.
+export const OWN_WALLETS = ['5HRQFyvoHdFE6kwAqC6ZQrHtcUgpqc1R4Rgzt9nfigBzoETK'];
+export const OWN_PURCHASES = 'Subnet Ledger\'s own test purchases are paid in Gamma, so they are included in these numbers. They are small, but on a subnet with very little spending they can be a visible share of it.';
+export const OWN_PURCHASES_EXCLUDED = 'Subnet Ledger\'s own test purchases are paid in Gamma. They are left out of these numbers, so we never count ourselves as a customer. That makes a total here slightly lower than the chain\'s, by the amount of our own purchases.';
 const ownNote = (excluded) => (excluded ? OWN_PURCHASES_EXCLUDED : OWN_PURCHASES);
 
 // The first round of purchases, said on the front page until the first record is published.
@@ -370,7 +373,7 @@ ${topBar('purchases', '', list.length > 0)}
 `;
 }
 
-export function buildMethodHtml(hasReceipts, ownExcluded = false) {
+export function buildMethodHtml(hasReceipts, ownExcluded = false, ownWallets = []) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -390,7 +393,7 @@ ${topBar('method', '', hasReceipts)}
   <h2>How we buy</h2>
   <ul>
     <li>We pay with our own money, the way a new customer would: by card where a service takes cards, and with Gamma, Bittensor's payment credit, where it takes Gamma.</li>
-    <li>Purchases are small: about $5 per service per round and $25 a month in total.</li>
+    <li>Purchases are small test amounts, usually a few dollars per service at a time.</li>
     <li>Requests are ordinary and sent one at a time. We never load-test, probe for weaknesses or try to break a service.</li>
     <li>We record the price paid, what arrived and how long it took, whether the charge matched the service's own price list, any failure, how hard it was to sign up and pay, and the price of the same thing elsewhere where there is a fair comparison.</li>
     <li>We do not score the quality of answers. Others already do that well.</li>
@@ -410,8 +413,9 @@ ${topBar('method', '', hasReceipts)}
     <li>Spending before ${esc(niceDate(COUNTING_SINCE))} is not included, because the chain did not keep a running total until then.</li>
     <li>A paying wallet is not always one customer: a service can pay on behalf of many customers.</li>
     <li>${esc(EMISSION_NOTE)}</li>
-    <li>${esc(ownNote(ownExcluded))}</li>
-    <li>Wallet addresses are never published, only totals.</li>
+    <li>${esc(ownNote(ownExcluded))}</li>${ownWallets.length > 0 ? `
+    <li>Our buyer wallet is public, so anyone can check our purchases on the chain: ${ownWallets.map((w) => `<code style="overflow-wrap:anywhere">${esc(w)}</code>`).join(', ')}</li>` : ''}
+    <li>${ownWallets.length > 0 ? 'No other wallet addresses are published, only totals.' : 'Wallet addresses are never published, only totals.'}</li>
   </ul>
 
   <h2>Independence</h2>
@@ -596,10 +600,10 @@ ${trend.length > 1 ? `
 `;
 }
 
-export function buildSite(report, series = [], { baseUrl = '', receipts = [], ownExcluded = false } = {}) {
+export function buildSite(report, series = [], { baseUrl = '', receipts = [], ownExcluded = false, ownWallets = [] } = {}) {
   const built = withFindings(buildFeed(report, series), series);
   // When our own wallet has been left out of the readings, say so to people and to programs.
-  const feed = ownExcluded ? { ...built, ownPurchasesExcluded: true, caveats: [...built.caveats, OWN_PURCHASES_EXCLUDED] } : built;
+  const feed = ownExcluded ? { ...built, ownPurchasesExcluded: true, ...(ownWallets.length > 0 ? { ownBuyerWallets: ownWallets } : {}), caveats: [...built.caveats, OWN_PURCHASES_EXCLUDED] } : built;
   const hasReceipts = publishedReceipts(receipts).length > 0;
   const pages = {};
   for (const s of feed.subnets.filter((x) => x.spentUsd > 0)) pages[`sn/${s.netuid}.html`] = buildSubnetHtml(feed, s, subnetTrend(series, s.netuid), receipts);
@@ -607,7 +611,7 @@ export function buildSite(report, series = [], { baseUrl = '', receipts = [], ow
   return {
     ...pages,
     'index.html': buildHtml(feed, receipts),
-    'method.html': buildMethodHtml(hasReceipts, ownExcluded),
+    'method.html': buildMethodHtml(hasReceipts, ownExcluded, ownExcluded ? ownWallets : []),
     'feed.json': `${JSON.stringify(feed, null, 2)}\n`,
     'llms.txt': buildLlmsTxt(feed, baseUrl),
     '404.html': notFoundHtml(hasReceipts),

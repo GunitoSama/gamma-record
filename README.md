@@ -18,7 +18,7 @@ A scheduled job takes one reading a day and rebuilds all three.
 - A paying wallet is not always one customer: a service can pay on behalf of many customers.
 - Where payers have closed their deposit, the count of paying wallets may be too high. Those are marked with `*`.
 
-No wallet addresses are published. See something wrong? Open an issue and it will be corrected in public.
+The only wallet address published is our own buyer wallet, which is left out of the numbers. See something wrong? Open an issue and it will be corrected in public.
 
 ## Run it yourself
 

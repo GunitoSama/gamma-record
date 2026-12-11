@@ -45,9 +45,6 @@ jobs:
       - name: Take today's reading
         run: npm run litmus -- snapshot
       - name: Build the page
-        env:
-          # Our own test-purchase wallet, left out of the numbers. Empty until the secret is added, and then nothing is left out.
-          OWN_WALLET_KEYS: ${{ secrets.OWN_WALLET_KEYS }}
         run: npm run litmus -- page --out site --url "https://subnetledger.com"
       - name: Put the page online
         run: |
