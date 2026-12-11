@@ -403,25 +403,36 @@ def buy(netuid, usd):
 
 def use(targets):
     """Use credit already at a service: balance, ordinary requests, balance again. "64x5" = 5 requests.
-    Different services run side by side (each service still gets one request at a time), so a
-    panel of every service takes about a minute instead of ten."""
+    Up to 3 services run side by side (each service still gets one request at a time), and all
+    share one 30-second wait before the second balance reading, so an hourly panel stays short."""
     from concurrent.futures import ThreadPoolExecutor
+
+    def guarded(fn, arg):
+        try:
+            return fn(arg)
+        except Exception as exc:  # one service failing must not stop the rest of the panel
+            print(f"::warning::panel item failed: {exc}")
+            return None
+
     with ThreadPoolExecutor(max_workers=3) as pool:
-        for fut in [pool.submit(use_one, t) for t in targets]:
-            try:
-                fut.result()
-            except Exception as exc:  # one service failing must not stop the rest of the panel
-                print(f"::warning::panel item failed: {exc}")
+        receipts = [r for r in pool.map(lambda t: guarded(use_requests, t), targets) if r]
+        time.sleep(30)
+        list(pool.map(lambda r: guarded(use_finish, r), receipts))
 
 
-def use_one(target):
+def use_requests(target):
     target, _, model_override = str(target).partition("@")
     netuid, _, rep = target.partition("x")
     netuid, repeats = int(netuid), int(rep or 1)
     receipt = {"kind": "use existing credit", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "started": now()}
     receipt["balance_at_service_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
     use_service(netuid, receipt, repeats, model_override or None)
-    time.sleep(30)
+    receipt["requests_done"] = now()
+    return receipt
+
+
+def use_finish(receipt):
+    netuid = receipt["netuid"]
     receipt["balance_at_service_30s_later"] = btcli("service", "balance", *svc(netuid), wallet=True)
     receipt["finished"] = now()
     save(receipt, f"sn{netuid}-use")
