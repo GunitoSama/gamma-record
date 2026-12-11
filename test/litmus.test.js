@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalizeDeposit, normalizeEvent, normalizeSpent, scanEvents, snapshot, withRetry } from '../src/litmus/chain.js';
 import { run } from '../src/litmus/cli.js';
-import { computeMetrics, dailySeries, formatReport, readLabel } from '../src/litmus/metrics.js';
+import { computeMetrics, dailySeries, formatReport, readLabel, withoutWallets } from '../src/litmus/metrics.js';
 import { buildSite } from '../src/litmus/page.js';
 import { openLitmusStore } from '../src/litmus/store.js';
 import { gammaToUsd, pick, toBig } from '../src/litmus/units.js';
@@ -371,4 +371,78 @@ test('spending by owner wallets of subnets that pay emissions here is split from
   assert.match(site['index.html'], /Its author holds TAO/);
   assert.match(site['sn/51.html'], /\$750 of that \(75%\) was paid by other subnets/);
   assert.doesNotMatch(site['index.html'], /ownerOf3/);
+});
+
+test('the site shows purchases once one is approved, and labels spending as Gamma only', () => {
+  const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [64], deposits: [{ netuid: 64, hotkey: 'h', coldkey: 'c', balance: 0n }], spent: [{ netuid: 64, service: 's', hotkey: 'h', amount: 200n * USD }], routes: [] };
+  const report = computeMetrics(snap);
+  const draft = { publish: false, date: '2026-12-09', service: 'Chutes', netuid: 64, rail: 'Gamma', paidUsd: 2.11, arrived: true, chargeMatched: true, finding: 'DRAFTONLY' };
+  const none = buildSite(report, [snap], { receipts: [draft] });
+  assert.equal(none['purchases.html'], undefined, 'no receipts page until one is approved');
+  assert.doesNotMatch(none['index.html'], /purchases\.html|DRAFTONLY/);
+  assert.match(none['index.html'], /Gamma payments only/);
+  assert.match(none['sn/64.html'], /not a subnet's total revenue/);
+  assert.match(none['method.html'], /Before we publish/);
+  assert.match(none['index.html'], /anthony@subnetledger\.com/);
+
+  const live = buildSite(report, [snap], { receipts: [draft, { ...draft, publish: true, finding: 'Credit showed in 30 seconds' }] });
+  assert.match(live['purchases.html'], /Credit showed in 30 seconds/);
+  assert.doesNotMatch(live['purchases.html'], /DRAFTONLY/);
+  assert.match(live['index.html'], /Latest purchases/);
+  assert.match(live['sn/64.html'], /Our purchases/);
+  assert.match(live['method.html'], /href="purchases\.html"/);
+});
+
+test('a slip in the hand-written purchases file never breaks the site', () => {
+  const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [64], deposits: [{ netuid: 64, hotkey: 'h', coldkey: 'c', balance: 0n }], spent: [{ netuid: 64, service: 's', hotkey: 'h', amount: 200n * USD }], routes: [] };
+  const report = computeMetrics(snap);
+  const good = { publish: true, date: '2026-12-09', service: 'Chutes', netuid: 64, finding: 'GOODONE' };
+  const slips = [null, 'text', { publish: true, service: 'NODATE' }, { publish: true, date: 'Dec 9', service: 'BADDATE' }, { publish: true, date: '2026-12-09' }];
+  const site = buildSite(report, [snap], { receipts: [...slips, good] });
+  assert.match(site['purchases.html'], /GOODONE/);
+  assert.doesNotMatch(site['purchases.html'], /NODATE|BADDATE/);
+  for (const notAList of [{ publish: true }, 'oops', null]) {
+    const empty = buildSite(report, [snap], { receipts: notAList ?? undefined });
+    assert.equal(empty['purchases.html'], undefined);
+    assert.match(empty['index.html'], /first round of purchases/);
+  }
+  assert.match(site['method.html'], /own test purchases are paid in Gamma/);
+  assert.doesNotMatch(site['method.html'], /revenue operations|terms before buying/);
+  assert.doesNotMatch(site['index.html'] + site['llms.txt'] + site['feed.json'], /who really pays|We pay, we publish/i);
+});
+
+test('our own test-purchase wallet can be left out of every number', () => {
+  const day = (n, ourSpend, theirSpend) => ({ block: 100 + n, hash: `0x${n}`, ts: Date.UTC(2026, 11, 8 + n), enabled: [22],
+    deposits: [{ netuid: 22, hotkey: 'ourHot', coldkey: 'ourCold', balance: 5n * USD }, { netuid: 22, hotkey: 'theirHot', coldkey: 'theirCold', balance: 0n }],
+    spent: [{ netuid: 22, service: 's', hotkey: 'ourHot', amount: ourSpend * USD }, { netuid: 22, service: 's', hotkey: 'theirHot', amount: theirSpend * USD }], routes: [] });
+  const series = [day(0, 0n, 100n), day(1, 50n, 150n)];
+  const latest = series.at(-1);
+
+  const all = buildSite(computeMetrics(latest, [], series), series);
+  assert.equal(JSON.parse(all['feed.json']).totals.spentUsd, 200);
+  assert.match(all['method.html'], /they are included in these numbers/);
+
+  // Either address is enough: the wallet itself, or the hotkey it spends with.
+  for (const keys of [['ourCold'], ['ourHot']]) {
+    const mine = withoutWallets(keys, latest, [], series);
+    const site = buildSite(computeMetrics(mine.snapshot, mine.events, mine.series), mine.series, { ownExcluded: true });
+    const feed = JSON.parse(site['feed.json']);
+    assert.equal(feed.totals.spentUsd, 150);
+    assert.equal(feed.totals.payers, 1);
+    assert.equal(feed.totals.unspentUsd, 0);
+    assert.equal(feed.trend.at(-1).spentUsd, 150);
+    assert.equal(feed.ownPurchasesExcluded, true);
+    assert.match(site['method.html'], /left out of these numbers/);
+    assert.match(site['sn/22.html'], /left out of these numbers/);
+    assert.doesNotMatch(Object.values(site).join(''), /ourCold|ourHot/);
+  }
+  assert.equal(withoutWallets([], latest, [], series).snapshot, latest);
+
+  // The public buyer wallet is shown on the Method page and in the feed, and nowhere else.
+  const open = withoutWallets(['ourCold'], latest, [], series);
+  const shown = buildSite(computeMetrics(open.snapshot, open.events, open.series), open.series, { ownExcluded: true, ownWallets: ['ourCold'] });
+  assert.match(shown['method.html'], /Our buyer wallet is public[^<]*<code[^>]*>ourCold<\/code>/);
+  assert.match(shown['method.html'], /No other wallet addresses are published/);
+  assert.deepEqual(JSON.parse(shown['feed.json']).ownBuyerWallets, ['ourCold']);
+  assert.doesNotMatch(shown['index.html'] + shown['sn/22.html'], /ourCold|ourHot/);
 });

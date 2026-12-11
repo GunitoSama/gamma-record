@@ -1,6 +1,6 @@
-# Subnet Ledger: who really pays on Bittensor
+# Subnet Ledger: an independent buyer's record of Bittensor
 
-An independent daily record of Gamma spending on Bittensor subnets: how much is spent, by how many wallets, how concentrated it is, and how many payers come back.
+Subnet Ledger buys subnet services with its own funds and publishes what was charged, what was delivered and what failed. It also keeps a daily record of Gamma spending on Bittensor subnets: how much is spent, by how many wallets, how concentrated it is, and how many payers come back.
 
 Every number is read from the public Bittensor chain. This code is public so that anyone can check how the numbers are made. It is read-only: it holds no keys and sends nothing to the chain.
 
@@ -18,7 +18,7 @@ A scheduled job takes one reading a day and rebuilds all three.
 - A paying wallet is not always one customer: a service can pay on behalf of many customers.
 - Where payers have closed their deposit, the count of paying wallets may be too high. Those are marked with `*`.
 
-No wallet addresses are published. See something wrong? Open an issue and it will be corrected in public.
+The only wallet address published is our own buyer wallet, which is left out of the numbers. See something wrong? Open an issue and it will be corrected in public.
 
 ## Run it yourself
 
