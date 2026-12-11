@@ -304,7 +304,7 @@ test('the public site shows totals and never a wallet address', () => {
   assert.equal(feed.subnets[0].name, 'Lium');
   assert.equal(feed.subnets[0].repeatPayerShare, 1);
   assert.deepEqual(feed.trend.map((p) => p.spentUsd), [100, 250, 400]);
-  assert.match(files['index.html'], /SN51 Lium/);
+  assert.match(files['index.html'], /SN51<\/span>Lium/);
   assert.match(files['llms.txt'], /https:\/\/example\.test\/feed\.json/);
   for (const content of Object.values(files)) assert.doesNotMatch(content, /SECRET/);
 });

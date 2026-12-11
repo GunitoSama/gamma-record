@@ -16,6 +16,8 @@ const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const usd = (n) => (n === null || n === undefined ? '—' : `$${Math.round(n).toLocaleString('en-US')}`);
 const pct = (n) => (n === null || n === undefined ? '—' : `${Math.round(n * 100)}%`);
 const day = (ts) => new Date(ts).toISOString().slice(0, 10);
+// "SN51 Lium" with the number set apart as a small badge.
+const badge = (netuid) => `<span class="sn">SN${netuid}</span>${SUBNET_NAMES[netuid] ? esc(SUBNET_NAMES[netuid]) : ''}`;
 const label = (netuid) => (SUBNET_NAMES[netuid] ? `SN${netuid} ${SUBNET_NAMES[netuid]}` : `SN${netuid}`);
 
 // Total spent to date at each daily reading.
@@ -135,71 +137,185 @@ export function buildLlmsTxt(feed, baseUrl = '') {
 
 const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%232b3440'/%3E%3Ccircle cx='42' cy='62' r='11' fill='%2335c9a5'/%3E%3Crect x='68' y='51' width='104' height='22' rx='11' fill='%23eef1f4'/%3E%3Ccircle cx='42' cy='100' r='11' fill='%23949ba4'/%3E%3Crect x='68' y='89' width='66' height='22' rx='11' fill='%23949ba4'/%3E%3Ccircle cx='42' cy='138' r='11' fill='%23949ba4'/%3E%3Crect x='68' y='127' width='86' height='22' rx='11' fill='%23949ba4'/%3E%3C/svg%3E">
 <style>
-  :root { --bg:#f4f6f8; --ink:#1f2731; --soft:#5d6875; --line:#dde2e8; --accent:#0d8468; --card:#fff; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#222a34; --ink:#eef1f4; --soft:#9aa3ad; --line:#3a4552; --accent:#35c9a5; --card:#2b3440; } }
+  :root { --bg:#f3f5f7; --panel:#ffffff; --ink:#18202a; --soft:#56616e; --faint:#7d8793; --line:#dde2e8; --accent:#0d8468; --tint:rgba(13,132,104,.09); --band:#2b3440; --band2:#232b35;
+    --serif: Charter, "Bitstream Charter", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#222a34; --panel:#2b3440; --ink:#eef1f4; --soft:#a6afb9; --faint:#7f8995; --line:#3a4552; --accent:#35c9a5; --tint:rgba(53,201,165,.11); --band:#1d242d; --band2:#181e26; } }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 1040px; margin: 0 auto; padding: 28px 16px 64px; }
-  .top { background:#2b3440; color:#eef1f4; }
-  .top div { max-width:1040px; margin:0 auto; padding:12px 16px; display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
-  .top .brand { display:flex; align-items:center; gap:10px; color:#eef1f4; text-decoration:none; font-weight:700; font-size:17px; margin-right:auto; }
-  .top .brand svg { width:26px; height:26px; }
-  .top nav { display:flex; gap:18px; font-size:14px; }
-  .top nav a { color:#c4cbd3; text-decoration:none; }
-  .top nav a:hover, .top nav a[aria-current] { color:#fff; text-decoration:underline; text-underline-offset:4px; }
-  .lede { font-size:18px; color:var(--ink); }
-  .note { border-left:3px solid var(--accent); background:var(--card); padding:8px 12px; border-radius:0 8px 8px 0; margin:14px 0; max-width:none; }
-  h1 { font-size: 30px; margin: 0 0 4px; letter-spacing: -0.01em; }
-  h1 em { color: var(--accent); font-style: normal; }
-  h2 { font-size: 19px; margin: 40px 0 8px; }
-  p { margin: 8px 0; max-width: 68ch; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; min-height:100vh; display:flex; flex-direction:column; }
+  main { flex:1; width:100%; }
+  .wrap, main { max-width: 1120px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+  main { padding-top: 8px; padding-bottom: 72px; }
+  main.narrow { max-width: 860px; }
+  a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  p { margin: 10px 0; max-width: 70ch; }
   .soft, small { color: var(--soft); }
-  .tiles { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin: 20px 0; }
-  .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
-  .tile b { display:block; font-size:24px; font-variant-numeric: tabular-nums; }
-  .scroll { overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--card); }
-  table { border-collapse:collapse; width:100%; min-width:680px; font-size:15px; }
-  th, td { padding:10px 10px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
+  small { font-size: 14px; }
+
+  /* top bar */
+  .top { background:var(--band2); color:#eef1f4; border-bottom:1px solid rgba(255,255,255,.07); position:sticky; top:0; z-index:5; }
+  .top .wrap { display:flex; align-items:center; gap:24px; height:60px; }
+  .brand { display:flex; align-items:center; gap:11px; color:#eef1f4; text-decoration:none; font-family:var(--serif); font-weight:700; font-size:21px; letter-spacing:-.01em; margin-right:auto; white-space:nowrap; }
+  .brand em { font-style:normal; color:#35c9a5; }
+  .brand svg { width:28px; height:28px; flex:none; }
+  .top nav { display:flex; gap:26px; font-size:14.5px; height:100%; }
+  .top nav a { color:#b4bcc6; text-decoration:none; display:flex; align-items:center; border-bottom:2px solid transparent; border-top:2px solid transparent; }
+  .top nav a:hover { color:#fff; }
+  .top nav a[aria-current] { color:#fff; border-bottom-color:#35c9a5; }
+
+  /* page head */
+  .hero { color:#eef1f4; background:
+      radial-gradient(900px 380px at 88% -10%, rgba(53,201,165,.16), transparent 60%),
+      linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px) 0 0/100% 34px,
+      linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px) 0 0/34px 100%,
+      var(--band); border-bottom:1px solid rgba(255,255,255,.06); }
+  .hero .wrap { padding-top:64px; padding-bottom:60px; display:grid; grid-template-columns: minmax(0,1.35fr) minmax(300px,.9fr); gap:56px; align-items:center; }
+  .hero.plain .wrap { display:block; padding-top:44px; padding-bottom:40px; }
+  .hero a { color:#35c9a5; }
+  .eyebrow { display:block; font-size:12px; font-weight:600; letter-spacing:.09em; text-transform:uppercase; color:#35c9a5; margin-bottom:14px; }
+  .eyebrow a { color:inherit; text-decoration:none; } .eyebrow a:hover { text-decoration:underline; }
+  h1 { font-family:var(--serif); font-weight:700; font-size:50px; line-height:1.08; letter-spacing:-.02em; margin:0 0 20px; color:#fff; text-wrap:balance; }
+  .hero.plain h1 { font-size:40px; margin-bottom:12px; }
+  .lede { font-size:19px; line-height:1.55; color:#dfe4e9; max-width:56ch; margin:0 0 12px; }
+  .hero .soft { color:#a3acb6; font-size:15.5px; max-width:60ch; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:22px 0 0; padding:0; list-style:none; }
+  .chips li { margin:0; font-size:13px; color:#cfd5dc; border:1px solid rgba(255,255,255,.14); border-radius:999px; padding:4px 12px 4px 10px; display:flex; align-items:center; gap:7px; background:rgba(255,255,255,.03); }
+  .chips li::before { content:""; width:6px; height:6px; border-radius:50%; background:#35c9a5; }
+  .stamp { font-family:var(--mono); font-size:12px; color:#8c96a2; letter-spacing:.01em; }
+  .stamp::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#35c9a5; margin-right:8px; box-shadow:0 0 0 3px rgba(53,201,165,.18); vertical-align:1px; }
+
+  .herocard { background:rgba(20,26,33,.55); border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:22px 22px 18px; backdrop-filter: blur(4px); box-shadow:0 20px 50px -20px rgba(0,0,0,.5); }
+  .herocard .lab { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#9aa3ad; font-weight:600; }
+  .herocard .big { display:block; font-size:44px; font-weight:680; letter-spacing:-.025em; line-height:1.15; font-variant-numeric:tabular-nums; color:#fff; margin:4px 0 10px; }
+  .herocard svg { display:block; width:100%; height:64px; overflow:visible; margin-bottom:16px; }
+  .herocard .sfill { fill:#35c9a5; opacity:.16; } .herocard .sline { fill:none; stroke:#35c9a5; stroke-width:2; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+  .mix { display:flex; height:8px; border-radius:99px; overflow:hidden; background:rgba(255,255,255,.1); gap:2px; }
+  .mix i { display:block; background:#35c9a5; } .mix i + i { background:#6b7684; }
+  .mixkey { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:10px 0 14px; font-size:13px; color:#a3acb6; line-height:1.35; }
+  .mixkey b { display:block; color:#eef1f4; font-size:16px; font-variant-numeric:tabular-nums; }
+  .mixkey span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:2px; background:#35c9a5; margin-right:6px; }
+  .mixkey span + span::before { background:#6b7684; }
+  .herocard .stamp { display:block; padding-top:12px; border-top:1px solid rgba(255,255,255,.08); }
+
+  /* sections */
+  section, .sec { margin-top:52px; }
+  h2 { font-size:20px; font-weight:680; letter-spacing:-.01em; margin:0 0 14px; display:flex; align-items:center; gap:10px; scroll-margin-top:80px; }
+  h2::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--accent); flex:none; }
+  .sechead { display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+  .sechead h2 { margin:0; }
+  .sechead .stamp { color:var(--faint); }
+  .note { border:1px solid var(--line); border-left:3px solid var(--accent); background:var(--tint); padding:10px 14px; border-radius:0 10px 10px 0; margin:14px 0; max-width:none; font-size:14.5px; color:var(--soft); }
+  .note small { font-size:inherit; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:0 1px 2px rgba(16,24,40,.04); }
+
+  /* key numbers */
+  .tiles { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:14px; overflow:hidden; margin:18px 0 0; box-shadow:0 1px 2px rgba(16,24,40,.04); }
+  .tile { background:var(--panel); padding:20px 20px 18px; }
+  .tile b { display:block; font-size:30px; font-weight:680; letter-spacing:-.02em; line-height:1.2; font-variant-numeric: tabular-nums; }
+  .tile small { display:block; margin-top:6px; font-size:13.5px; line-height:1.4; color:var(--soft); }
+  .tile:first-child b { color:var(--accent); }
+
+  /* tables */
+  .scroll { overflow-x:auto; border:1px solid var(--line); border-radius:14px; background:var(--panel); box-shadow:0 1px 2px rgba(16,24,40,.04); }
+  table { border-collapse:collapse; width:100%; min-width:720px; font-size:14.5px; }
+  th, td { padding:13px 12px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
   td.read, td.wrap { white-space:normal; min-width:130px; }
   td.found { min-width:260px; }
   tr:last-child th, tr:last-child td { border-bottom:0; }
-  thead th { font-size:13px; color:var(--soft); font-weight:600; }
+  thead th { font-size:11px; letter-spacing:.05em; text-transform:uppercase; color:var(--faint); font-weight:600; background:var(--bg); padding-top:11px; padding-bottom:11px; }
+  tbody tr:hover { background:var(--tint); }
+  tbody th { font-weight:600; }
+  tbody th a { color:var(--ink); text-decoration:none; } tbody th a:hover { color:var(--accent); }
+  .sn { font-family:var(--mono); font-size:12px; font-weight:500; color:var(--soft); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 6px; margin-right:8px; }
   .n { text-align:right; font-variant-numeric: tabular-nums; }
-  .chart { border:1px solid var(--line); border-radius:10px; background:var(--card); padding:14px 16px 10px; max-width:760px; }
-  .chart .peak { display:block; font-size:14px; color:var(--soft); font-variant-numeric: tabular-nums; margin-bottom:14px; }
-  .chart .peak b { color:var(--ink); font-size:20px; font-weight:650; margin-right:6px; }
-  .chart .plot { display:flex; gap:8px; height:190px; }
-  .chart .yaxis { display:flex; flex-direction:column; justify-content:space-between; text-align:right; font-size:12px; color:var(--soft); font-variant-numeric: tabular-nums; line-height:1; margin:-6px 0; }
-  .chart .area { position:relative; flex:1; min-width:0; background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat, linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat; border-bottom:1px solid var(--soft); }
+  td.share { font-weight:600; background:linear-gradient(var(--accent),var(--accent)) right 14px bottom 7px / calc((100% - 28px) * var(--w)) 2px no-repeat; }
+  .tag { display:inline-block; font-size:13px; line-height:1.3; color:var(--soft); border:1px solid var(--line); border-radius:999px; padding:3px 10px; background:var(--bg); white-space:nowrap; }
+  td.read { min-width:0; }
+  .more { margin-top: 12px; }
+  .key { margin-top:12px; max-width:none; }
+  .key small { display:block; font-size:13.5px; line-height:1.6; max-width:110ch; }
+
+  /* chart + this week */
+  .duo { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:24px; align-items:stretch; }
+  .duo > div { display:flex; flex-direction:column; min-width:0; }
+  .duo .panel { flex:1; }
+  .week { padding:8px 22px; margin:0; list-style:none; }
+  .week li { margin:0; padding:14px 0; border-bottom:1px solid var(--line); max-width:none; font-size:15.5px; line-height:1.5; }
+  .week li:last-child { border-bottom:0; }
+  .chart { padding:20px 22px 14px; }
+  .chart .peak { display:block; font-size:14px; color:var(--soft); font-variant-numeric: tabular-nums; margin-bottom:18px; }
+  .chart .peak b { color:var(--ink); font-size:26px; font-weight:680; letter-spacing:-.02em; margin-right:8px; }
+  .chart .plot { display:flex; gap:10px; height:230px; }
+  .chart .yaxis { display:flex; flex-direction:column; justify-content:space-between; text-align:right; font-size:12px; color:var(--faint); font-variant-numeric: tabular-nums; line-height:1; margin:-6px 0; }
+  .chart .area { position:relative; flex:1; min-width:0; background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat, linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat; border-bottom:1px solid var(--faint); }
   .chart svg { display:block; width:100%; height:100%; overflow:visible; }
-  .chart .fill { fill:var(--accent); opacity:.14; }
+  .chart .fill { fill:var(--accent); opacity:.13; }
   .chart .line { fill:none; stroke:var(--accent); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
-  .chart .dot { position:absolute; right:-5px; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:var(--accent); border:2px solid var(--card); box-sizing:border-box; }
-  .chart .axis { display:flex; justify-content:space-between; font-size:12px; color:var(--soft); padding-top:6px; }
-  a { color: var(--accent); }
-  li { margin: 4px 0; max-width: 68ch; }
-  .more { margin-top: 10px; }
-  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
+  .chart .dot { position:absolute; right:-5px; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:var(--accent); border:2px solid var(--panel); box-sizing:border-box; }
+  .chart .axis { display:flex; justify-content:space-between; font-size:12px; color:var(--faint); padding-top:8px; }
+
+  /* definitions and lists */
+  .defs { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:14px; overflow:hidden; margin:0; }
+  .defs div { background:var(--panel); padding:15px 20px; }
+  .defs dt { font-weight:650; font-size:15px; } .defs dd { margin:3px 0 0; color:var(--soft); font-size:14.5px; line-height:1.5; }
+  ul.list { list-style:none; margin:0; padding:6px 22px; }
+  ul.list li { position:relative; margin:0; padding:13px 0 13px 22px; border-bottom:1px solid var(--line); max-width:none; line-height:1.55; }
+  ul.list li:last-child { border-bottom:0; }
+  ul.list li::before { content:""; position:absolute; left:2px; top:23px; width:8px; height:2px; border-radius:2px; background:var(--accent); }
+  li { margin: 4px 0; max-width: 70ch; }
+  code { font-family:var(--mono); font-size:13px; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 7px; }
+  .feeds { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; padding:20px 22px; }
+  .feeds p { margin:0; max-width:60ch; }
+  .feeds .btns { display:flex; gap:10px; }
+  .btn { font-family:var(--mono); font-size:13.5px; text-decoration:none; color:var(--ink); border:1px solid var(--line); background:var(--bg); padding:8px 14px; border-radius:9px; white-space:nowrap; }
+  .btn:hover { border-color:var(--accent); color:var(--accent); }
+
+  /* footer */
+  footer { margin-top:0; background:var(--band2); color:#a3acb6; font-size:14.5px; line-height:1.6; border-top:1px solid rgba(255,255,255,.06); }
+  footer .wrap { padding-top:40px; padding-bottom:44px; display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); gap:48px; }
+  footer .brand { font-size:19px; margin-bottom:12px; }
+  footer p { margin:0 0 10px; max-width:62ch; }
+  footer a { color:#35c9a5; }
+  footer .links { display:grid; grid-template-columns:1fr 1fr; gap:6px 24px; align-content:start; }
+  footer .links a { color:#cfd5dc; text-decoration:none; } footer .links a:hover { color:#fff; text-decoration:underline; }
+  footer .links b { grid-column:1/-1; font-size:11.5px; letter-spacing:.08em; text-transform:uppercase; color:#7f8995; font-weight:600; margin-bottom:4px; }
+
+  @media (max-width: 900px) {
+    .hero .wrap { grid-template-columns:1fr; gap:32px; padding-top:44px; padding-bottom:40px; }
+    h1 { font-size:40px; }
+    .duo { grid-template-columns:1fr; }
+    footer .wrap { grid-template-columns:1fr; gap:28px; }
+  }
   @media (max-width: 640px) {
-    main { padding-top: 20px; }
-    h1 { font-size: 26px; }
-    .lede { font-size: 17px; }
-    .top nav { gap:14px; }
-    .tiles { grid-template-columns: 1fr 1fr; gap:8px; }
-    .tile { padding:10px 12px; }
-    .tile b { font-size:20px; }
-    .tile small { font-size:13px; line-height:1.35; display:block; }
+    .wrap, main { padding-left:16px; padding-right:16px; }
+    .top .wrap { height:54px; gap:14px; }
+    .brand { font-size:18px; gap:8px; } .brand svg { width:24px; height:24px; }
+    .top nav { gap:16px; font-size:13.5px; }
+    h1, .hero.plain h1 { font-size:32px; }
+    .lede { font-size:17px; }
+    .hero .wrap { padding-top:32px; padding-bottom:32px; }
+    .herocard { padding:18px 16px 14px; } .herocard .big { font-size:36px; }
+    section, .sec { margin-top:40px; }
+    .tiles { grid-template-columns: 1fr 1fr; }
+    .tile { padding:14px 14px 13px; }
+    .tile b { font-size:23px; }
+    .tile small { font-size:13px; line-height:1.35; }
     .tiles .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .chart { padding:16px 14px 12px; } .chart .plot { height:180px; }
+    .week, ul.list { padding-left:16px; padding-right:16px; }
+    .defs { grid-template-columns:1fr; }
     .scroll { overflow: visible; }
     table { min-width: 0; }
     thead { display: none; }
-    tbody tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 8px; padding: 12px; border-bottom: 1px solid var(--line); }
+    tbody tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 8px; padding: 14px; border-bottom: 1px solid var(--line); }
     tbody tr:last-child { border-bottom: 0; }
     th, td { border: 0; padding: 0; white-space: normal; }
     tbody th { grid-column: 1 / -1; font-size: 16px; }
     td.n { text-align: left; }
-    td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--soft); }
-    td.read { grid-column: 1 / -1; color: var(--soft); }
+    td.share { background:none; }
+    td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; letter-spacing:.06em; text-transform:uppercase; color: var(--faint); font-weight:500; }
+    td.read { grid-column: 1 / -1; }
   }
 </style>`;
 
@@ -218,8 +334,8 @@ function topBar(active, root, hasReceipts) {
     ['spending', 'index.html#spending', 'Gamma spending'],
     ['method', 'method.html', 'Method'],
   ].filter(Boolean);
-  return `<header class="top"><div>
-  <a class="brand" href="${root}index.html">${MARK}Subnet Ledger</a>
+  return `<header class="top"><div class="wrap">
+  <a class="brand" href="${root}index.html">${MARK}<span>Subnet <em>Ledger</em></span></a>
   <nav>${links.map(([key, href, text]) => `<a href="${root}${href}"${key === active ? ' aria-current="page"' : ''}>${text}</a>`).join('')}</nav>
 </div></header>`;
 }
@@ -265,7 +381,14 @@ const social = (title, description, path) => `<link rel="canonical" href="${SITE
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@subnetledger">`;
 
-const footer = (root) => `<footer>Subnet Ledger is independent: it holds no stake in any subnet, takes no payment or sponsorship from them, and pays for every test purchase with its own money. Its author holds TAO, Bittensor's main token. <a href="${root}method.html">How this is done</a>. See a number that looks wrong, or run one of these subnets? Email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>, and it will be checked and corrected in public.</footer>`;
+const footer = (root) => `<footer><div class="wrap">
+  <div>
+    <a class="brand" href="${root}index.html">${MARK}<span>Subnet <em>Ledger</em></span></a>
+    <p>Subnet Ledger is independent: it holds no stake in any subnet, takes no payment or sponsorship from them, and pays for every test purchase with its own money. Its author holds TAO, Bittensor's main token. <a href="${root}method.html">How this is done</a>.</p>
+    <p>See a number that looks wrong, or run one of these subnets? Email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>, and it will be checked and corrected in public.</p>
+  </div>
+  <nav class="links"><b>On this site</b><a href="${root}index.html#spending">Gamma spending</a><a href="${root}method.html">Method</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
+</div></footer>`;
 
 const READS = [
   ['Mostly paid from emissions', 'Half or more of the spending came from other subnets paying with their own token emissions, not from outside customers.'],
@@ -289,11 +412,13 @@ ${STYLE}
 </head>
 <body>
 ${topBar('', '/', hasReceipts)}
-<main>
+<div class="hero plain"><div class="wrap">
   <h1>Page not found</h1>
-  <p>That page does not exist. A subnet only gets a page once it has some Gamma spending.</p>
+  <p class="lede">That page does not exist. A subnet only gets a page once it has some Gamma spending.</p>
   <p><a href="/">Go to the front page</a></p>
-</main>
+</div></div>
+<main></main>
+${footer('/')}
 </body>
 </html>
 `;
@@ -309,6 +434,14 @@ export function niceTop(value) {
 const shortUsd = (n) => (n >= 1e6 ? `$${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `$${+(n / 1000).toFixed(1)}K` : `$${+n.toFixed(n < 10 ? 2 : 0)}`);
 const shortDate = (iso) => niceDate(iso).split(',')[0];
 
+// The same running total as a small line with no scale, for the top of the front page.
+function sparkline(trend) {
+  if (trend.length < 2) return '';
+  const top = Math.max(1, ...trend.map((p) => p.spentUsd));
+  const pts = trend.map((p, i) => `${+((i / (trend.length - 1)) * 100).toFixed(2)},${+(100 - (p.spentUsd / top) * 94).toFixed(2)}`).join(' ');
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon class="sfill" points="0,100 ${pts} 100,100"/><polyline class="sline" points="${pts}"/></svg>`;
+}
+
 // A line chart of a running total, one point per day, with a money scale on the left and dates underneath.
 function trendChart(trend, label) {
   const last = trend.at(-1);
@@ -317,7 +450,7 @@ function trendChart(trend, label) {
   const y = (v) => +(100 - (v / top) * 100).toFixed(2);
   const points = trend.map((p, i) => `${x(i)},${y(p.spentUsd)}`).join(' ');
   const middle = trend[Math.floor((trend.length - 1) / 2)];
-  return `<div class="chart">
+  return `<div class="chart panel">
     <span class="peak"><b>${usd(last.spentUsd)}</b>spent to date</span>
     <div class="plot">
       <div class="yaxis" aria-hidden="true"><span>${shortUsd(top)}</span><span>${shortUsd(top / 2)}</span><span>$0</span></div>
@@ -378,9 +511,12 @@ ${STYLE}
 </head>
 <body>
 ${topBar('purchases', '', list.length > 0)}
-<main>
+<div class="hero plain"><div class="wrap">
   <h1>Purchases</h1>
   <p class="lede">We buy Bittensor services the way a new customer would, with our own money, and write down what happened.</p>
+</div></div>
+<main>
+  <section>
   <p class="soft">Each line is one test purchase: small, ordinary requests, one at a time. We record the price paid, what arrived, whether the charge matched the service's own price list, and anything a buyer would trip over. We do not score answer quality. <a href="method.html">How we buy</a>.</p>
 
   <div class="scroll">
@@ -391,9 +527,10 @@ ${topBar('purchases', '', list.length > 0)}
     </table>
   </div>
   <p><small>Prices are in US dollars at the time of purchase. Each team named here was sent its result privately at least 48 hours before it was published.</small></p>
+  </section>
 
-  ${footer('')}
 </main>
+${footer('')}
 </body>
 </html>
 `;
@@ -412,12 +549,15 @@ ${STYLE}
 </head>
 <body>
 ${topBar('method', '', hasReceipts)}
-<main>
+<div class="hero plain"><div class="wrap" style="max-width:860px">
   <h1>Method and independence</h1>
   <p class="lede">Subnet Ledger is an independent buyer's record of Bittensor. It does two things: it buys subnet services and publishes what happened, and it reads Gamma spending from the public chain every day.</p>
+</div></div>
+<main class="narrow">
 
+  <section>
   <h2>How we buy</h2>
-  <ul>
+  <ul class="list panel">
     <li>We pay with our own money, the way a new customer would: by card where a service takes cards, and with Gamma, Bittensor's payment credit, where it takes Gamma.</li>
     <li>Purchases are small test amounts, usually a few dollars per service at a time.</li>
     <li>Requests are ordinary and sent one at a time. We never load-test, probe for weaknesses or try to break a service.</li>
@@ -425,37 +565,46 @@ ${topBar('method', '', hasReceipts)}
     <li>We do not score the quality of answers. Others already do that well.</li>
     <li>We read each service's published terms before publishing anything about it, and follow them.</li>
   </ul>
+  </section>
 
+  <section>
   <h2>Before we publish</h2>
-  <ul>
+  <ul class="list panel">
     <li>We send each team its result privately, at least 48 hours before it appears here, so it can point out anything we got wrong.</li>
     <li>A team can correct facts. It cannot change or remove a finding it does not like.</li>
   </ul>
+  </section>
 
+  <section>
   <h2>Gamma spending</h2>
-  <ul>
+  <ul class="list panel">
     <li>Every spending number is read from the public Bittensor chain once a day. Anyone can check it.</li>
     <li>${esc(GAMMA_ONLY)}</li>
     <li>Spending before ${esc(niceDate(COUNTING_SINCE))} is not included, because the chain did not keep a running total until then.</li>
     <li>A paying wallet is not always one customer: a service can pay on behalf of many customers.</li>
     <li>${esc(EMISSION_NOTE)}</li>
     <li>${esc(ownNote(ownExcluded))}</li>${ownWallets.length > 0 ? `
-    <li>Our buyer wallet is public, so anyone can check our purchases on the chain: ${ownWallets.map((w) => `<code style="overflow-wrap:anywhere">${esc(w)}</code>`).join(', ')}</li>` : ''}
+    <li>Our buyer wallet is public, so anyone can check our purchases on the chain: ${ownWallets.map((w) => `<code style="overflow-wrap:anywhere;display:inline-block;margin-top:6px">${esc(w)}</code>`).join(', ')}</li>` : ''}
     <li>${ownWallets.length > 0 ? 'No other wallet addresses are published, only totals.' : 'Wallet addresses are never published, only totals.'}</li>
   </ul>
+  </section>
 
+  <section>
   <h2>Independence</h2>
-  <ul>
+  <ul class="list panel">
     <li>No subnet pays Subnet Ledger, sponsors it or gets a say in what is published.</li>
     <li>Subnet Ledger holds no stake in any subnet. Its author holds TAO, Bittensor's main token.</li>
     <li>Subnet Ledger is independently run and self-funded. Its operator has no employment, investment or commercial relationship with any subnet team, and will disclose it here if that changes.</li>
   </ul>
+  </section>
 
+  <section>
   <h2>Corrections</h2>
-  <p>If something here is wrong, email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>. It will be checked, and if it is wrong it will be corrected in public, with a note saying what changed.</p>
+  <p class="panel" style="padding:18px 22px;max-width:none">If something here is wrong, email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>. It will be checked, and if it is wrong it will be corrected in public, with a note saying what changed.</p>
+  </section>
 
-  ${footer('')}
 </main>
+${footer('')}
 </body>
 </html>
 `;
@@ -467,14 +616,14 @@ export function buildHtml(feed, receipts = []) {
   const small = feed.subnets.filter((s) => s.spentUsd > 0 && s.spentUsd < 100);
   const rows = feed.subnets.filter((s) => s.spentUsd >= 100).map((s) => `
         <tr>
-          <th scope="row"><a href="sn/${s.netuid}.html">${esc(label(s.netuid))}</a></th>
-          <td class="n" data-l="Spent">${usd(s.spentUsd)}</td>
+          <th scope="row"><a href="sn/${s.netuid}.html">${badge(s.netuid)}</a></th>
+          <td class="n share" data-l="Spent" style="--w:${Math.max(0.03, s.spentUsd / Math.max(1, ...feed.subnets.map((x) => x.spentUsd))).toFixed(3)}">${usd(s.spentUsd)}</td>
           <td class="n" data-l="Outside money">${usd(s.outsideSpentUsd)}</td>
           <td class="n" data-l="From emissions">${pct(s.emissionShare)}</td>
           <td class="n" data-l="Paying wallets">${s.payers}${s.payersUnconfirmed ? '*' : ''}</td>
           <td class="n" data-l="Top wallet">${pct(s.topWalletShare)}</td>
           <td class="n" data-l="Came back">${pct(s.repeatPayerShare)}</td>
-          <td class="read">${esc(s.read)}</td>
+          <td class="read"><span class="tag">${esc(s.read)}</span></td>
         </tr>`).join('');
   const trend = trimTrend(feed.trend);
   const t = feed.totals;
@@ -491,11 +640,25 @@ ${STYLE}
 </head>
 <body>
 ${topBar('', '', hasReceipts)}
+<div class="hero"><div class="wrap">
+  <div>
+    <span class="eyebrow">Independent · self-funded · updated daily</span>
+    <h1>An independent buyer's record of Bittensor</h1>
+    <p class="lede">Subnet Ledger buys subnet services at list price with its own funds and publishes what was charged, what was delivered and what failed.</p>
+    <p class="soft">Alongside that, a daily record of who pays for subnet services in Gamma, read from the public chain. No sponsors. No stake in any subnet. <a href="method.html">How this is done</a>.</p>
+  </div>
+  <aside class="herocard">
+    <span class="lab">Gamma spent since ${esc(niceDate(feed.countingSince))}</span>
+    <b class="big">${usd(t.spentUsd)}</b>
+    ${sparkline(trend)}${t.outsideSpentUsd === null || !(t.spentUsd > 0) ? '' : `
+    <div class="mix" aria-hidden="true"><i style="width:${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}%"></i><i style="flex:1"></i></div>
+    <div class="mixkey"><span><b>${usd(t.outsideSpentUsd)}</b>outside money</span><span><b>${usd(t.emissionSpentUsd)}</b>paid by other subnets from their emissions</span></div>`}
+    <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
+  </aside>
+</div></div>
 <main>
-  <h1>An independent buyer's record of Bittensor</h1>
-  <p class="lede">Subnet Ledger buys subnet services at list price with its own funds and publishes what was charged, what was delivered and what failed.</p>
-  <p class="soft">Alongside that, a daily record of who pays for subnet services in Gamma, read from the public chain. No sponsors. No stake in any subnet. <a href="method.html">How this is done</a>.</p>
 ${hasReceipts ? `
+  <section>
   <h2>Latest purchases</h2>
   <div class="scroll">
     <table>
@@ -505,11 +668,12 @@ ${hasReceipts ? `
     </table>
   </div>
   <p class="more"><a href="purchases.html">All ${shown.length} purchase${shown.length === 1 ? '' : 's'}</a></p>
+  </section>
 ` : `
-  <p class="note"><small>${esc(FIRST_ROUND)}</small></p>
+  <p class="note" style="margin-top:32px"><small>${esc(FIRST_ROUND)}</small></p>
 `}
-  <h2 id="spending">Gamma spending</h2>
-  <p><small>Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</small></p>
+  <section>
+  <div class="sechead"><h2 id="spending">Gamma spending</h2><span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span></div>
   <p class="note"><small>${esc(GAMMA_ONLY)}</small></p>
 
   <div class="tiles">
@@ -519,12 +683,22 @@ ${t.outsideSpentUsd === null ? `    <div class="tile"><b>${usd(t.spentUsd)}</b><
     <div class="tile"><b>${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}</b><small>Gamma subnets with any spending</small></div>
     <div class="tile"><b>${usd(t.unspentUsd)}</b><small>bought but not yet spent</small></div>
   </div>
-${(feed.thisWeek ?? []).length > 0 ? `
-  <h2>This week</h2>
-  <ul>
-    ${feed.thisWeek.map((line) => `<li>${esc(line)}</li>`).join('\n    ')}
-  </ul>` : ''}
+  </section>
+${trend.length > 1 || (feed.thisWeek ?? []).length > 0 ? `
+  <section class="duo">
+${trend.length > 1 ? `    <div>
+      <h2>Total Gamma spent to date</h2>
+      ${trendChart(trend, 'Total Gamma spent to date')}
+    </div>` : ''}
+${(feed.thisWeek ?? []).length > 0 ? `    <div>
+      <h2>This week</h2>
+      <ul class="week panel">
+        ${feed.thisWeek.map((line) => `<li>${esc(line)}</li>`).join('\n        ')}
+      </ul>
+    </div>` : ''}
+  </section>` : ''}
 
+  <section>
   <h2>By subnet</h2>
   <div class="scroll">
     <table>
@@ -534,22 +708,26 @@ ${(feed.thisWeek ?? []).length > 0 ? `
     </table>
   </div>
 ${small.length > 0 ? `  <p class="more"><small>${small.length} more subnet${small.length === 1 ? ' has' : 's have'} under $100 of spending each: ${small.map((s) => `<a href="sn/${s.netuid}.html">${esc(label(s.netuid))}</a> ${usd(s.spentUsd)}`).join(', ')}.</small></p>
-` : ''}  <p><small><b>Outside money</b> is spending that did not come from another subnet's emissions. <b>From emissions</b> is the share that did. <b>Top wallet</b> is the share of a subnet's spending that came from its single largest payer. <b>Came back</b> is the share of payers who spent on two or more separate days.${feed.subnets.some((s) => s.payersUnconfirmed) ? ' * Some payers closed their deposit, so the wallet behind them cannot be seen and the count may be too high.' : ''}</small></p>
-${trend.length > 1 ? `
-  <h2>Total Gamma spent to date</h2>
-  ${trendChart(trend, 'Total Gamma spent to date')}` : ''}
+` : ''}  <p class="key"><small><b>Outside money</b> is spending that did not come from another subnet's emissions. <b>From emissions</b> is the share that did. <b>Top wallet</b> is the share of a subnet's spending that came from its single largest payer. <b>Came back</b> is the share of payers who spent on two or more separate days.${feed.subnets.some((s) => s.payersUnconfirmed) ? ' * Some payers closed their deposit, so the wallet behind them cannot be seen and the count may be too high.' : ''}</small></p>
+  </section>
 
+  <section>
   <h2>What each read means</h2>
-  <ul>
-    ${READS.map(([name, meaning]) => `<li><b>${name}.</b> ${meaning}</li>`).join('\n    ')}
-  </ul>
+  <dl class="defs">
+    ${READS.map(([name, meaning]) => `<div><dt>${name}</dt><dd>${meaning}</dd></div>`).join('\n    ')}
+  </dl>
   <p><small>The limits of these numbers, and how outside money is told apart from emissions, are on the <a href="method.html">method page</a>.</small></p>
+  </section>
 
+  <section>
   <h2>For programs and AI agents</h2>
-  <p>The same numbers are available as <a href="feed.json">feed.json</a>, with a plain-text guide at <a href="llms.txt">llms.txt</a>. Free to use with a mention of Subnet Ledger.</p>
-
-  ${footer('')}
+  <div class="feeds panel">
+    <p>The same numbers are available as <a href="feed.json">feed.json</a>, with a plain-text guide at <a href="llms.txt">llms.txt</a>. Free to use with a mention of Subnet Ledger.</p>
+    <div class="btns"><a class="btn" href="feed.json">feed.json</a><a class="btn" href="llms.txt">llms.txt</a></div>
+  </div>
+  </section>
 </main>
+${footer('')}
 </body>
 </html>
 `;
@@ -581,12 +759,14 @@ ${STYLE}
 </head>
 <body>
 ${topBar('spending', '../', shown.length > 0)}
-<main>
-  <p><small><a href="../index.html#spending">Gamma spending</a> · all subnets</small></p>
+<div class="hero plain"><div class="wrap">
+  <span class="eyebrow"><a href="../index.html#spending">Gamma spending</a> · all subnets</span>
   <h1>${esc(name)}</h1>
-  <p class="soft">Who pays for this subnet's services in Gamma. Read from the public Bittensor chain.</p>
-  <p><small>Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</small></p>
-  <p class="note"><small>${esc(GAMMA_ONLY)}</small></p>
+  <p class="lede">Who pays for this subnet's services in Gamma. Read from the public Bittensor chain.</p>
+  <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
+</div></div>
+<main>
+  <p class="note" style="margin-top:32px"><small>${esc(GAMMA_ONLY)}</small></p>
 
   <div class="tiles">
     <div class="tile"><b>${usd(s.spentUsd)}</b><small>Gamma spent since ${esc(niceDate(feed.countingSince))}</small></div>
@@ -595,6 +775,7 @@ ${topBar('spending', '../', shown.length > 0)}
     <div class="tile"><b>${pct(s.repeatPayerShare)}</b><small>of payers came back</small></div>
   </div>
 ${mine.length > 0 ? `
+  <section>
   <h2>Our purchases</h2>
   <div class="scroll">
     <table>
@@ -603,24 +784,31 @@ ${mine.length > 0 ? `
       </tbody>
     </table>
   </div>
+  </section>
 ` : ''}
-  <h2>Read: ${esc(s.read)}</h2>
-  <ul>
-    ${facts.map((f) => `<li>${esc(f)}</li>`).join('\n    ')}
-  </ul>
-${trend.length > 1 ? `
-  <h2>Gamma spent to date</h2>
-  ${trendChart(trend, `Gamma spent to date on ${name}`)}` : ''}
+  <section class="duo">
+    <div>
+      <h2>Read: ${esc(s.read)}</h2>
+      <ul class="list panel">
+        ${facts.map((f) => `<li>${esc(f)}</li>`).join('\n        ')}
+      </ul>
+    </div>
+${trend.length > 1 ? `    <div>
+      <h2>Gamma spent to date</h2>
+      ${trendChart(trend, `Gamma spent to date on ${name}`)}
+    </div>` : ''}
+  </section>
 
+  <section>
   <h2>Limits</h2>
-  <ul>
+  <ul class="list panel">
     ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c.replace(feed.countingSince, niceDate(feed.countingSince)))}</li>`).join('\n    ')}
     <li>${esc(EMISSION_NOTE)}</li>
     <li>${esc(ownNote(feed.ownPurchasesExcluded))}</li>${s.payersUnconfirmed ? '\n    <li>* Some payers closed their deposit, so the number of paying wallets may be too high.</li>' : ''}
   </ul>
-
-  ${footer('../')}
+  </section>
 </main>
+${footer('../')}
 </body>
 </html>
 `;
