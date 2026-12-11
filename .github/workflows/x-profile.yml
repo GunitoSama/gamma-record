@@ -4,6 +4,8 @@ name: X profile check
 
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-du4ruf] # temporary: lets the check run before this branch is merged
 
 permissions:
   contents: write # only to save the renewed X sign-in
@@ -14,6 +16,7 @@ concurrency:
 
 jobs:
   profile:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[x-profile-run]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
