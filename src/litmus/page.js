@@ -130,7 +130,7 @@ function signalsPanel(feed) {
   const g = feed.demandSignals;
   if (!g) return '';
   const L = g.levels;
-  const below = ['Below this level', ''];
+  const below = ['Not at this level', ''];
   const at = ['At this level', ' on'];
   const early = ['Too early to measure', ''];
   const weeksKnown = g.outsideWeeksUsd.filter((w) => w !== null);
