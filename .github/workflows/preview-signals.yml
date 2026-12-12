@@ -1,0 +1,33 @@
+# Temporary: builds the site from this branch with the saved readings and puts it on a preview branch (not the live site).
+name: Preview build
+on:
+  push:
+    branches: [claude/demand-signals]
+permissions:
+  contents: write
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: readings-preview
+          restore-keys: readings-
+      - run: npm run litmus -- history
+      - run: npm run litmus -- snapshot
+      - run: npm run litmus -- page --out site --url "https://subnetledger.com"
+      - name: Save the preview to its own branch
+        run: |
+          cd site
+          git init -q -b preview-signals
+          git config user.name "preview"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Preview build"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" preview-signals
