@@ -1,5 +1,4 @@
-# Sends one post from the linked X account: the text typed into "Run workflow", or the file post-once.txt
-# when that file exists on the branch that was pushed. Shares the X sign-in with the daily post.
+# Sends one post from the linked X account: the text typed into "Run workflow". Shares the X sign-in with the daily post.
 name: X one-off post
 
 on:
@@ -8,8 +7,6 @@ on:
       text:
         description: The post (at most 280 characters)
         required: true
-  push:
-    branches: [claude/project-thread-du4ruf] # temporary: lets the post go out before this branch is merged
 
 permissions:
   contents: write # only to save the renewed X sign-in
@@ -20,7 +17,6 @@ concurrency:
 
 jobs:
   say:
-    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[x-say-run]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -33,7 +29,6 @@ jobs:
           mkdir -p state
           if git fetch -q origin state 2>/dev/null; then git show FETCH_HEAD:x-token.enc > state/x-token.enc; else rmdir state; fi
       - name: Write the post
-        if: inputs.text != ''
         env:
           TEXT: ${{ inputs.text }}
         run: printf '%s\n' "$TEXT" > post-once.txt

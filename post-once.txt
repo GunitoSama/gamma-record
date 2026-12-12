@@ -1,6 +1,0 @@
-Buying Bittensor services with Gamma, two things we learned paying with our own money:
-
-1. Small buys are costly. The ~$0.11 network fee plus a 1% credit cut takes ~11% of a $1 buy, ~2% of $10.
-2. btcli (9.23.2) can't buy Gamma at all.
-
-Receipts: subnetledger.com/purchases.html
