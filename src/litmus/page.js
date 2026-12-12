@@ -5,7 +5,7 @@ import { gammaToUsd } from './units.js';
 
 // Names for the subnets seen so far. A subnet not listed here is shown by number only.
 // Display names as each team publishes them (on-chain service listing or own site). Labels only, not findings.
-export const SUBNET_NAMES = { 4: 'Targon', 19: 'Blockmachine', 22: 'Desearch', 24: null, 28: 'SayGM', 34: 'Yugos', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 90: 'KubeTEE', 94: 'Cathedral', 110: 'Green Compute', 117: 'everyframe', 118: 'Ditto', 127: 'Zils' };
+export const SUBNET_NAMES = { 4: 'Targon', 19: 'Blockmachine', 22: 'Desearch', 24: 'ms.computer', 28: 'SayGM', 34: 'Yugos', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 90: 'KubeTEE', 94: 'Cathedral', 110: 'Green Compute', 117: 'everyframe', 118: 'Ditto', 127: 'Zils' };
 
 // The chain only began keeping a running total of spending on this date.
 export const COUNTING_SINCE = '2026-11-19';
@@ -522,6 +522,9 @@ function receiptRows(list) {
 
 const RECEIPT_HEAD = '<thead><tr><th>Service</th><th>Date</th><th>Paid with</th><th class="n">Paid</th><th>Arrived</th><th>Matched price list</th><th>What we found</th></tr></thead>';
 
+// How much buying has been done, said at the top of the Purchases page. Counted by hand from the purchase records: update the date with the numbers.
+const PURCHASES_SO_FAR = 'As of Dec 12, 2026 we have paid 16 Bittensor services with Gamma, and we run small test requests on 12 of them about once an hour.';
+
 export function buildReceiptsHtml(receipts) {
   const list = publishedReceipts(receipts);
   return `<!doctype html>
@@ -542,7 +545,7 @@ ${topBar('purchases', '', list.length > 0)}
 </div></div>
 <main>
   <section>
-  <p class="soft">Each line is one test purchase: small, ordinary requests, one at a time. We record the price paid, what arrived, whether the charge matched the service's own price list, and anything a buyer would trip over. We do not score answer quality. <a href="method.html">How we buy</a>.</p>
+  <p class="soft">${esc(PURCHASES_SO_FAR)} We record the price paid, what arrived, whether the charge matched the service's own price list, and anything a buyer would trip over. We do not score answer quality. Results for a named service appear here after its team has had at least 48 hours with them. <a href="method.html">How we buy</a>.</p>
 
 ${generalFindings(generalOnly(list))}
 ${purchaseOnly(list).length > 0 ? `
@@ -553,8 +556,8 @@ ${purchaseOnly(list).length > 0 ? `
       <tbody>${receiptRows(purchaseOnly(list))}
       </tbody>
     </table>
-  </div>` : ''}
-  <p><small>Prices are in US dollars at the time of purchase. Each team named here was sent its result privately at least 48 hours before it was published.</small></p>
+  </div>
+  <p><small>Prices are in US dollars at the time of purchase. Each team named here was sent its result privately at least 48 hours before it was published.</small></p>` : ''}
   </section>
 
 </main>
@@ -590,7 +593,7 @@ ${topBar('method', '', hasReceipts)}
     <li>Purchases are small test amounts, usually a few dollars per service at a time.</li>
     <li>Requests are ordinary and sent one at a time. We never load-test, probe for weaknesses or try to break a service.</li>
     <li>We record the price paid, what arrived and how long it took, whether the charge matched the service's own price list, any failure, how hard it was to sign up and pay, and the price of the same thing elsewhere where there is a fair comparison.</li>
-    <li>We do not score the quality of answers. Others already do that well.</li>
+    <li>We do not score the quality of answers.</li>
     <li>We read each service's published terms before publishing anything about it, and follow them.</li>
   </ul>
   </section>
@@ -623,6 +626,7 @@ ${topBar('method', '', hasReceipts)}
     <li>No subnet pays Subnet Ledger, sponsors it or gets a say in what is published.</li>
     <li>Subnet Ledger holds no stake in any subnet. Its author holds TAO, Bittensor's main token.</li>
     <li>Subnet Ledger is independently run and self-funded. Its operator has no employment, investment or commercial relationship with any subnet team, and will disclose it here if that changes.</li>
+    <li>Subnet Ledger is run by one person, Anthony. "We" on this site means Subnet Ledger.</li>
   </ul>
   </section>
 
@@ -770,11 +774,11 @@ export function buildSubnetHtml(feed, s, trend, receipts = []) {
   trend = trimTrend(trend);
   const began = startedOn(trend);
   const facts = [
-    `${usd(s.spentUsd)} has been spent on ${name} in Gamma since ${niceDate(feed.countingSince)}, which is ${pct(s.shareOfAllSpend)} of all Gamma spending on Bittensor.`,
+    `${usd(s.spentUsd)} has been spent on ${name} in Gamma since ${niceDate(feed.countingSince)}, which is ${s.spentUsd > 0 && s.shareOfAllSpend < 0.01 ? 'less than 1%' : pct(s.shareOfAllSpend)} of all Gamma spending on Bittensor.`,
     s.emissionShare === null || s.emissionShare === undefined ? null : s.emissionSpentUsd > 0 ? `${usd(s.emissionSpentUsd)} of that (${pct(s.emissionShare)}) was paid by other subnets from their own token emissions. ${usd(s.outsideSpentUsd)} was outside money.` : 'None of it was paid by other subnets from their emissions.',
     `${s.payers}${s.payersUnconfirmed ? ' or fewer' : ''} wallets have paid.${s.topWalletShare !== null ? ` The largest one accounts for ${pct(s.topWalletShare)} of the spending.` : ''}`,
     s.repeatPayerShare !== null ? `${pct(s.repeatPayerShare)} of paying wallets spent on two or more separate days.` : null,
-    began && began > feed.countingSince ? `Spending here began in earnest on ${niceDate(began)}, so these patterns rest on a short history.` : null,
+    began && began > feed.countingSince ? `Spending here started around ${niceDate(began)}, so these patterns rest on a short history.` : null,
     `${usd(s.unspentUsd)} of Gamma has been bought for this subnet and not yet spent.`,
   ].filter(Boolean);
   return `<!doctype html>
