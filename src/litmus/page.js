@@ -5,7 +5,7 @@ import { gammaToUsd } from './units.js';
 
 // Names for the subnets seen so far. A subnet not listed here is shown by number only.
 // Display names as each team publishes them (on-chain service listing or own site). Labels only, not findings.
-export const SUBNET_NAMES = { 4: 'Targon', 19: 'Blockmachine', 22: 'Desearch', 24: null, 28: 'SayGM', 34: 'Yugos', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 90: 'KubeTEE', 94: 'Cathedral', 110: 'Green Compute', 117: 'everyframe', 118: 'Ditto', 127: 'Zils' };
+export const SUBNET_NAMES = { 4: 'Targon', 19: 'Blockmachine', 22: 'Desearch', 24: 'ms.computer', 28: 'SayGM', 34: 'Yugos', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 90: 'KubeTEE', 94: 'Cathedral', 110: 'Green Compute', 117: 'everyframe', 118: 'Ditto', 127: 'Zils' };
 
 // The chain only began keeping a running total of spending on this date.
 export const COUNTING_SINCE = '2026-11-19';
@@ -161,7 +161,7 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
   .brand em { font-style:normal; color:#35c9a5; }
   .brand svg { width:28px; height:28px; flex:none; }
   .top nav { display:flex; gap:26px; font-size:14.5px; height:100%; }
-  .top nav a { color:#b4bcc6; text-decoration:none; display:flex; align-items:center; border-bottom:2px solid transparent; border-top:2px solid transparent; }
+  .top nav a { color:#b4bcc6; text-decoration:none; white-space:nowrap; display:flex; align-items:center; border-bottom:2px solid transparent; border-top:2px solid transparent; }
   .top nav a:hover { color:#fff; }
   .top nav a[aria-current] { color:#fff; border-bottom-color:#35c9a5; }
 
@@ -232,7 +232,7 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
   tbody th a { color:var(--ink); text-decoration:none; } tbody th a:hover { color:var(--accent); }
   .sn { font-family:var(--mono); font-size:12px; font-weight:500; color:var(--soft); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 6px; margin-right:8px; }
   .n { text-align:right; font-variant-numeric: tabular-nums; }
-  td.share { font-weight:600; background:linear-gradient(var(--accent),var(--accent)) right 14px bottom 7px / calc((100% - 28px) * var(--w)) 2px no-repeat; }
+  td.share { font-weight:600; }
   .tag { display:inline-block; font-size:13px; line-height:1.3; color:var(--soft); border:1px solid var(--line); border-radius:999px; padding:3px 10px; background:var(--bg); white-space:nowrap; }
   td.read { min-width:0; }
   .more { margin-top: 12px; }
@@ -295,6 +295,13 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
     .top .wrap { height:54px; gap:14px; }
     .brand { font-size:18px; gap:8px; } .brand svg { width:24px; height:24px; }
     .top nav { gap:16px; font-size:13.5px; }
+  }
+  @media (max-width: 480px) {
+    /* The name on one line, the links on the next, so nothing wraps on a phone. */
+    .top .wrap { height:auto; flex-wrap:wrap; row-gap:0; padding-top:10px; }
+    .top nav { width:100%; height:38px; gap:20px; margin-left:0; }
+  }
+  @media (max-width: 640px) {
     h1, .hero.plain h1 { font-size:32px; }
     .lede { font-size:17px; }
     .hero .wrap { padding-top:32px; padding-bottom:32px; }
@@ -384,13 +391,13 @@ const social = (title, description, path) => `<link rel="canonical" href="${SITE
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@subnetledger">`;
 
-const footer = (root) => `<footer><div class="wrap">
+const footer = (root, hasReceipts = false) => `<footer><div class="wrap">
   <div>
     <a class="brand" href="${root}index.html">${MARK}<span>Subnet <em>Ledger</em></span></a>
     <p>Subnet Ledger is independent: it holds no stake in any subnet, takes no payment or sponsorship from them, and pays for every test purchase with its own money. Its author holds TAO, Bittensor's main token. <a href="${root}method.html">How this is done</a>.</p>
     <p>See a number that looks wrong, or run one of these subnets? Email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>, and it will be checked and corrected in public.</p>
   </div>
-  <nav class="links"><b>On this site</b><a href="${root}index.html#spending">Gamma spending</a><a href="${root}method.html">Method</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
+  <nav class="links"><b>On this site</b>${hasReceipts ? `<a href="${root}purchases.html">Purchases</a>` : ''}<a href="${root}index.html#spending">Gamma spending</a><a href="${root}method.html">Method</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
 </div></footer>`;
 
 const READS = [
@@ -421,7 +428,7 @@ ${topBar('', '/', hasReceipts)}
   <p><a href="/">Go to the front page</a></p>
 </div></div>
 <main></main>
-${footer('/')}
+${footer('/', hasReceipts)}
 </body>
 </html>
 `;
@@ -515,6 +522,9 @@ function receiptRows(list) {
 
 const RECEIPT_HEAD = '<thead><tr><th>Service</th><th>Date</th><th>Paid with</th><th class="n">Paid</th><th>Arrived</th><th>Matched price list</th><th>What we found</th></tr></thead>';
 
+// How much buying has been done, said at the top of the Purchases page. Counted by hand from the purchase records: update the date with the numbers.
+const PURCHASES_SO_FAR = 'As of Dec 12, 2026 we have paid 16 Bittensor services with Gamma, and we run small test requests on 12 of them about once an hour.';
+
 export function buildReceiptsHtml(receipts) {
   const list = publishedReceipts(receipts);
   return `<!doctype html>
@@ -535,7 +545,7 @@ ${topBar('purchases', '', list.length > 0)}
 </div></div>
 <main>
   <section>
-  <p class="soft">Each line is one test purchase: small, ordinary requests, one at a time. We record the price paid, what arrived, whether the charge matched the service's own price list, and anything a buyer would trip over. We do not score answer quality. <a href="method.html">How we buy</a>.</p>
+  <p class="soft">${esc(PURCHASES_SO_FAR)} We record the price paid, what arrived, whether the charge matched the service's own price list, and anything a buyer would trip over. We do not score answer quality. Results for a named service appear here after its team has had at least 48 hours with them. <a href="method.html">How we buy</a>.</p>
 
 ${generalFindings(generalOnly(list))}
 ${purchaseOnly(list).length > 0 ? `
@@ -546,12 +556,12 @@ ${purchaseOnly(list).length > 0 ? `
       <tbody>${receiptRows(purchaseOnly(list))}
       </tbody>
     </table>
-  </div>` : ''}
-  <p><small>Prices are in US dollars at the time of purchase. Each team named here was sent its result privately at least 48 hours before it was published.</small></p>
+  </div>
+  <p><small>Prices are in US dollars at the time of purchase. Each team named here was sent its result privately at least 48 hours before it was published.</small></p>` : ''}
   </section>
 
 </main>
-${footer('')}
+${footer('', list.length > 0)}
 </body>
 </html>
 `;
@@ -583,7 +593,7 @@ ${topBar('method', '', hasReceipts)}
     <li>Purchases are small test amounts, usually a few dollars per service at a time.</li>
     <li>Requests are ordinary and sent one at a time. We never load-test, probe for weaknesses or try to break a service.</li>
     <li>We record the price paid, what arrived and how long it took, whether the charge matched the service's own price list, any failure, how hard it was to sign up and pay, and the price of the same thing elsewhere where there is a fair comparison.</li>
-    <li>We do not score the quality of answers. Others already do that well.</li>
+    <li>We do not score the quality of answers.</li>
     <li>We read each service's published terms before publishing anything about it, and follow them.</li>
   </ul>
   </section>
@@ -616,6 +626,7 @@ ${topBar('method', '', hasReceipts)}
     <li>No subnet pays Subnet Ledger, sponsors it or gets a say in what is published.</li>
     <li>Subnet Ledger holds no stake in any subnet. Its author holds TAO, Bittensor's main token.</li>
     <li>Subnet Ledger is independently run and self-funded. Its operator has no employment, investment or commercial relationship with any subnet team, and will disclose it here if that changes.</li>
+    <li>Subnet Ledger is run by one person, Anthony. "We" on this site means Subnet Ledger.</li>
   </ul>
   </section>
 
@@ -625,7 +636,7 @@ ${topBar('method', '', hasReceipts)}
   </section>
 
 </main>
-${footer('')}
+${footer('', hasReceipts)}
 </body>
 </html>
 `;
@@ -638,7 +649,7 @@ export function buildHtml(feed, receipts = []) {
   const rows = feed.subnets.filter((s) => s.spentUsd >= 100).map((s) => `
         <tr>
           <th scope="row"><a href="sn/${s.netuid}.html">${badge(s.netuid)}</a></th>
-          <td class="n share" data-l="Spent" style="--w:${Math.max(0.03, s.spentUsd / Math.max(1, ...feed.subnets.map((x) => x.spentUsd))).toFixed(3)}">${usd(s.spentUsd)}</td>
+          <td class="n share" data-l="Spent">${usd(s.spentUsd)}</td>
           <td class="n" data-l="Outside money">${usd(s.outsideSpentUsd)}</td>
           <td class="n" data-l="From emissions">${pct(s.emissionShare)}</td>
           <td class="n" data-l="Paying wallets">${s.payers}${s.payersUnconfirmed ? '*' : ''}</td>
@@ -750,7 +761,7 @@ ${small.length > 0 ? `  <p class="more"><small>${small.length} more subnet${smal
   </div>
   </section>
 </main>
-${footer('')}
+${footer('', hasReceipts)}
 </body>
 </html>
 `;
@@ -763,11 +774,11 @@ export function buildSubnetHtml(feed, s, trend, receipts = []) {
   trend = trimTrend(trend);
   const began = startedOn(trend);
   const facts = [
-    `${usd(s.spentUsd)} has been spent on ${name} in Gamma since ${niceDate(feed.countingSince)}, which is ${pct(s.shareOfAllSpend)} of all Gamma spending on Bittensor.`,
+    `${usd(s.spentUsd)} has been spent on ${name} in Gamma since ${niceDate(feed.countingSince)}, which is ${s.spentUsd > 0 && s.shareOfAllSpend < 0.01 ? 'less than 1%' : pct(s.shareOfAllSpend)} of all Gamma spending on Bittensor.`,
     s.emissionShare === null || s.emissionShare === undefined ? null : s.emissionSpentUsd > 0 ? `${usd(s.emissionSpentUsd)} of that (${pct(s.emissionShare)}) was paid by other subnets from their own token emissions. ${usd(s.outsideSpentUsd)} was outside money.` : 'None of it was paid by other subnets from their emissions.',
     `${s.payers}${s.payersUnconfirmed ? ' or fewer' : ''} wallets have paid.${s.topWalletShare !== null ? ` The largest one accounts for ${pct(s.topWalletShare)} of the spending.` : ''}`,
     s.repeatPayerShare !== null ? `${pct(s.repeatPayerShare)} of paying wallets spent on two or more separate days.` : null,
-    began && began > feed.countingSince ? `Spending here began in earnest on ${niceDate(began)}, so these patterns rest on a short history.` : null,
+    began && began > feed.countingSince ? `Spending here started around ${niceDate(began)}, so these patterns rest on a short history.` : null,
     `${usd(s.unspentUsd)} of Gamma has been bought for this subnet and not yet spent.`,
   ].filter(Boolean);
   return `<!doctype html>
@@ -831,7 +842,7 @@ ${trend.length > 1 ? `    <div>
   </ul>
   </section>
 </main>
-${footer('../')}
+${footer('../', shown.length > 0)}
 </body>
 </html>
 `;
