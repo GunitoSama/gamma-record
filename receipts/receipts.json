@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "publish": true,
+    "date": "2026-12-11",
+    "service": "Buying Gamma (any service)",
+    "rail": "Gamma",
+    "finding": "Each Gamma purchase pays a chain fee of about 0.00078 TAO (about $0.11), whatever its size, and most services we paid credited 1% less than the Gamma sent. On a $1 purchase that loses about 11% of what you pay; on a $10 purchase about 2%. Buy in larger amounts."
+  },
+  {
+    "publish": true,
+    "date": "2026-12-09",
+    "service": "Buying Gamma: the setup tool",
+    "rail": "Gamma",
+    "finding": "The btcli you get from pip install bittensor-cli (9.23.2, still the newest release on Dec 12) has no Gamma commands, so it cannot buy Gamma. We had to install the pre-release bittensor 11.3.9rc90, whose btcli has gamma mint, gamma spend and service call."
+  }
+]
