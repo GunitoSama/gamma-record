@@ -382,7 +382,7 @@ test('the site shows purchases once one is approved, and labels spending as Gamm
   assert.doesNotMatch(none['index.html'], /purchases\.html|DRAFTONLY/);
   assert.match(none['index.html'], /Gamma payments only/);
   assert.match(none['sn/64.html'], /not a subnet's total revenue/);
-  assert.match(none['method.html'], /Before we publish/);
+  assert.match(none['method.html'], /Problems and fixes/);
   assert.match(none['index.html'], /anthony@subnetledger\.com/);
 
   const live = buildSite(report, [snap], { receipts: [draft, { ...draft, publish: true, finding: 'Credit showed in 30 seconds' }] });
