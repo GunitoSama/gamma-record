@@ -7,11 +7,11 @@
 //   npm run litmus -- page                  build the public site (page, feed and AI guide) into the site/ folder
 //   npm run litmus -- probe                 show the raw chain data, for troubleshooting
 import { ENDPOINTS, connect, eventsAt, finalizedBlock, scanEvents, snapshot, withRetry } from './chain.js';
-import { computeMetrics, dailySeries, formatReport } from './metrics.js';
+import { computeMetrics, dailySeries, formatReport, withoutWallets } from './metrics.js';
 import { BLOCKS_PER_DAY, gammaToUsd } from './units.js';
 import { openLitmusStore } from './store.js';
-import { buildSite } from './page.js';
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { OWN_WALLETS, buildSite, unusableReceipts } from './page.js';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 // Gamma was switched on around this block (Nov 9-11, 2026). History before it has nothing to find.
@@ -101,8 +101,25 @@ export async function run(args, { log = console.log, connectImpl = connect, dbPa
         log('Nothing saved yet. Run: npm run litmus -- snapshot');
       } else {
         const out = option(args, 'out', 'site');
-        const series = dailySeries(store.allSnapshots());
-        const files = buildSite(currentReport(store), series, { baseUrl: option(args, 'url', '') });
+        // Subnet Ledger's own buyer wallet is public (OWN_WALLETS) and always left out of the published numbers.
+        // Further addresses to leave out can be given in OWN_WALLET_KEYS (separated by commas); those are not shown.
+        const ownKeys = [...OWN_WALLETS, ...(process.env.OWN_WALLET_KEYS ?? '').split(/[\s,]+/).filter(Boolean)];
+        const mine = withoutWallets(ownKeys, store.latestSnapshot(), store.events(), dailySeries(store.allSnapshots()));
+        const series = mine.series;
+        if (ownKeys.length > 0) log('Our own test-purchase wallet is left out of the numbers.');
+        // Hand-written receipts from test purchases. Only entries marked "publish": true appear on the site.
+        // A slip in that file must never stop the daily update, so a file that cannot be read is skipped with a warning.
+        let receipts = [];
+        try {
+          if (existsSync('receipts/receipts.json')) receipts = JSON.parse(readFileSync('receipts/receipts.json', 'utf8'));
+          if (!Array.isArray(receipts)) throw new Error('it should be a list, starting with [ and ending with ]');
+        } catch (error) {
+          receipts = [];
+          log(`Warning: receipts/receipts.json could not be read, so no purchases are shown (${error.message}).`);
+        }
+        const bad = unusableReceipts(receipts);
+        if (bad.length > 0) log(`Warning: ${bad.length} purchase${bad.length === 1 ? '' : 's'} marked to publish ${bad.length === 1 ? 'is' : 'are'} left out because the service name or the date (like 2026-12-09) is missing.`);
+        const files = buildSite(computeMetrics(mine.snapshot, mine.events, series), series, { baseUrl: option(args, 'url', ''), receipts, ownExcluded: ownKeys.length > 0, ownWallets: OWN_WALLETS });
         mkdirSync(out, { recursive: true });
         for (const [name, content] of Object.entries(files)) {
           mkdirSync(dirname(join(out, name)), { recursive: true });

@@ -1,6 +1,6 @@
 // Builds the public Subnet Ledger site from a report: a page for people (index.html),
 // the same numbers for programs and AI agents (feed.json), and a plain guide for AI readers (llms.txt).
-// Only totals are published. No wallet addresses appear anywhere in the output.
+// Only totals are published. The one wallet address that appears is Subnet Ledger's own buyer wallet.
 import { gammaToUsd } from './units.js';
 
 // Names for the subnets seen so far. A subnet not listed here is shown by number only.
@@ -16,6 +16,8 @@ const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const usd = (n) => (n === null || n === undefined ? '—' : `$${Math.round(n).toLocaleString('en-US')}`);
 const pct = (n) => (n === null || n === undefined ? '—' : `${Math.round(n * 100)}%`);
 const day = (ts) => new Date(ts).toISOString().slice(0, 10);
+// "SN51 Lium" with the number set apart as a small badge.
+const badge = (netuid) => `<span class="sn">SN${netuid}</span>${SUBNET_NAMES[netuid] ? esc(SUBNET_NAMES[netuid]) : ''}`;
 const label = (netuid) => (SUBNET_NAMES[netuid] ? `SN${netuid} ${SUBNET_NAMES[netuid]}` : `SN${netuid}`);
 
 // Total spent to date at each daily reading.
@@ -57,7 +59,7 @@ export function weeklyFindings(feed, series) {
 export function buildFeed(report, series = []) {
   return {
     name: 'Subnet Ledger',
-    description: 'Who really pays for Bittensor services in Gamma: spending, number of paying wallets, concentration and repeat buyers per subnet. Read directly from the public chain.',
+    description: 'Gamma spending on Bittensor subnet services: amount spent, number of paying wallets, concentration and repeat buyers per subnet. Read directly from the public chain.',
     updated: new Date(report.ts).toISOString(),
     block: report.block,
     countingSince: COUNTING_SINCE,
@@ -109,7 +111,7 @@ export function buildLlmsTxt(feed, baseUrl = '') {
   return [
     '# Subnet Ledger',
     '',
-    '> An independent record of who really pays for Bittensor subnet services in Gamma (USD-pegged credits). Numbers are read from the public Bittensor chain once a day. Subnet Ledger holds no stake in any subnet. Its author holds TAO.',
+    '> Subnet Ledger is an independent buyer\'s record of Bittensor. This file covers its daily record of Gamma (USD-pegged credits) spending on subnet services, read from the public Bittensor chain once a day. Subnet Ledger holds no stake in any subnet. Its author holds TAO.',
     '',
     `Updated ${feed.updated.slice(0, 10)} at block ${feed.block}. All data as JSON: ${baseUrl}/feed.json`,
     '',
@@ -135,47 +137,222 @@ export function buildLlmsTxt(feed, baseUrl = '') {
 
 const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%232b3440'/%3E%3Ccircle cx='42' cy='62' r='11' fill='%2335c9a5'/%3E%3Crect x='68' y='51' width='104' height='22' rx='11' fill='%23eef1f4'/%3E%3Ccircle cx='42' cy='100' r='11' fill='%23949ba4'/%3E%3Crect x='68' y='89' width='66' height='22' rx='11' fill='%23949ba4'/%3E%3Ccircle cx='42' cy='138' r='11' fill='%23949ba4'/%3E%3Crect x='68' y='127' width='86' height='22' rx='11' fill='%23949ba4'/%3E%3C/svg%3E">
 <style>
-  :root { --bg:#f4f6f8; --ink:#1f2731; --soft:#5d6875; --line:#dde2e8; --accent:#0d8468; --card:#fff; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#222a34; --ink:#eef1f4; --soft:#9aa3ad; --line:#3a4552; --accent:#35c9a5; --card:#2b3440; } }
+  :root { --bg:#f3f5f7; --panel:#ffffff; --ink:#18202a; --soft:#56616e; --faint:#7d8793; --line:#dde2e8; --accent:#0d8468; --tint:rgba(13,132,104,.09); --band:#2b3440; --band2:#232b35;
+    --serif: Charter, "Bitstream Charter", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#222a34; --panel:#2b3440; --ink:#eef1f4; --soft:#a6afb9; --faint:#7f8995; --line:#3a4552; --accent:#35c9a5; --tint:rgba(53,201,165,.11); --band:#1d242d; --band2:#181e26; } }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 980px; margin: 0 auto; padding: 32px 16px 64px; }
-  h1 { font-size: 30px; margin: 0 0 4px; letter-spacing: -0.01em; }
-  h1 em { color: var(--accent); font-style: normal; }
-  h2 { font-size: 19px; margin: 40px 0 8px; }
-  p { margin: 8px 0; max-width: 68ch; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; min-height:100vh; display:flex; flex-direction:column; }
+  main { flex:1; width:100%; }
+  .wrap, main { max-width: 1120px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+  main { padding-top: 8px; padding-bottom: 72px; }
+  main.narrow { max-width: 860px; }
+  a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  p { margin: 10px 0; max-width: 70ch; }
   .soft, small { color: var(--soft); }
-  .tiles { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin: 24px 0; }
-  .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
-  .tile b { display:block; font-size:24px; font-variant-numeric: tabular-nums; }
-  .scroll { overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--card); }
-  table { border-collapse:collapse; width:100%; min-width:680px; font-size:15px; }
-  th, td { padding:10px 12px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
+  small { font-size: 14px; }
+
+  /* top bar */
+  .top { background:var(--band2); color:#eef1f4; border-bottom:1px solid rgba(255,255,255,.07); position:sticky; top:0; z-index:5; }
+  .top .wrap { display:flex; align-items:center; gap:24px; height:60px; }
+  .brand { display:flex; align-items:center; gap:11px; color:#eef1f4; text-decoration:none; font-family:var(--serif); font-weight:700; font-size:21px; letter-spacing:-.01em; margin-right:auto; white-space:nowrap; }
+  .brand em { font-style:normal; color:#35c9a5; }
+  .brand svg { width:28px; height:28px; flex:none; }
+  .top nav { display:flex; gap:26px; font-size:14.5px; height:100%; }
+  .top nav a { color:#b4bcc6; text-decoration:none; display:flex; align-items:center; border-bottom:2px solid transparent; border-top:2px solid transparent; }
+  .top nav a:hover { color:#fff; }
+  .top nav a[aria-current] { color:#fff; border-bottom-color:#35c9a5; }
+
+  /* page head */
+  .hero { color:#eef1f4; background:
+      radial-gradient(900px 380px at 88% -10%, rgba(53,201,165,.16), transparent 60%),
+      linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px) 0 0/100% 34px,
+      linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px) 0 0/34px 100%,
+      var(--band); border-bottom:1px solid rgba(255,255,255,.06); }
+  .hero .wrap { padding-top:64px; padding-bottom:60px; display:grid; grid-template-columns: minmax(0,1.35fr) minmax(300px,.9fr); gap:56px; align-items:center; }
+  .hero.plain .wrap { display:block; padding-top:44px; padding-bottom:40px; }
+  .hero a { color:#35c9a5; }
+  .eyebrow { display:block; font-size:12px; font-weight:600; letter-spacing:.09em; text-transform:uppercase; color:#35c9a5; margin-bottom:14px; }
+  .eyebrow a { color:inherit; text-decoration:none; } .eyebrow a:hover { text-decoration:underline; }
+  h1 { font-family:var(--serif); font-weight:700; font-size:50px; line-height:1.08; letter-spacing:-.02em; margin:0 0 20px; color:#fff; text-wrap:balance; }
+  .hero.plain h1 { font-size:40px; margin-bottom:12px; }
+  .lede { font-size:19px; line-height:1.55; color:#dfe4e9; max-width:56ch; margin:0 0 12px; }
+  .hero .soft { color:#a3acb6; font-size:15.5px; max-width:60ch; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:22px 0 0; padding:0; list-style:none; }
+  .chips li { margin:0; font-size:13px; color:#cfd5dc; border:1px solid rgba(255,255,255,.14); border-radius:999px; padding:4px 12px 4px 10px; display:flex; align-items:center; gap:7px; background:rgba(255,255,255,.03); }
+  .chips li::before { content:""; width:6px; height:6px; border-radius:50%; background:#35c9a5; }
+  .stamp { font-family:var(--mono); font-size:12px; color:#8c96a2; letter-spacing:.01em; }
+  .stamp::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#35c9a5; margin-right:8px; box-shadow:0 0 0 3px rgba(53,201,165,.18); vertical-align:1px; }
+
+  .herocard { background:rgba(20,26,33,.55); border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:22px 22px 18px; backdrop-filter: blur(4px); box-shadow:0 20px 50px -20px rgba(0,0,0,.5); }
+  .herocard .lab { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#9aa3ad; font-weight:600; }
+  .herocard .big { display:block; font-size:44px; font-weight:680; letter-spacing:-.025em; line-height:1.15; font-variant-numeric:tabular-nums; color:#fff; margin:4px 0 10px; }
+  .herocard svg { display:block; width:100%; height:64px; overflow:visible; margin-bottom:16px; }
+  .herocard .sfill { fill:#35c9a5; opacity:.16; } .herocard .sline { fill:none; stroke:#35c9a5; stroke-width:2; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+  .mix { display:flex; height:8px; border-radius:99px; overflow:hidden; background:rgba(255,255,255,.1); gap:2px; }
+  .mix i { display:block; background:#35c9a5; } .mix i + i { background:#6b7684; }
+  .mixkey { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:10px 0 14px; font-size:13px; color:#a3acb6; line-height:1.35; }
+  .mixkey b { display:block; color:#eef1f4; font-size:16px; font-variant-numeric:tabular-nums; }
+  .mixkey span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:2px; background:#35c9a5; margin-right:6px; }
+  .mixkey span + span::before { background:#6b7684; }
+  .herocard .stamp { display:block; padding-top:12px; border-top:1px solid rgba(255,255,255,.08); }
+
+  /* sections */
+  section, .sec { margin-top:52px; }
+  h2 { font-size:20px; font-weight:680; letter-spacing:-.01em; margin:0 0 14px; display:flex; align-items:center; gap:10px; scroll-margin-top:80px; }
+  h2::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--accent); flex:none; }
+  .sechead { display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+  .sechead h2 { margin:0; }
+  .sechead .stamp { color:var(--faint); }
+  .note { border:1px solid var(--line); border-left:3px solid var(--accent); background:var(--tint); padding:10px 14px; border-radius:0 10px 10px 0; margin:14px 0; max-width:none; font-size:14.5px; color:var(--soft); }
+  .note small { font-size:inherit; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:0 1px 2px rgba(16,24,40,.04); }
+
+  /* key numbers */
+  .tiles { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:14px; overflow:hidden; margin:18px 0 0; box-shadow:0 1px 2px rgba(16,24,40,.04); }
+  .tile { background:var(--panel); padding:20px 20px 18px; }
+  .tile b { display:block; font-size:30px; font-weight:680; letter-spacing:-.02em; line-height:1.2; font-variant-numeric: tabular-nums; }
+  .tile small { display:block; margin-top:6px; font-size:13.5px; line-height:1.4; color:var(--soft); }
+  .tile:first-child b { color:var(--accent); }
+
+  /* tables */
+  .scroll { overflow-x:auto; border:1px solid var(--line); border-radius:14px; background:var(--panel); box-shadow:0 1px 2px rgba(16,24,40,.04); }
+  table { border-collapse:collapse; width:100%; min-width:720px; font-size:14.5px; }
+  th, td { padding:13px 12px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td.read, td.wrap { white-space:normal; min-width:130px; }
+  td.found { min-width:260px; }
   tr:last-child th, tr:last-child td { border-bottom:0; }
-  thead th { font-size:13px; color:var(--soft); font-weight:600; }
+  thead th { font-size:11px; letter-spacing:.05em; text-transform:uppercase; color:var(--faint); font-weight:600; background:var(--bg); padding-top:11px; padding-bottom:11px; }
+  tbody tr:hover { background:var(--tint); }
+  tbody th { font-weight:600; }
+  tbody th a { color:var(--ink); text-decoration:none; } tbody th a:hover { color:var(--accent); }
+  .sn { font-family:var(--mono); font-size:12px; font-weight:500; color:var(--soft); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 6px; margin-right:8px; }
   .n { text-align:right; font-variant-numeric: tabular-nums; }
-  .trend { display:flex; align-items:flex-end; gap:3px; height:120px; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--card); }
-  .trend span { flex:1; background:var(--accent); border-radius:2px 2px 0 0; min-width:3px; }
-  a { color: var(--accent); }
-  li { margin: 4px 0; max-width: 68ch; }
-  .more { margin-top: 10px; }
-  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
+  td.share { font-weight:600; background:linear-gradient(var(--accent),var(--accent)) right 14px bottom 7px / calc((100% - 28px) * var(--w)) 2px no-repeat; }
+  .tag { display:inline-block; font-size:13px; line-height:1.3; color:var(--soft); border:1px solid var(--line); border-radius:999px; padding:3px 10px; background:var(--bg); white-space:nowrap; }
+  td.read { min-width:0; }
+  .more { margin-top: 12px; }
+  .key { margin-top:12px; max-width:none; }
+  .key small { display:block; font-size:13.5px; line-height:1.6; max-width:110ch; }
+
+  /* chart + this week */
+  .duo { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:24px; align-items:stretch; }
+  .duo > div { display:flex; flex-direction:column; min-width:0; }
+  .duo .panel { flex:1; }
+  .week { padding:8px 22px; margin:0; list-style:none; }
+  .week li { margin:0; padding:14px 0; border-bottom:1px solid var(--line); max-width:none; font-size:15.5px; line-height:1.5; }
+  .week li:last-child { border-bottom:0; }
+  .chart { padding:20px 22px 14px; }
+  .chart .peak { display:block; font-size:14px; color:var(--soft); font-variant-numeric: tabular-nums; margin-bottom:18px; }
+  .chart .peak b { color:var(--ink); font-size:26px; font-weight:680; letter-spacing:-.02em; margin-right:8px; }
+  .chart .plot { display:flex; gap:10px; height:230px; }
+  .chart .yaxis { display:flex; flex-direction:column; justify-content:space-between; text-align:right; font-size:12px; color:var(--faint); font-variant-numeric: tabular-nums; line-height:1; margin:-6px 0; }
+  .chart .area { position:relative; flex:1; min-width:0; background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat, linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat; border-bottom:1px solid var(--faint); }
+  .chart svg { display:block; width:100%; height:100%; overflow:visible; }
+  .chart .fill { fill:var(--accent); opacity:.13; }
+  .chart .line { fill:none; stroke:var(--accent); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+  .chart .dot { position:absolute; right:-5px; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:var(--accent); border:2px solid var(--panel); box-sizing:border-box; }
+  .chart .axis { display:flex; justify-content:space-between; font-size:12px; color:var(--faint); padding-top:8px; }
+
+  /* definitions and lists */
+  .defs { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:14px; overflow:hidden; margin:0; }
+  .defs div { background:var(--panel); padding:15px 20px; }
+  .defs dt { font-weight:650; font-size:15px; } .defs dd { margin:3px 0 0; color:var(--soft); font-size:14.5px; line-height:1.5; }
+  ul.list { list-style:none; margin:0; padding:6px 22px; }
+  ul.list li { position:relative; margin:0; padding:13px 0 13px 22px; border-bottom:1px solid var(--line); max-width:none; line-height:1.55; }
+  ul.list li:last-child { border-bottom:0; }
+  ul.list li::before { content:""; position:absolute; left:2px; top:23px; width:8px; height:2px; border-radius:2px; background:var(--accent); }
+  li { margin: 4px 0; max-width: 70ch; }
+  code { font-family:var(--mono); font-size:13px; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 7px; }
+  .feeds { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; padding:20px 22px; }
+  .feeds p { margin:0; max-width:60ch; }
+  .feeds .btns { display:flex; gap:10px; }
+  .btn { font-family:var(--mono); font-size:13.5px; text-decoration:none; color:var(--ink); border:1px solid var(--line); background:var(--bg); padding:8px 14px; border-radius:9px; white-space:nowrap; }
+  .btn:hover { border-color:var(--accent); color:var(--accent); }
+
+  /* footer */
+  footer { margin-top:0; background:var(--band2); color:#a3acb6; font-size:14.5px; line-height:1.6; border-top:1px solid rgba(255,255,255,.06); }
+  footer .wrap { padding-top:40px; padding-bottom:44px; display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); gap:48px; }
+  footer .brand { font-size:19px; margin-bottom:12px; }
+  footer p { margin:0 0 10px; max-width:62ch; }
+  footer a { color:#35c9a5; }
+  footer .links { display:grid; grid-template-columns:1fr 1fr; gap:6px 24px; align-content:start; }
+  footer .links a { color:#cfd5dc; text-decoration:none; } footer .links a:hover { color:#fff; text-decoration:underline; }
+  footer .links b { grid-column:1/-1; font-size:11.5px; letter-spacing:.08em; text-transform:uppercase; color:#7f8995; font-weight:600; margin-bottom:4px; }
+
+  @media (max-width: 900px) {
+    .hero .wrap { grid-template-columns:1fr; gap:32px; padding-top:44px; padding-bottom:40px; }
+    h1 { font-size:40px; }
+    .duo { grid-template-columns:1fr; }
+    footer .wrap { grid-template-columns:1fr; gap:28px; }
+  }
   @media (max-width: 640px) {
+    .wrap, main { padding-left:16px; padding-right:16px; }
+    .top .wrap { height:54px; gap:14px; }
+    .brand { font-size:18px; gap:8px; } .brand svg { width:24px; height:24px; }
+    .top nav { gap:16px; font-size:13.5px; }
+    h1, .hero.plain h1 { font-size:32px; }
+    .lede { font-size:17px; }
+    .hero .wrap { padding-top:32px; padding-bottom:32px; }
+    .herocard { padding:18px 16px 14px; } .herocard .big { font-size:36px; }
+    section, .sec { margin-top:40px; }
+    .tiles { grid-template-columns: 1fr 1fr; }
+    .tile { padding:14px 14px 13px; }
+    .tile b { font-size:23px; }
+    .tile small { font-size:13px; line-height:1.35; }
+    .tiles .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .chart { padding:16px 14px 12px; } .chart .plot { height:180px; }
+    .week, ul.list { padding-left:16px; padding-right:16px; }
+    .defs { grid-template-columns:1fr; }
     .scroll { overflow: visible; }
     table { min-width: 0; }
     thead { display: none; }
-    tbody tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 8px; padding: 12px; border-bottom: 1px solid var(--line); }
+    tbody tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 8px; padding: 14px; border-bottom: 1px solid var(--line); }
     tbody tr:last-child { border-bottom: 0; }
     th, td { border: 0; padding: 0; white-space: normal; }
     tbody th { grid-column: 1 / -1; font-size: 16px; }
     td.n { text-align: left; }
-    td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--soft); }
-    td.read { grid-column: 1 / -1; color: var(--soft); }
+    td.share { background:none; }
+    td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; letter-spacing:.06em; text-transform:uppercase; color: var(--faint); font-weight:500; }
+    td.read { grid-column: 1 / -1; }
   }
 </style>`;
 
 const SITE = 'https://subnetledger.com';
 const CONTACT = 'https://x.com/subnetledger';
+export const EMAIL = 'anthony@subnetledger.com';
+
+// The site's mark, the same as the favicon and the X profile picture.
+const MARK = `<svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" rx="44" fill="#3a4552"/><circle cx="42" cy="62" r="11" fill="#35c9a5"/><rect x="68" y="51" width="104" height="22" rx="11" fill="#eef1f4"/><circle cx="42" cy="100" r="11" fill="#949ba4"/><rect x="68" y="89" width="66" height="22" rx="11" fill="#949ba4"/><circle cx="42" cy="138" r="11" fill="#949ba4"/><rect x="68" y="127" width="86" height="22" rx="11" fill="#949ba4"/></svg>`;
+
+// The bar at the top of every page. "root" is the way back to the site's top folder from this page ('' or '../').
+// The Purchases link only appears once at least one purchase record is published.
+function topBar(active, root, hasReceipts) {
+  const links = [
+    hasReceipts ? ['purchases', 'purchases.html', 'Purchases'] : null,
+    ['spending', 'index.html#spending', 'Gamma spending'],
+    ['method', 'method.html', 'Method'],
+  ].filter(Boolean);
+  return `<header class="top"><div class="wrap">
+  <a class="brand" href="${root}index.html">${MARK}<span>Subnet <em>Ledger</em></span></a>
+  <nav>${links.map(([key, href, text]) => `<a href="${root}${href}"${key === active ? ' aria-current="page"' : ''}>${text}</a>`).join('')}</nav>
+</div></header>`;
+}
+
+// Said wherever spending numbers appear, so no subnet thinks its whole revenue is being reported.
+// Our own test purchases are paid in Gamma too, so they are part of the numbers we report. Said on the method page and every subnet page.
+// The wallet Subnet Ledger buys with. It is public on purpose, so anyone can check our purchases on the chain,
+// and it is always left out of the spending numbers.
+export const OWN_WALLETS = ['5HRQFyvoHdFE6kwAqC6ZQrHtcUgpqc1R4Rgzt9nfigBzoETK'];
+export const OWN_PURCHASES = 'Subnet Ledger\'s own test purchases are paid in Gamma, so they are included in these numbers. They are small, but on a subnet with very little spending they can be a visible share of it.';
+export const OWN_PURCHASES_EXCLUDED = 'Subnet Ledger\'s own test purchases are paid in Gamma. They are left out of these numbers, so we never count ourselves as a customer. That makes a total here slightly lower than the chain\'s, by the amount of our own purchases.';
+const ownNote = (excluded) => (excluded ? OWN_PURCHASES_EXCLUDED : OWN_PURCHASES);
+
+// The first round of purchases, said on the front page until the first record is published.
+const FIRST_ROUND = 'The first round of purchases, on Dec 9 and 10, 2026, covered 10 services. Each result is sent to the team first and appears here after that.';
+
+export const GAMMA_ONLY = 'These are Gamma payments only. Subnets also sell by card and API key, and that revenue is not on the chain, so it is not counted here. This is not a subnet\'s total revenue.';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // "2026-11-19" -> "Nov 19, 2026"
 export const niceDate = (iso) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}, ${iso.slice(0, 4)}`;
@@ -204,7 +381,14 @@ const social = (title, description, path) => `<link rel="canonical" href="${SITE
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@subnetledger">`;
 
-const FOOTER = `<footer>Subnet Ledger is independent: it holds no stake in any subnet and takes no payment from them. Its author holds TAO, Bittensor's main token. See a number that looks wrong, or run one of these subnets? Message <a href="${CONTACT}">@subnetledger on X</a> and it will be checked and corrected in public.</footer>`;
+const footer = (root) => `<footer><div class="wrap">
+  <div>
+    <a class="brand" href="${root}index.html">${MARK}<span>Subnet <em>Ledger</em></span></a>
+    <p>Subnet Ledger is independent: it holds no stake in any subnet, takes no payment or sponsorship from them, and pays for every test purchase with its own money. Its author holds TAO, Bittensor's main token. <a href="${root}method.html">How this is done</a>.</p>
+    <p>See a number that looks wrong, or run one of these subnets? Email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>, and it will be checked and corrected in public.</p>
+  </div>
+  <nav class="links"><b>On this site</b><a href="${root}index.html#spending">Gamma spending</a><a href="${root}method.html">Method</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
+</div></footer>`;
 
 const READS = [
   ['Mostly paid from emissions', 'Half or more of the spending came from other subnets paying with their own token emissions, not from outside customers.'],
@@ -217,7 +401,7 @@ const READS = [
   ['Too early to tell', 'Under $100 spent so far.'],
 ];
 
-export function notFoundHtml() {
+export function notFoundHtml(hasReceipts = false) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -227,67 +411,294 @@ export function notFoundHtml() {
 ${STYLE}
 </head>
 <body>
-<main>
-  <h1>Subnet <em>Ledger</em></h1>
-  <p>That page does not exist. A subnet only gets a page once it has some Gamma spending.</p>
-  <p><a href="/">Go to the full list of subnets</a></p>
-</main>
+${topBar('', '/', hasReceipts)}
+<div class="hero plain"><div class="wrap">
+  <h1>Page not found</h1>
+  <p class="lede">That page does not exist. A subnet only gets a page once it has some Gamma spending.</p>
+  <p><a href="/">Go to the front page</a></p>
+</div></div>
+<main></main>
+${footer('/')}
 </body>
 </html>
 `;
 }
 
-const trendBars = (trend) => {
-  const peak = Math.max(1, ...trend.map((p) => p.spentUsd));
-  return trend.map((p) => `<span title="${p.date}: ${usd(p.spentUsd)}" style="height:${Math.max(1, Math.round((p.spentUsd / peak) * 100))}%"></span>`).join('');
-};
+// A round number at or just above the largest value, so the scale reads cleanly (1, 2, 2.5, 5 or 10 times a power of ten).
+export function niceTop(value) {
+  if (!(value > 0)) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  return [1, 2, 2.5, 5, 10].map((m) => m * power).find((top) => top >= value);
+}
+// Short money for a chart scale: $250K, $1.5M, $40.
+const shortUsd = (n) => (n >= 1e6 ? `$${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `$${+(n / 1000).toFixed(1)}K` : `$${+n.toFixed(n < 10 ? 2 : 0)}`);
+const shortDate = (iso) => niceDate(iso).split(',')[0];
 
-export function buildHtml(feed) {
+// The same running total as a small line with no scale, for the top of the front page.
+function sparkline(trend) {
+  if (trend.length < 2) return '';
+  const top = Math.max(1, ...trend.map((p) => p.spentUsd));
+  const pts = trend.map((p, i) => `${+((i / (trend.length - 1)) * 100).toFixed(2)},${+(100 - (p.spentUsd / top) * 94).toFixed(2)}`).join(' ');
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon class="sfill" points="0,100 ${pts} 100,100"/><polyline class="sline" points="${pts}"/></svg>`;
+}
+
+// A line chart of a running total, one point per day, with a money scale on the left and dates underneath.
+function trendChart(trend, label) {
+  const last = trend.at(-1);
+  const top = niceTop(Math.max(...trend.map((p) => p.spentUsd)));
+  const x = (i) => +((i / (trend.length - 1)) * 100).toFixed(2);
+  const y = (v) => +(100 - (v / top) * 100).toFixed(2);
+  const points = trend.map((p, i) => `${x(i)},${y(p.spentUsd)}`).join(' ');
+  const middle = trend[Math.floor((trend.length - 1) / 2)];
+  return `<div class="chart panel">
+    <span class="peak"><b>${usd(last.spentUsd)}</b>spent to date</span>
+    <div class="plot">
+      <div class="yaxis" aria-hidden="true"><span>${shortUsd(top)}</span><span>${shortUsd(top / 2)}</span><span>$0</span></div>
+      <div class="area" role="img" aria-label="${esc(label)}, one point per day, from ${esc(niceDate(trend[0].date))} (${usd(trend[0].spentUsd)}) to ${esc(niceDate(last.date))} (${usd(last.spentUsd)})">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon class="fill" points="0,100 ${points} 100,100"/><polyline class="line" points="${points}"/></svg>
+        <span class="dot" style="top:${y(last.spentUsd)}%" title="${esc(niceDate(last.date))}: ${usd(last.spentUsd)}"></span>
+      </div>
+    </div>
+    <div class="axis" style="padding-left:${shortUsd(top).length * 0.62 + 0.6}em"><span>${esc(shortDate(trend[0].date))}</span>${trend.length > 4 ? `<span>${esc(shortDate(middle.date))}</span>` : ''}<span>${esc(niceDate(last.date))}</span></div>
+  </div>`;
+}
+
+// Receipts are written by hand after each test purchase and kept in receipts/receipts.json.
+// Each one: { date, service, netuid, rail, paidUsd, bought, arrived, chargeMatched, finding }.
+// Only receipts with "publish": true are shown. One with no service name or no proper date (2026-12-09) is left out,
+// so a slip in the hand-written file can never stop the daily update.
+const usable = (r) => r && typeof r === 'object' && typeof r.service === 'string' && r.service.trim() !== '' && typeof r.date === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(r.date);
+export function publishedReceipts(receipts = []) {
+  if (!Array.isArray(receipts)) return [];
+  return receipts.filter((r) => usable(r) && r.publish === true).sort((a, b) => b.date.localeCompare(a.date));
+}
+// Entries marked to publish that cannot be shown, so the builder can say so.
+export function unusableReceipts(receipts = []) {
+  if (!Array.isArray(receipts)) return [];
+  return receipts.filter((r) => r && r.publish === true && !usable(r));
+}
+
+const yesNo = (v) => (v === true ? 'Yes' : v === false ? 'No' : v ? String(v) : '—');
+const money = (n) => (typeof n !== 'number' ? '—' : n >= 1 ? `$${n.toFixed(2)}` : `$${n.toPrecision(2)}`);
+const receiptName = (r) => `${r.netuid ? `SN${r.netuid} ` : ''}${r.service}`;
+
+function receiptRows(list) {
+  return list.map((r) => `
+        <tr>
+          <th scope="row">${esc(receiptName(r))}</th>
+          <td data-l="Date">${esc(niceDate(r.date))}</td>
+          <td data-l="Paid with">${esc(r.rail ?? '—')}</td>
+          <td class="n" data-l="Paid">${esc(money(r.paidUsd))}</td>
+          <td class="wrap" data-l="Arrived">${esc(yesNo(r.arrived))}</td>
+          <td data-l="Matched price list">${esc(yesNo(r.chargeMatched))}</td>
+          <td class="read wrap found">${esc(r.finding ?? '')}</td>
+        </tr>`).join('');
+}
+
+const RECEIPT_HEAD = '<thead><tr><th>Service</th><th>Date</th><th>Paid with</th><th class="n">Paid</th><th>Arrived</th><th>Matched price list</th><th>What we found</th></tr></thead>';
+
+export function buildReceiptsHtml(receipts) {
+  const list = publishedReceipts(receipts);
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purchases · Subnet Ledger</title>
+<meta name="description" content="Bittensor services bought with our own money: what it cost, what arrived, whether the charge matched the price list, and what went wrong.">
+${social('Subnet Ledger purchases', 'Bittensor services bought with our own money: what it cost, what arrived, and what went wrong.', 'purchases.html')}
+${STYLE}
+</head>
+<body>
+${topBar('purchases', '', list.length > 0)}
+<div class="hero plain"><div class="wrap">
+  <h1>Purchases</h1>
+  <p class="lede">We buy Bittensor services the way a new customer would, with our own money, and write down what happened.</p>
+</div></div>
+<main>
+  <section>
+  <p class="soft">Each line is one test purchase: small, ordinary requests, one at a time. We record the price paid, what arrived, whether the charge matched the service's own price list, and anything a buyer would trip over. We do not score answer quality. <a href="method.html">How we buy</a>.</p>
+
+  <div class="scroll">
+    <table>
+      ${RECEIPT_HEAD}
+      <tbody>${receiptRows(list)}
+      </tbody>
+    </table>
+  </div>
+  <p><small>Prices are in US dollars at the time of purchase. Each team named here was sent its result privately at least 48 hours before it was published.</small></p>
+  </section>
+
+</main>
+${footer('')}
+</body>
+</html>
+`;
+}
+
+export function buildMethodHtml(hasReceipts, ownExcluded = false, ownWallets = []) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Method and independence · Subnet Ledger</title>
+<meta name="description" content="How Subnet Ledger buys Bittensor services, reads Gamma spending from the chain, handles corrections and stays independent.">
+${social('How Subnet Ledger works', 'How Subnet Ledger buys Bittensor services, reads Gamma spending from the chain, handles corrections and stays independent.', 'method.html')}
+${STYLE}
+</head>
+<body>
+${topBar('method', '', hasReceipts)}
+<div class="hero plain"><div class="wrap" style="max-width:860px">
+  <h1>Method and independence</h1>
+  <p class="lede">Subnet Ledger is an independent buyer's record of Bittensor. It does two things: it buys subnet services and publishes what happened, and it reads Gamma spending from the public chain every day.</p>
+</div></div>
+<main class="narrow">
+
+  <section>
+  <h2>How we buy</h2>
+  <ul class="list panel">
+    <li>We pay with our own money, the way a new customer would: by card where a service takes cards, and with Gamma, Bittensor's payment credit, where it takes Gamma.</li>
+    <li>Purchases are small test amounts, usually a few dollars per service at a time.</li>
+    <li>Requests are ordinary and sent one at a time. We never load-test, probe for weaknesses or try to break a service.</li>
+    <li>We record the price paid, what arrived and how long it took, whether the charge matched the service's own price list, any failure, how hard it was to sign up and pay, and the price of the same thing elsewhere where there is a fair comparison.</li>
+    <li>We do not score the quality of answers. Others already do that well.</li>
+    <li>We read each service's published terms before publishing anything about it, and follow them.</li>
+  </ul>
+  </section>
+
+  <section>
+  <h2>Before we publish</h2>
+  <ul class="list panel">
+    <li>We send each team its result privately, at least 48 hours before it appears here, so it can point out anything we got wrong.</li>
+    <li>A team can correct facts. It cannot change or remove a finding it does not like.</li>
+  </ul>
+  </section>
+
+  <section>
+  <h2>Gamma spending</h2>
+  <ul class="list panel">
+    <li>Every spending number is read from the public Bittensor chain once a day. Anyone can check it.</li>
+    <li>${esc(GAMMA_ONLY)}</li>
+    <li>Spending before ${esc(niceDate(COUNTING_SINCE))} is not included, because the chain did not keep a running total until then.</li>
+    <li>A paying wallet is not always one customer: a service can pay on behalf of many customers.</li>
+    <li>${esc(EMISSION_NOTE)}</li>
+    <li>${esc(ownNote(ownExcluded))}</li>${ownWallets.length > 0 ? `
+    <li>Our buyer wallet is public, so anyone can check our purchases on the chain: ${ownWallets.map((w) => `<code style="overflow-wrap:anywhere;display:inline-block;margin-top:6px">${esc(w)}</code>`).join(', ')}</li>` : ''}
+    <li>${ownWallets.length > 0 ? 'No other wallet addresses are published, only totals.' : 'Wallet addresses are never published, only totals.'}</li>
+  </ul>
+  </section>
+
+  <section>
+  <h2>Independence</h2>
+  <ul class="list panel">
+    <li>No subnet pays Subnet Ledger, sponsors it or gets a say in what is published.</li>
+    <li>Subnet Ledger holds no stake in any subnet. Its author holds TAO, Bittensor's main token.</li>
+    <li>Subnet Ledger is independently run and self-funded. Its operator has no employment, investment or commercial relationship with any subnet team, and will disclose it here if that changes.</li>
+  </ul>
+  </section>
+
+  <section>
+  <h2>Corrections</h2>
+  <p class="panel" style="padding:18px 22px;max-width:none">If something here is wrong, email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>. It will be checked, and if it is wrong it will be corrected in public, with a note saying what changed.</p>
+  </section>
+
+</main>
+${footer('')}
+</body>
+</html>
+`;
+}
+
+export function buildHtml(feed, receipts = []) {
+  const shown = publishedReceipts(receipts);
+  const hasReceipts = shown.length > 0;
   const small = feed.subnets.filter((s) => s.spentUsd > 0 && s.spentUsd < 100);
   const rows = feed.subnets.filter((s) => s.spentUsd >= 100).map((s) => `
         <tr>
-          <th scope="row"><a href="sn/${s.netuid}.html">${esc(label(s.netuid))}</a></th>
-          <td class="n" data-l="Spent">${usd(s.spentUsd)}</td>
+          <th scope="row"><a href="sn/${s.netuid}.html">${badge(s.netuid)}</a></th>
+          <td class="n share" data-l="Spent" style="--w:${Math.max(0.03, s.spentUsd / Math.max(1, ...feed.subnets.map((x) => x.spentUsd))).toFixed(3)}">${usd(s.spentUsd)}</td>
           <td class="n" data-l="Outside money">${usd(s.outsideSpentUsd)}</td>
           <td class="n" data-l="From emissions">${pct(s.emissionShare)}</td>
           <td class="n" data-l="Paying wallets">${s.payers}${s.payersUnconfirmed ? '*' : ''}</td>
           <td class="n" data-l="Top wallet">${pct(s.topWalletShare)}</td>
           <td class="n" data-l="Came back">${pct(s.repeatPayerShare)}</td>
-          <td class="read">${esc(s.read)}</td>
+          <td class="read"><span class="tag">${esc(s.read)}</span></td>
         </tr>`).join('');
   const trend = trimTrend(feed.trend);
-  const bars = trendBars(trend);
   const t = feed.totals;
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Subnet Ledger: who really pays on Bittensor</title>
-<meta name="description" content="An independent daily record of real Gamma spending on Bittensor subnets: paying wallets, concentration and repeat buyers.">
+<title>Subnet Ledger: an independent buyer's record of Bittensor</title>
+<meta name="description" content="An independent buyer's record of Bittensor: services bought with our own money, and a daily record of Gamma spending read from the public chain.">
 <link rel="alternate" type="application/json" href="feed.json">
-${social('Subnet Ledger: who really pays on Bittensor', `${usd(t.spentUsd)} of Gamma spent on ${t.subnetsWithSpend} Bittensor subnets${t.outsideSpentUsd === null ? '' : `, ${usd(t.outsideSpentUsd)} of it outside money`}. See who pays, how concentrated it is, and who comes back. Updated daily from the chain.`, '')}
+${social('Subnet Ledger: an independent buyer\'s record of Bittensor', `Subnet services bought at list price with our own funds, and what happened. Plus a daily record of Gamma spending: ${usd(t.spentUsd)} on ${t.subnetsWithSpend} subnets${t.outsideSpentUsd === null ? '' : `, ${usd(t.outsideSpentUsd)} of it outside money`}.`, '')}
 ${STYLE}
 </head>
 <body>
+${topBar('', '', hasReceipts)}
+<div class="hero"><div class="wrap">
+  <div>
+    <span class="eyebrow">Independent · self-funded · updated daily</span>
+    <h1>An independent buyer's record of Bittensor</h1>
+    <p class="lede">Subnet Ledger buys subnet services at list price with its own funds and publishes what was charged, what was delivered and what failed.</p>
+    <p class="soft">Alongside that, a daily record of who pays for subnet services in Gamma, read from the public chain. No sponsors. No stake in any subnet. <a href="method.html">How this is done</a>.</p>
+  </div>
+  <aside class="herocard">
+    <span class="lab">Gamma spent since ${esc(niceDate(feed.countingSince))}</span>
+    <b class="big">${usd(t.spentUsd)}</b>
+    ${sparkline(trend)}${t.outsideSpentUsd === null || !(t.spentUsd > 0) ? '' : `
+    <div class="mix" aria-hidden="true"><i style="width:${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}%"></i><i style="flex:1"></i></div>
+    <div class="mixkey"><span><b>${usd(t.outsideSpentUsd)}</b>outside money</span><span><b>${usd(t.emissionSpentUsd)}</b>paid by other subnets from their emissions</span></div>`}
+    <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
+  </aside>
+</div></div>
 <main>
-  <h1>Subnet <em>Ledger</em></h1>
-  <p class="soft">Who really pays on Bittensor. An independent record of Gamma spending, read from the public chain every day.</p>
-  <p><small>Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</small></p>
+${hasReceipts ? `
+  <section>
+  <h2>Latest purchases</h2>
+  <div class="scroll">
+    <table>
+      ${RECEIPT_HEAD}
+      <tbody>${receiptRows(shown.slice(0, 5))}
+      </tbody>
+    </table>
+  </div>
+  <p class="more"><a href="purchases.html">All ${shown.length} purchase${shown.length === 1 ? '' : 's'}</a></p>
+  </section>
+` : `
+  <p class="note" style="margin-top:32px"><small>${esc(FIRST_ROUND)}</small></p>
+`}
+  <section>
+  <div class="sechead"><h2 id="spending">Gamma spending</h2><span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span></div>
+  <p class="note"><small>${esc(GAMMA_ONLY)}</small></p>
 
   <div class="tiles">
 ${t.outsideSpentUsd === null ? `    <div class="tile"><b>${usd(t.spentUsd)}</b><small>spent since ${esc(niceDate(feed.countingSince))}</small></div>` : `    <div class="tile"><b>${usd(t.outsideSpentUsd)}</b><small>outside money spent since ${esc(niceDate(feed.countingSince))}</small></div>
-    <div class="tile"><b>${usd(t.emissionSpentUsd)}</b><small>more paid by other subnets from their emissions</small></div>`}
+    <div class="tile"><b>${usd(t.emissionSpentUsd)}</b><small>paid by other subnets from their emissions</small></div>`}
     <div class="tile"><b>${t.payers}${t.payersUpperBound ? '*' : ''}</b><small>paying wallets${t.payersUpperBound ? ', at most' : ''}</small></div>
     <div class="tile"><b>${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}</b><small>Gamma subnets with any spending</small></div>
     <div class="tile"><b>${usd(t.unspentUsd)}</b><small>bought but not yet spent</small></div>
   </div>
-${(feed.thisWeek ?? []).length > 0 ? `
-  <h2>This week</h2>
-  <ul>
-    ${feed.thisWeek.map((line) => `<li>${esc(line)}</li>`).join('\n    ')}
-  </ul>` : ''}
+  </section>
+${trend.length > 1 || (feed.thisWeek ?? []).length > 0 ? `
+  <section class="duo">
+${trend.length > 1 ? `    <div>
+      <h2>Total Gamma spent to date</h2>
+      ${trendChart(trend, 'Total Gamma spent to date')}
+    </div>` : ''}
+${(feed.thisWeek ?? []).length > 0 ? `    <div>
+      <h2>This week</h2>
+      <ul class="week panel">
+        ${feed.thisWeek.map((line) => `<li>${esc(line)}</li>`).join('\n        ')}
+      </ul>
+    </div>` : ''}
+  </section>` : ''}
 
+  <section>
   <h2>By subnet</h2>
   <div class="scroll">
     <table>
@@ -297,37 +708,35 @@ ${(feed.thisWeek ?? []).length > 0 ? `
     </table>
   </div>
 ${small.length > 0 ? `  <p class="more"><small>${small.length} more subnet${small.length === 1 ? ' has' : 's have'} under $100 of spending each: ${small.map((s) => `<a href="sn/${s.netuid}.html">${esc(label(s.netuid))}</a> ${usd(s.spentUsd)}`).join(', ')}.</small></p>
-` : ''}  <p><small><b>Outside money</b> is spending that did not come from another subnet's emissions. <b>From emissions</b> is the share that did. <b>Top wallet</b> is the share of a subnet's spending that came from its single largest payer. <b>Came back</b> is the share of payers who spent on two or more separate days.${feed.subnets.some((s) => s.payersUnconfirmed) ? ' * Some payers closed their deposit, so the wallet behind them cannot be seen and the count may be too high.' : ''}</small></p>
-${trend.length > 1 ? `
-  <h2>Total spent to date</h2>
-  <div class="trend" role="img" aria-label="Total Gamma spent to date, one bar per day, from ${esc(niceDate(trend[0].date))} (${usd(trend[0].spentUsd)}) to ${esc(niceDate(trend.at(-1).date))} (${usd(trend.at(-1).spentUsd)})">${bars}</div>
-  <p><small>${esc(niceDate(trend[0].date))} to ${esc(niceDate(trend.at(-1).date))}, one bar per day.</small></p>` : ''}
+` : ''}  <p class="key"><small><b>Outside money</b> is spending that did not come from another subnet's emissions. <b>From emissions</b> is the share that did. <b>Top wallet</b> is the share of a subnet's spending that came from its single largest payer. <b>Came back</b> is the share of payers who spent on two or more separate days.${feed.subnets.some((s) => s.payersUnconfirmed) ? ' * Some payers closed their deposit, so the wallet behind them cannot be seen and the count may be too high.' : ''}</small></p>
+  </section>
 
-  <h2>How to read this</h2>
-  <ul>
-    <li>Every number comes from the public Bittensor chain. Anyone can check it.</li>
-    ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c.replace(feed.countingSince, niceDate(feed.countingSince)))}</li>`).join('\n    ')}
-    <li>${esc(EMISSION_NOTE)}</li>
-    <li>The wallets themselves are not published here, only totals.</li>
-  </ul>
-
+  <section>
   <h2>What each read means</h2>
-  <ul>
-    ${READS.map(([name, meaning]) => `<li><b>${name}.</b> ${meaning}</li>`).join('\n    ')}
-  </ul>
+  <dl class="defs">
+    ${READS.map(([name, meaning]) => `<div><dt>${name}</dt><dd>${meaning}</dd></div>`).join('\n    ')}
+  </dl>
+  <p><small>The limits of these numbers, and how outside money is told apart from emissions, are on the <a href="method.html">method page</a>.</small></p>
+  </section>
 
+  <section>
   <h2>For programs and AI agents</h2>
-  <p>The same numbers are available as <a href="feed.json">feed.json</a>, with a plain-text guide at <a href="llms.txt">llms.txt</a>. Free to use with a mention of Subnet Ledger.</p>
-
-  ${FOOTER}
+  <div class="feeds panel">
+    <p>The same numbers are available as <a href="feed.json">feed.json</a>, with a plain-text guide at <a href="llms.txt">llms.txt</a>. Free to use with a mention of Subnet Ledger.</p>
+    <div class="btns"><a class="btn" href="feed.json">feed.json</a><a class="btn" href="llms.txt">llms.txt</a></div>
+  </div>
+  </section>
 </main>
+${footer('')}
 </body>
 </html>
 `;
 }
 
-export function buildSubnetHtml(feed, s, trend) {
+export function buildSubnetHtml(feed, s, trend, receipts = []) {
   const name = label(s.netuid);
+  const shown = publishedReceipts(receipts);
+  const mine = shown.filter((r) => Number(r.netuid) === s.netuid);
   trend = trimTrend(trend);
   const began = startedOn(trend);
   const facts = [
@@ -349,51 +758,77 @@ ${social(`${name}: who pays in Gamma`, `${usd(s.spentUsd)} of Gamma spent by ${s
 ${STYLE}
 </head>
 <body>
-<main>
-  <p><small><a href="../index.html">Subnet Ledger</a> · all subnets</small></p>
+${topBar('spending', '../', shown.length > 0)}
+<div class="hero plain"><div class="wrap">
+  <span class="eyebrow"><a href="../index.html#spending">Gamma spending</a> · all subnets</span>
   <h1>${esc(name)}</h1>
-  <p class="soft">Who pays for this subnet's services in Gamma. Read from the public Bittensor chain.</p>
-  <p><small>Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</small></p>
+  <p class="lede">Who pays for this subnet's services in Gamma. Read from the public Bittensor chain.</p>
+  <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
+</div></div>
+<main>
+  <p class="note" style="margin-top:32px"><small>${esc(GAMMA_ONLY)}</small></p>
 
   <div class="tiles">
-    <div class="tile"><b>${usd(s.spentUsd)}</b><small>spent since ${esc(niceDate(feed.countingSince))}</small></div>
+    <div class="tile"><b>${usd(s.spentUsd)}</b><small>Gamma spent since ${esc(niceDate(feed.countingSince))}</small></div>
     <div class="tile"><b>${s.payers}${s.payersUnconfirmed ? '*' : ''}</b><small>paying wallets</small></div>
     <div class="tile"><b>${pct(s.topWalletShare)}</b><small>from the largest wallet</small></div>
     <div class="tile"><b>${pct(s.repeatPayerShare)}</b><small>of payers came back</small></div>
   </div>
+${mine.length > 0 ? `
+  <section>
+  <h2>Our purchases</h2>
+  <div class="scroll">
+    <table>
+      ${RECEIPT_HEAD}
+      <tbody>${receiptRows(mine)}
+      </tbody>
+    </table>
+  </div>
+  </section>
+` : ''}
+  <section class="duo">
+    <div>
+      <h2>Read: ${esc(s.read)}</h2>
+      <ul class="list panel">
+        ${facts.map((f) => `<li>${esc(f)}</li>`).join('\n        ')}
+      </ul>
+    </div>
+${trend.length > 1 ? `    <div>
+      <h2>Gamma spent to date</h2>
+      ${trendChart(trend, `Gamma spent to date on ${name}`)}
+    </div>` : ''}
+  </section>
 
-  <h2>Read: ${esc(s.read)}</h2>
-  <ul>
-    ${facts.map((f) => `<li>${esc(f)}</li>`).join('\n    ')}
-  </ul>
-${trend.length > 1 ? `
-  <h2>Spent to date</h2>
-  <div class="trend" role="img" aria-label="Gamma spent to date on ${esc(name)}, one bar per day, reaching ${usd(trend.at(-1).spentUsd)} on ${esc(niceDate(trend.at(-1).date))}">${trendBars(trend)}</div>
-  <p><small>${esc(niceDate(trend[0].date))} to ${esc(niceDate(trend.at(-1).date))}, one bar per day.</small></p>` : ''}
-
+  <section>
   <h2>Limits</h2>
-  <ul>
+  <ul class="list panel">
     ${feed.caveats.slice(0, 2).map((c) => `<li>${esc(c.replace(feed.countingSince, niceDate(feed.countingSince)))}</li>`).join('\n    ')}
-    <li>${esc(EMISSION_NOTE)}</li>${s.payersUnconfirmed ? '\n    <li>* Some payers closed their deposit, so the number of paying wallets may be too high.</li>' : ''}
+    <li>${esc(EMISSION_NOTE)}</li>
+    <li>${esc(ownNote(feed.ownPurchasesExcluded))}</li>${s.payersUnconfirmed ? '\n    <li>* Some payers closed their deposit, so the number of paying wallets may be too high.</li>' : ''}
   </ul>
-
-  ${FOOTER}
+  </section>
 </main>
+${footer('../')}
 </body>
 </html>
 `;
 }
 
-export function buildSite(report, series = [], { baseUrl = '' } = {}) {
-  const feed = withFindings(buildFeed(report, series), series);
+export function buildSite(report, series = [], { baseUrl = '', receipts = [], ownExcluded = false, ownWallets = [] } = {}) {
+  const built = withFindings(buildFeed(report, series), series);
+  // When our own wallet has been left out of the readings, say so to people and to programs.
+  const feed = ownExcluded ? { ...built, ownPurchasesExcluded: true, ...(ownWallets.length > 0 ? { ownBuyerWallets: ownWallets } : {}), caveats: [...built.caveats, OWN_PURCHASES_EXCLUDED] } : built;
+  const hasReceipts = publishedReceipts(receipts).length > 0;
   const pages = {};
-  for (const s of feed.subnets.filter((x) => x.spentUsd > 0)) pages[`sn/${s.netuid}.html`] = buildSubnetHtml(feed, s, subnetTrend(series, s.netuid));
+  for (const s of feed.subnets.filter((x) => x.spentUsd > 0)) pages[`sn/${s.netuid}.html`] = buildSubnetHtml(feed, s, subnetTrend(series, s.netuid), receipts);
+  if (hasReceipts) pages['purchases.html'] = buildReceiptsHtml(receipts);
   return {
     ...pages,
-    'index.html': buildHtml(feed),
+    'index.html': buildHtml(feed, receipts),
+    'method.html': buildMethodHtml(hasReceipts, ownExcluded, ownExcluded ? ownWallets : []),
     'feed.json': `${JSON.stringify(feed, null, 2)}\n`,
     'llms.txt': buildLlmsTxt(feed, baseUrl),
-    '404.html': notFoundHtml(),
+    '404.html': notFoundHtml(hasReceipts),
     'robots.txt': `User-agent: *\nAllow: /\n`, // everyone, including AI readers, is welcome to read this site
   };
 }

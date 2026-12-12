@@ -1,7 +1,7 @@
 {
   "name": "gamma-record",
   "version": "0.1.0",
-  "description": "An independent daily record of who really pays for Bittensor services in Gamma.",
+  "description": "An independent buyer's record of Bittensor: test purchases and a daily record of Gamma spending.",
   "type": "module",
   "private": true,
   "engines": {
