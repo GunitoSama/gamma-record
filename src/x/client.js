@@ -10,13 +10,14 @@ export const X_TOKEN_URL = 'https://api.x.com/2/oauth2/token';
 export const X_POST_URL = 'https://api.x.com/2/tweets';
 export const X_SCOPES = 'tweet.read tweet.write users.read dm.read offline.access';
 
-const basicAuth = (id, secret) => `Basic ${Buffer.from(`${encodeURIComponent(id)}:${encodeURIComponent(secret)}`).toString('base64')}`;
+// Keys are trimmed so that a secret pasted with a stray space or line break still works.
+const basicAuth = (id, secret) => `Basic ${Buffer.from(`${encodeURIComponent(id.trim())}:${encodeURIComponent(secret.trim())}`).toString('base64')}`;
 
 async function tokenRequest(params, { clientId, clientSecret, fetchImpl = fetch }) {
   const response = await fetchImpl(X_TOKEN_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: basicAuth(clientId, clientSecret) },
-    body: new URLSearchParams({ ...params, client_id: clientId }).toString(),
+    body: new URLSearchParams({ ...params, client_id: clientId.trim() }).toString(),
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok || !body.access_token) {
