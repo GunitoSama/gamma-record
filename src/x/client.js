@@ -67,6 +67,8 @@ export const tokenFingerprint = (token) => createHash('sha256').update(`seed:${t
 
 export function chooseRefreshToken(state, envToken) {
   const seed = envToken ? tokenFingerprint(envToken) : null;
+  // A saved sign-in from before fingerprints were kept is adopted as coming from the current secret.
+  if (state.refreshToken && state.seededFrom === undefined) return { refreshToken: state.refreshToken, seededFrom: seed, replaced: false };
   if (envToken && state.seededFrom !== seed) return { refreshToken: envToken, seededFrom: seed, replaced: Boolean(state.refreshToken) };
   return { refreshToken: state.refreshToken ?? envToken ?? null, seededFrom: state.seededFrom ?? seed, replaced: false };
 }

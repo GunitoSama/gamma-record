@@ -167,6 +167,8 @@ test('a changed X_REFRESH_TOKEN secret replaces the saved sign-in once, then the
   assert.equal(swap.refreshToken, 'secret-v2');
   assert.equal(swap.replaced, true);
   assert.deepEqual(chooseRefreshToken({ refreshToken: null }, 'secret-v1').refreshToken, 'secret-v1');
+  // Saved before fingerprints existed: keep the saved token (the secret is the stale original) and adopt the secret as its seed.
+  assert.deepEqual(chooseRefreshToken({ refreshToken: 'rotated', lastPosted: null }, 'secret-v1'), { refreshToken: 'rotated', seededFrom: tokenFingerprint('secret-v1'), replaced: false });
   assert.deepEqual(chooseRefreshToken({ refreshToken: 'rotated', seededFrom: 'x' }, undefined).refreshToken, 'rotated');
 });
 
