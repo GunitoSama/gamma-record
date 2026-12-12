@@ -515,13 +515,16 @@ def transfer(netuid, usd, dest_coldkey):
                "target_usd": usd, "dest_coldkey": dest_coldkey, "started": now(), "buyer_coldkey": coldkey_address()}
     receipt["transfer_help"] = btcli("gamma", "transfer", "--help")
     receipt["wallet_before"] = btcli("wallet", "balance", wallet=True)
-    tao, quote = tao_for_usd(netuid, usd)
-    receipt["quote"] = quote
-    if not tao:
-        save(receipt, f"sn{netuid}-stopped")
-        sys.exit("Stopped: could not read a mint quote. Nothing bought.")
-    receipt["amount_tao"] = tao
-    mint = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", "buyer/spend", "--amount-tao", str(tao), wallet=True)
+    if usd > 0:
+        tao, quote = tao_for_usd(netuid, usd)
+        receipt["quote"] = quote
+        if not tao:
+            save(receipt, f"sn{netuid}-stopped")
+            sys.exit("Stopped: could not read a mint quote. Nothing bought.")
+        receipt["amount_tao"] = tao
+        mint = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", "buyer/spend", "--amount-tao", str(tao), wallet=True)
+    else:  # 0 = send what is already in our deposit, no new mint
+        mint = {"rc": 0, "body": None, "note": "no mint: sending the existing deposit"}
     receipt["mint"] = mint
     if mint["rc"] != 0:
         save(receipt, f"sn{netuid}-mint-failed")
@@ -533,7 +536,13 @@ def transfer(netuid, usd, dest_coldkey):
         minted = float(mint["body"]["data"]["minted"]["gamma"])
     except (TypeError, KeyError, ValueError):
         pass
-    amount = f"{int((minted or usd * 0.99) * 100) / 100:.2f}"
+    # The chain refuses to leave dust: send the whole deposit (or leave at least 0.1 Gamma).
+    amount = None
+    try:
+        amount = str(deposit["body"]["spendable_gamma"])
+    except (TypeError, KeyError):
+        pass
+    amount = amount or f"{int((minted or usd * 0.99) * 100) / 100:.2f}"
     receipt["amount_gamma_sent"] = amount
     hotkey_ss58 = None
     try:
@@ -541,8 +550,8 @@ def transfer(netuid, usd, dest_coldkey):
     except (TypeError, KeyError):
         pass
     args = ["gamma", "transfer", "--netuid", str(netuid), "--dest-coldkey", dest_coldkey, "--amount-gamma", amount]
-    if hotkey_ss58:
-        args += ["--origin-hotkey", hotkey_ss58]
+    hotkey_ss58 = hotkey_ss58 or "5Coh8kmvEoWHx2JW7cX3CtXeK9DZfGTn9ybVMawXFqbX1XGk"  # our buyer hotkey
+    args += ["--origin-hotkey", hotkey_ss58]
     receipt["transfer"] = btcli(*args, wallet=True)
     receipt["deposit_after_transfer"] = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", "buyer/spend")
     receipt["wallet_after"] = btcli("wallet", "balance", wallet=True)
