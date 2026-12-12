@@ -454,3 +454,13 @@ test('the chart scale tops out at a round number at or above the largest value',
   assert.equal(niceTop(100), 100);
   assert.equal(niceTop(0), 1);
 });
+
+test('general findings are shown as findings, not as purchase rows with empty columns', async () => {
+  const { buildReceiptsHtml } = await import('../src/litmus/page.js');
+  const html = buildReceiptsHtml([
+    { publish: true, general: true, date: '2026-12-11', service: 'Buying Gamma (any service)', rail: 'Gamma', finding: 'Fees matter at small sizes.' },
+  ]);
+  assert.match(html, /What we learned about buying Gamma/);
+  assert.match(html, /Fees matter at small sizes\./);
+  assert.doesNotMatch(html, /<th>Matched price list<\/th>/);
+});
