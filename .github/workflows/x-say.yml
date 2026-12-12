@@ -5,8 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       text:
-        description: The post (at most 280 characters)
-        required: true
+        description: The post (at most 280 characters); leave empty to only delete
+        required: false
+      delete_id:
+        description: Id of an earlier post to delete first (optional)
+        required: false
 
 permissions:
   contents: write # only to save the renewed X sign-in
@@ -29,6 +32,7 @@ jobs:
           mkdir -p state
           if git fetch -q origin state 2>/dev/null; then git show FETCH_HEAD:x-token.enc > state/x-token.enc; else rmdir state; fi
       - name: Write the post
+        if: inputs.text != ''
         env:
           TEXT: ${{ inputs.text }}
         run: printf '%s\n' "$TEXT" > post-once.txt
@@ -37,7 +41,7 @@ jobs:
           X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
           X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
           X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
-        run: npm run --silent x -- say --file post-once.txt --state state/x-token.enc
+        run: npm run --silent x -- say --file post-once.txt --state state/x-token.enc ${{ inputs.delete_id && format('--delete {0}', inputs.delete_id) || '' }}
       - name: Save the X sign-in
         if: always()
         run: |

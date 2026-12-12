@@ -42,6 +42,15 @@ export async function createPost(text, accessToken, { fetchImpl = fetch } = {}) 
   return body.data.id;
 }
 
+export async function deletePost(id, accessToken, { fetchImpl = fetch } = {}) {
+  const response = await fetchImpl(`${X_POST_URL}/${id}`, { method: 'DELETE', headers: { authorization: `Bearer ${accessToken}` } });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || body.data?.deleted !== true) {
+    throw new Error(`X did not delete the post (${response.status}): ${body.detail ?? body.title ?? JSON.stringify(body).slice(0, 200)}`);
+  }
+  return true;
+}
+
 // ---- Saved state (the newest refresh token and the date of the last post), locked ----
 
 const keyFrom = (clientSecret) => createHash('sha256').update(`subnet-ledger-state:${clientSecret}`).digest();
