@@ -60,3 +60,7 @@ Each run stops before it could spend more than $0.60 on X (about $0.005 per post
 ## Direct messages
 
 A third job (`.github/workflows/x-dm.yml`) reads the account's new direct messages three times a day and saves them, locked the same way, as `dm-latest.enc` on the `news` branch (`npm run x -- read-news --file dm-latest.enc --key reader-private.pem` opens it). It needs the `dm.read` permission, so after this was added the account had to be linked again with `connect`. X charges about $0.01 per message read, and the same message is not charged twice in a day. X's encrypted Chat cannot be read this way, and X has said every chat becomes encrypted on Jan 1 2027, so this part needs rework before then.
+
+## Picture posts
+
+`npm run x -- card` builds the day's picture post from `feed.json`: one finding, a 2400x1350 card showing the numbers behind it (`card.png`), a short plain-words text (`post.txt`) and a reply that carries the link (`reply.txt`). Rendering needs Playwright (`PLAYWRIGHT_MODULE` can point at one installed elsewhere). `news/x-posting.json` sets how the daily job uses it: `preview` saves the post on the `previews` branch for approval and posts nothing; `picture` posts it with the reply; `text` keeps the plain post. An approved preview is sent by running "Daily reading" from the Actions tab with "Send the picture post waiting on the previews branch" ticked.

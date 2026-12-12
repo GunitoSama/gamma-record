@@ -4,6 +4,8 @@
 //   npm run x -- connect     one-time: link the X account from your own computer
 //   npm run x -- post        send today's post (used by the daily job)
 //   npm run x -- check       confirm the sign-in works and renew it, without posting
+//   npm run x -- post-card   send the picture post built by "card" (--dir), then the reply with the link; once a day at most
+//   npm run x -- card        build today's picture post into a folder (--out): card.png, post.txt, reply.txt, card.json. Posts nothing
 //   npm run x -- say         send one post from a text file (--file); --image <png> attaches a picture, --reply-to <id> makes it a reply,
 //                            --delete <id> first removes an earlier post. The daily post is unaffected
 //   npm run x -- profile     print the linked account's public profile (name, bio, link, banner), posting nothing
@@ -19,6 +21,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { composePost } from './compose.js';
 import { readNews, unlockForReader } from './news.js';
+import { composeCard } from './card.js';
+import { renderCardPng } from './render.js';
 import { X_AUTHORIZE_URL, X_SCOPES, chooseRefreshToken, createPost, loadState, deletePost, exchangeCode, uploadImage, lockState, pkcePair, refreshAccess, unlockState } from './client.js';
 import { readMessages } from './dm.js';
 
@@ -131,6 +135,27 @@ export async function postText({ text, deleteId = null, imagePath = null, replyT
   return id;
 }
 
+// Sends the picture post that "card" built: the picture with the short text, then the reply that carries
+// the link. Keeps the same once-a-day guard as the plain daily post.
+export async function postCard({ dir, env, statePath, now = new Date(), fetchImpl = fetch, log = console.log }) {
+  const today = now.toISOString().slice(0, 10);
+  const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
+  if (!creds.clientId || !creds.clientSecret) throw new Error('No X keys, so nothing was sent.');
+  const state = loadState(statePath, creds.clientSecret, { existsSync, readFileSync }, log);
+  if (state.lastPosted === today) {
+    log(`Already posted today (${today}), so nothing was sent.`);
+    return { posted: false, reason: 'already-posted' };
+  }
+  const text = readFileSync(`${dir}/post.txt`, 'utf8');
+  const reply = existsSync(`${dir}/reply.txt`) ? readFileSync(`${dir}/reply.txt`, 'utf8').trim() : '';
+  const id = await postText({ text, imagePath: `${dir}/card.png`, env, statePath, fetchImpl, log });
+  const after = loadState(statePath, creds.clientSecret, { existsSync, readFileSync }, log);
+  writeFileSync(statePath, `${lockState({ ...after, lastPosted: today }, creds.clientSecret)}\n`);
+  let replyId = null;
+  if (reply) replyId = await postText({ text: reply, replyTo: id, env, statePath, fetchImpl, log });
+  return { posted: true, id, replyId };
+}
+
 export async function showProfile({ env, statePath, fetchImpl = fetch, log = console.log }) {
   const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
   if (!creds.clientId || !creds.clientSecret) throw new Error('No X keys, so nothing was read.');
@@ -167,6 +192,20 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
   } else if (command === 'check') {
     const feed = JSON.parse(readFileSync(feedPath, 'utf8'));
     await postToday({ feed, env, statePath: option(args, 'state', 'state/x-token.enc'), log, checkOnly: true });
+  } else if (command === 'post-card') {
+    await postCard({ dir: option(args, 'dir', 'preview'), env, statePath: option(args, 'state', 'state/x-token.enc'), log });
+  } else if (command === 'card') {
+    const feed = JSON.parse(readFileSync(feedPath, 'utf8'));
+    const date = option(args, 'date', null);
+    const card = composeCard(feed, date ? new Date(`${date}T06:20:00Z`) : new Date());
+    const out = option(args, 'out', 'preview');
+    mkdirSync(out, { recursive: true });
+    writeFileSync(`${out}/post.txt`, `${card.text}\n`);
+    writeFileSync(`${out}/reply.txt`, `${card.reply}\n`);
+    writeFileSync(`${out}/card.json`, `${JSON.stringify(card, null, 2)}\n`);
+    if (!args.includes('--no-image')) await renderCardPng(card, `${out}/card.png`);
+    log(`Built the ${card.kind} picture post in ${out}/ (${card.text.length} characters). Nothing was posted.`);
+    log(card.text);
   } else if (command === 'say') {
     const file = option(args, 'file', 'post-once.txt');
     await postText({ text: existsSync(file) ? readFileSync(file, 'utf8') : '', deleteId: option(args, 'delete', null), imagePath: option(args, 'image', null), replyTo: option(args, 'reply-to', null), env, statePath: option(args, 'state', 'state/x-token.enc'), log });
@@ -197,7 +236,7 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
   } else if (command === 'connect') {
     await connect(env, log);
   } else {
-    log('Commands: preview [--days 7] | connect | check | post | say | profile | dm | news | read-news');
+    log('Commands: preview [--days 7] | connect | check | post | card | post-card | say | profile | dm | news | read-news');
   }
 }
 
