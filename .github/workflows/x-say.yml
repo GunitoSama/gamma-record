@@ -1,0 +1,56 @@
+# Sends one post from the linked X account: the text typed into "Run workflow", or the file post-once.txt
+# when that file exists on the branch that was pushed. Shares the X sign-in with the daily post.
+name: X one-off post
+
+on:
+  workflow_dispatch:
+    inputs:
+      text:
+        description: The post (at most 280 characters)
+        required: true
+  push:
+    branches: [claude/project-thread-du4ruf] # temporary: lets the post go out before this branch is merged
+
+permissions:
+  contents: write # only to save the renewed X sign-in
+
+concurrency:
+  group: daily-reading
+  cancel-in-progress: false
+
+jobs:
+  say:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[x-say-run]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch the saved X sign-in
+        run: |
+          mkdir -p state
+          if git fetch -q origin state 2>/dev/null; then git show FETCH_HEAD:x-token.enc > state/x-token.enc; else rmdir state; fi
+      - name: Write the post
+        if: inputs.text != ''
+        env:
+          TEXT: ${{ inputs.text }}
+        run: printf '%s\n' "$TEXT" > post-once.txt
+      - name: Send it
+        env:
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+        run: npm run --silent x -- say --file post-once.txt --state state/x-token.enc
+      - name: Save the X sign-in
+        if: always()
+        run: |
+          [ -f state/x-token.enc ] || exit 0
+          cd state
+          git init -q -b state
+          git config user.name "daily-reading"
+          git config user.email "actions@users.noreply.github.com"
+          git add x-token.enc
+          git commit -q -m "Saved sign-in (locked)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" state
