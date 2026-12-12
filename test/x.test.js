@@ -222,3 +222,13 @@ test('a saved sign-in that cannot be opened is set aside instead of crashing', (
   assert.deepEqual(loadState('missing.enc', 'sec', fs), { refreshToken: null, lastPosted: null });
   assert.equal(logs.length, 2);
 });
+
+import { refreshAccess } from '../src/x/client.js';
+
+test('pasted app keys with stray spaces or line breaks are trimmed before X sees them', async () => {
+  let seen;
+  const fetchImpl = async (url, init) => { seen = init; return new Response(JSON.stringify({ access_token: 'a', refresh_token: 'b' }), { status: 200 }); };
+  await refreshAccess('r', { clientId: ' my-id\n', clientSecret: 'my-secret \n', fetchImpl });
+  assert.equal(seen.headers.authorization, `Basic ${Buffer.from('my-id:my-secret').toString('base64')}`);
+  assert.match(seen.body, /client_id=my-id(&|$)/);
+});
