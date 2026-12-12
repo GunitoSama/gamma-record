@@ -5,7 +5,7 @@
 // endpoint (/2/dm_events) stops then, so this needs rework before January.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { chooseRefreshToken, lockState, refreshAccess, unlockState } from './client.js';
+import { chooseRefreshToken, loadState, lockState, refreshAccess } from './client.js';
 import { lockForReader } from './news.js';
 
 export const X_DM_EVENTS_URL = 'https://api.x.com/2/dm_events';
@@ -51,8 +51,7 @@ export async function readMessages({ env, statePath, publicKeyPem, outPath, maxE
     log('Reading messages is not set up (no keys), so nothing was read.');
     return { read: false, reason: 'not-set-up' };
   }
-  let state = { refreshToken: null, lastPosted: null };
-  if (existsSync(statePath)) state = unlockState(readFileSync(statePath, 'utf8'), creds.clientSecret);
+  let state = loadState(statePath, creds.clientSecret, { existsSync, readFileSync }, log);
   const { refreshToken, seededFrom, replaced } = chooseRefreshToken(state, env.X_REFRESH_TOKEN);
   if (!refreshToken) {
     log('The X account is not linked yet, so nothing was read.');
