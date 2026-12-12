@@ -545,7 +545,7 @@ ${topBar('purchases', '', list.length > 0)}
 </div></div>
 <main>
   <section>
-  <p class="soft">${esc(PURCHASES_SO_FAR)} We record the price paid, what arrived, whether the charge matched the service's own price list, and anything a buyer would trip over. We do not score answer quality. Results for a named service appear here after its team has had at least 48 hours with them. <a href="method.html">How we buy</a>.</p>
+  <p class="soft">${esc(PURCHASES_SO_FAR)} We record the price paid, what arrived, whether the charge matched the service's own price list, and anything a buyer would trip over. We do not score answer quality. When something looks like a problem, we ask the team about it first, since we may be doing it wrong. <a href="method.html">How we buy</a>.</p>
 
 ${generalFindings(generalOnly(list))}
 ${purchaseOnly(list).length > 0 ? `
@@ -557,7 +557,7 @@ ${purchaseOnly(list).length > 0 ? `
       </tbody>
     </table>
   </div>
-  <p><small>Prices are in US dollars at the time of purchase. Each team named here was sent its result privately at least 48 hours before it was published.</small></p>` : ''}
+  <p><small>Prices are in US dollars at the time of purchase. When we asked a team about a problem, its answer is included, or "no reply yet". Fixes are added with the date.</small></p>` : ''}
   </section>
 
 </main>
@@ -599,9 +599,11 @@ ${topBar('method', '', hasReceipts)}
   </section>
 
   <section>
-  <h2>Before we publish</h2>
+  <h2>Problems and fixes</h2>
   <ul class="list panel">
-    <li>We send each team its result privately, at least 48 hours before it appears here, so it can point out anything we got wrong.</li>
+    <li>Results that simply worked, with what they cost and how fast they arrived, are added as they happen.</li>
+    <li>When something looks like a problem, such as money that got stuck or a request that was not delivered, we tell the team privately first, because we may be doing it wrong. We add it a few working days later with the team's answer, or "no reply yet".</li>
+    <li>When a team fixes something, we add the fix with its date.</li>
     <li>A team can correct facts. It cannot change or remove a finding it does not like.</li>
   </ul>
   </section>
