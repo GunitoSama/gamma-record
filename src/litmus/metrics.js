@@ -143,18 +143,25 @@ export function demandSignals(snapshot, events = [], series = [], subnets = []) 
   const first = views[0];
   const historyDays = Math.floor((latest.ts - first.ts) / DAY_MS);
 
-  // The reading closest to a moment, if there is one within a day and a half of it.
-  const near = (ts) => {
-    let best = null;
-    for (const v of views) if (best === null || Math.abs(v.ts - ts) < Math.abs(best.ts - ts)) best = v;
-    return best && Math.abs(best.ts - ts) <= 1.5 * DAY_MS ? best : null;
+  // Outside and emission-funded money so far at any moment, in dollars. Readings are about a day apart and rarely fall
+  // exactly a week back, so the value is read off the straight line between the reading before and the reading after.
+  // null = before the first reading.
+  const at = (ts) => {
+    if (ts < first.ts) return null;
+    const after = views.findIndex((v) => v.ts >= ts);
+    if (after <= 0) return { outsideUsd: gammaToUsd(views[Math.max(after, 0)].outside), emissionUsd: gammaToUsd(views[Math.max(after, 0)].emission) };
+    const a = views[after - 1];
+    const b = views[after];
+    const part = (ts - a.ts) / (b.ts - a.ts);
+    const mix = (x, y) => gammaToUsd(x) + (gammaToUsd(y) - gammaToUsd(x)) * part;
+    return { outsideUsd: mix(a.outside, b.outside), emissionUsd: mix(a.emission, b.emission) };
   };
-  // Outside and emission-funded money in each of the last four 7-day stretches, newest first. null = no reading that far back.
+  // Outside and emission-funded money in each of the last four 7-day stretches, newest first. null = the readings do not go that far back.
   const weeks = [];
   for (let k = 0; k < SIGNAL_LEVELS.weeksInARow; k += 1) {
-    const end = k === 0 ? latest : near(latest.ts - k * 7 * DAY_MS);
-    const start = near(latest.ts - (k + 1) * 7 * DAY_MS);
-    weeks.push(end && start && end !== start ? { outsideUsd: gammaToUsd(end.outside - start.outside), emissionUsd: gammaToUsd(end.emission - start.emission) } : null);
+    const end = at(latest.ts - k * 7 * DAY_MS);
+    const start = at(latest.ts - (k + 1) * 7 * DAY_MS);
+    weeks.push(end && start ? { outsideUsd: end.outsideUsd - start.outsideUsd, emissionUsd: end.emissionUsd - start.emissionUsd } : null);
   }
   const week = weeks[0];
   const total = latest.outside + latest.emission;

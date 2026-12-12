@@ -514,3 +514,17 @@ test('demand signals: weekly outside money, outside share, returning buyers and 
   assert.doesNotMatch(html, /aHot|bHot|eHot|ownerOf3/);
   assert.doesNotMatch(buildSite(computeMetrics(plain.at(-1), [], plain), plain)['index.html'], /Gamma demand signals/);
 });
+
+test('demand signals: a week is exactly seven days even when no reading falls exactly a week back', async () => {
+  // Readings at odd hours: the money a week ago is read off the line between the readings around that moment,
+  // so the weekly figure does not jump when the nearest reading changes.
+  const at = (hours, usd) => ({ block: 100 + hours, hash: `0x${hours}`, ts: Date.UTC(2026, 10, 19) + hours * 3600000, enabled: [51],
+    deposits: [{ netuid: 51, hotkey: 'eHot', coldkey: 'ownerOf3', balance: 0n }, { netuid: 51, hotkey: 'aHot', coldkey: 'A', balance: 0n }],
+    spent: [{ netuid: 51, service: 's', hotkey: 'eHot', amount: 1n * USD }, { netuid: 51, service: 's', hotkey: 'aHot', amount: BigInt(usd) * USD }],
+    routes: [{ source: 3, target: 51, coldkey: 'ownerOf3' }] });
+  // $100 an hour of outside money throughout.
+  const series = [0, 20, 44, 68, 92, 116, 140, 164, 188, 200, 212].map((h) => at(h, h * 100));
+  const g = computeMetrics(series.at(-1), [], series).signals;
+  assert.equal(Math.round(g.outsideWeekUsd), 168 * 100); // 7 days of $100 an hour, though the nearest reading is 12 hours off
+  assert.deepEqual(g.outsideWeeksUsd.slice(1), [null, null, null]);
+});
