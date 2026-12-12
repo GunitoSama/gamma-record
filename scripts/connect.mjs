@@ -11,7 +11,7 @@ import { createInterface } from 'node:readline/promises';
 import { spawn } from 'node:child_process';
 
 const CALLBACK = 'http://127.0.0.1:8765/callback';
-const SCOPES = 'tweet.read tweet.write users.read dm.read offline.access';
+const SCOPES = 'tweet.read tweet.write users.read dm.read media offline.access';
 
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 const ask = async (question) => (await rl.question(question)).trim();

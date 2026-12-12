@@ -232,3 +232,27 @@ test('pasted app keys with stray spaces or line breaks are trimmed before X sees
   assert.equal(seen.headers.authorization, `Basic ${Buffer.from('my-id:my-secret').toString('base64')}`);
   assert.match(seen.body, /client_id=my-id(&|$)/);
 });
+
+import { postText } from '../src/x/cli.js';
+
+test('a one-off post can carry an image and be a reply', async () => {
+  const dir = 'test/tmp-say';
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${dir}/pic.png`, Buffer.from('89504e47', 'hex'));
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).includes('oauth2/token')) return new Response(JSON.stringify({ access_token: 'a', refresh_token: 'b' }), { status: 200 });
+    if (String(url).includes('media/upload')) return new Response(JSON.stringify({ data: { id: 'm1' } }), { status: 200 });
+    return new Response(JSON.stringify({ data: { id: '777' } }), { status: 201 });
+  };
+  const id = await postText({ text: 'hello', imagePath: `${dir}/pic.png`, replyTo: '555', env: { X_CLIENT_ID: 'i', X_CLIENT_SECRET: 's', X_REFRESH_TOKEN: 'r' }, statePath: `${dir}/x.enc`, fetchImpl, log: () => {} });
+  assert.equal(id, '777');
+  const upload = calls.find((c) => c.url.includes('media/upload'));
+  assert.ok(upload.init.body instanceof FormData);
+  assert.equal(upload.init.body.get('media_category'), 'tweet_image');
+  const post = JSON.parse(calls.at(-1).init.body);
+  assert.deepEqual(post, { text: 'hello', media: { media_ids: ['m1'] }, reply: { in_reply_to_tweet_id: '555' } });
+  rmSync(dir, { recursive: true, force: true });
+});
