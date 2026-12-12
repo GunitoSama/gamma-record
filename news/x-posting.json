@@ -1,0 +1,4 @@
+{
+  "note": "How the daily job posts to X. mode = \"text\" (the plain daily post), \"preview\" (build the picture post and save it on the previews branch, post nothing), or \"picture\" (build it and post it with the reply, without asking). Change this file to switch.",
+  "mode": "preview"
+}

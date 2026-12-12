@@ -256,3 +256,66 @@ test('a one-off post can carry an image and be a reply', async () => {
   assert.deepEqual(post, { text: 'hello', media: { media_ids: ['m1'] }, reply: { in_reply_to_tweet_id: '555' } });
   rmSync(dir, { recursive: true, force: true });
 });
+
+import { composeCard } from '../src/x/card.js';
+import { cardHtml } from '../src/x/render.js';
+import { postCard } from '../src/x/cli.js';
+
+test('every day of a month has a picture post that fits, with a reply that carries the link', () => {
+  const richFeed = { ...feed, totals: { ...feed.totals, outsideSpentUsd: 60000, emissionSpentUsd: 113127 }, subnets: feed.subnets.map((s) => ({ ...s, outsideSpentUsd: s.spentUsd / 2, emissionSpentUsd: s.spentUsd / 2, emissionShare: 0.5, unspentUsd: 100 })), trend: Array.from({ length: 10 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, spentUsd: 100000 + i * 5000 })) };
+  const kinds = new Set();
+  for (let d = 1; d <= 31; d += 1) {
+    const card = composeCard(richFeed, new Date(Date.UTC(2026, 11, d, 6, 20)));
+    kinds.add(card.kind);
+    assert.ok(card.text.length <= 280 && card.text.length > 40, card.text);
+    assert.doesNotMatch(card.text, /subnetledger\.com/, 'the link goes in the reply, not the post');
+    assert.match(card.reply, /subnetledger\.com/);
+    assert.doesNotMatch(`${card.text} ${card.headline.join(' ')}`, /undefined|NaN|null|SN24/);
+    assert.equal(card.tiles.length, 2);
+    const html = cardHtml(card);
+    assert.match(html, /<em>/);
+    assert.doesNotMatch(html, /undefined/);
+  }
+  assert.deepEqual([...kinds].sort(), ['outside-money', 'past-day', 'spotlight', 'weekly']);
+  assert.equal(composeCard(richFeed, new Date(Date.UTC(2026, 11, 14, 6, 20))).kind, 'weekly', 'Mondays get the week');
+});
+
+test('a feed without the outside-money split still produces a picture post', () => {
+  const card = composeCard(feed, new Date(Date.UTC(2026, 11, 8, 6, 20)));
+  assert.ok(['past-day', 'spotlight'].includes(card.kind), card.kind);
+});
+
+test('cardHtml escapes text', () => {
+  const card = { eyebrow: 'a<b', headline: ['x & y'], accent: null, tiles: [{ heading: '<h>', rows: [['k<', '>v']], big: { label: 'l', value: '"q"', tone: 'good' } }], footer: 'f' };
+  const html = cardHtml(card);
+  assert.doesNotMatch(html, /a<b|<h>|"q"/);
+  assert.match(html, /a&lt;b/);
+});
+
+test('post-card sends the picture, then the reply, and posts at most once a day', async () => {
+  const dir = 'test/tmp-card';
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${dir}/post.txt`, 'the finding\n');
+  writeFileSync(`${dir}/reply.txt`, 'the link subnetledger.com\n');
+  writeFileSync(`${dir}/card.png`, Buffer.from('89504e47', 'hex'));
+  const statePath = `${dir}/x.enc`;
+  const posts = [];
+  const fetchImpl = async (url, init) => {
+    if (String(url).includes('oauth2/token')) return new Response(JSON.stringify({ access_token: 'a', refresh_token: 'b' }), { status: 200 });
+    if (String(url).includes('media/upload')) return new Response(JSON.stringify({ data: { id: 'm1' } }), { status: 200 });
+    posts.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ data: { id: String(100 + posts.length) } }), { status: 201 });
+  };
+  const env = { X_CLIENT_ID: 'i', X_CLIENT_SECRET: 's', X_REFRESH_TOKEN: 'r' };
+  const now = new Date('2026-12-13T06:30:00Z');
+  const first = await postCard({ dir, env, statePath, now, fetchImpl, log: () => {} });
+  assert.deepEqual(first, { posted: true, id: '101', replyId: '102' });
+  assert.deepEqual(posts[0], { text: 'the finding', media: { media_ids: ['m1'] } });
+  assert.deepEqual(posts[1], { text: 'the link subnetledger.com', reply: { in_reply_to_tweet_id: '101' } });
+  const again = await postCard({ dir, env, statePath, now, fetchImpl, log: () => {} });
+  assert.equal(again.reason, 'already-posted');
+  assert.equal(posts.length, 2);
+  assert.equal(unlockState(readFileSync(statePath, 'utf8'), 's').lastPosted, '2026-12-13');
+  rmSync(dir, { recursive: true, force: true });
+});

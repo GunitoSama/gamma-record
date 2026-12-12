@@ -15,6 +15,10 @@ on:
         description: Only confirm the X sign-in works (sends no post)
         type: boolean
         default: false
+      post_preview:
+        description: Send the picture post waiting on the previews branch (after it was approved)
+        type: boolean
+        default: false
 
 permissions:
   contents: write # only to update the gh-pages branch that holds the built page
@@ -59,13 +63,51 @@ jobs:
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages
 
       # ---- Daily post to X. Does nothing until the X keys have been added as secrets. ----
+      - name: Read the posting mode
+        id: mode
+        run: echo "mode=$(node -p "require('./news/x-posting.json').mode")" >> "$GITHUB_OUTPUT"
+      - name: Build today's picture post
+        if: steps.mode.outputs.mode != 'text' && (github.event_name == 'schedule' || inputs.post_to_x)
+        run: |
+          npm i --no-save --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium > /dev/null
+          npm run --silent x -- card --feed site/feed.json --out preview
+      - name: Save the picture post for approval
+        if: steps.mode.outputs.mode == 'preview' && (github.event_name == 'schedule' || inputs.post_to_x)
+        run: |
+          stamp=$(date -u +%Y-%m-%d)
+          mkdir previews-branch && cd previews-branch
+          git init -q -b previews
+          git config user.name "daily-reading"
+          git config user.email "actions@users.noreply.github.com"
+          remote="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          if git fetch -q "$remote" previews 2>/dev/null; then git reset -q --hard FETCH_HEAD; fi
+          rm -rf latest && mkdir -p latest "days/$stamp"
+          cp ../preview/* latest/
+          cp ../preview/* "days/$stamp/"
+          git add -A
+          git commit -q -m "Picture post for $stamp (waiting for approval)"
+          git push -q "$remote" HEAD:previews
+      - name: Fetch the approved picture post
+        if: inputs.post_preview
+        run: |
+          git fetch -q origin previews
+          mkdir -p preview
+          for f in card.png post.txt reply.txt card.json; do git show origin/previews:latest/$f > preview/$f; done
       - name: Fetch the saved X sign-in
-        if: github.event_name == 'schedule' || inputs.post_to_x || inputs.check_x
+        if: github.event_name == 'schedule' || inputs.post_to_x || inputs.check_x || inputs.post_preview
         run: |
           mkdir -p state
           if git fetch -q origin state 2>/dev/null; then git show FETCH_HEAD:x-token.enc > state/x-token.enc; else rmdir state; fi
+      - name: Post today's picture to X
+        if: (steps.mode.outputs.mode == 'picture' && (github.event_name == 'schedule' || inputs.post_to_x)) || inputs.post_preview
+        env:
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+        run: npm run --silent x -- post-card --dir preview --state state/x-token.enc
       - name: Post today's reading to X
-        if: github.event_name == 'schedule' || inputs.post_to_x
+        if: steps.mode.outputs.mode == 'text' && (github.event_name == 'schedule' || inputs.post_to_x)
         env:
           X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
           X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
@@ -79,7 +121,7 @@ jobs:
           X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
         run: npm run --silent x -- check --feed site/feed.json --state state/x-token.enc
       - name: Save the X sign-in for tomorrow
-        if: always() && (github.event_name == 'schedule' || inputs.post_to_x || inputs.check_x)
+        if: always() && (github.event_name == 'schedule' || inputs.post_to_x || inputs.check_x || inputs.post_preview)
         run: |
           [ -f state/x-token.enc ] || exit 0
           cd state
