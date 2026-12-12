@@ -56,3 +56,7 @@ npm run x -- read-news --file latest.enc --key reader-private.pem
 ```
 
 Each run stops before it could spend more than $0.60 on X (about $0.005 per post and $0.01 per author read). A manual run from the Actions tab can look back further (up to 167 hours) or use a different cap.
+
+## Direct messages
+
+A third job (`.github/workflows/x-dm.yml`) reads the account's new direct messages three times a day and saves them, locked the same way, as `dm-latest.enc` on the `news` branch (`npm run x -- read-news --file dm-latest.enc --key reader-private.pem` opens it). It needs the `dm.read` permission, so after this was added the account had to be linked again with `connect`. X charges about $0.01 per message read, and the same message is not charged twice in a day. X's encrypted Chat cannot be read this way, and X has said every chat becomes encrypted on Jan 1 2027, so this part needs rework before then.

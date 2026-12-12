@@ -10,7 +10,7 @@
 import { constants, createCipheriv, createDecipheriv, privateDecrypt, publicEncrypt, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { lockState, refreshAccess, unlockState } from './client.js';
+import { chooseRefreshToken, lockState, refreshAccess, unlockState } from './client.js';
 
 export const X_SEARCH_URL = 'https://api.x.com/2/tweets/search/recent';
 // Pay-per-use prices from docs.x.com/x-api/getting-started/pricing (checked Dec 8 2026).
@@ -98,7 +98,7 @@ export async function readNews({ watchlist, env, statePath, publicKeyPem, outPat
   }
   let state = { refreshToken: null, lastPosted: null };
   if (existsSync(statePath)) state = unlockState(readFileSync(statePath, 'utf8'), creds.clientSecret);
-  const refreshToken = state.refreshToken ?? env.X_REFRESH_TOKEN;
+  const { refreshToken, seededFrom } = chooseRefreshToken(state, env.X_REFRESH_TOKEN);
   if (!refreshToken) {
     log('The X account is not linked yet, so nothing was read.');
     return { read: false, reason: 'not-linked' };
@@ -109,7 +109,7 @@ export async function readNews({ watchlist, env, statePath, publicKeyPem, outPat
   };
   const tokens = await refreshAccess(refreshToken, creds);
   // Save the renewed sign-in first: once X replaces the refresh token, the old one stops working.
-  state = { ...state, refreshToken: tokens.refreshToken ?? refreshToken };
+  state = { ...state, refreshToken: tokens.refreshToken ?? refreshToken, seededFrom };
   save(state);
 
   const sinceIds = { ...(state.newsSinceIds ?? {}) };
