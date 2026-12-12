@@ -161,7 +161,7 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
   .brand em { font-style:normal; color:#35c9a5; }
   .brand svg { width:28px; height:28px; flex:none; }
   .top nav { display:flex; gap:26px; font-size:14.5px; height:100%; }
-  .top nav a { color:#b4bcc6; text-decoration:none; display:flex; align-items:center; border-bottom:2px solid transparent; border-top:2px solid transparent; }
+  .top nav a { color:#b4bcc6; text-decoration:none; white-space:nowrap; display:flex; align-items:center; border-bottom:2px solid transparent; border-top:2px solid transparent; }
   .top nav a:hover { color:#fff; }
   .top nav a[aria-current] { color:#fff; border-bottom-color:#35c9a5; }
 
@@ -232,7 +232,7 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
   tbody th a { color:var(--ink); text-decoration:none; } tbody th a:hover { color:var(--accent); }
   .sn { font-family:var(--mono); font-size:12px; font-weight:500; color:var(--soft); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:2px 6px; margin-right:8px; }
   .n { text-align:right; font-variant-numeric: tabular-nums; }
-  td.share { font-weight:600; background:linear-gradient(var(--accent),var(--accent)) right 14px bottom 7px / calc((100% - 28px) * var(--w)) 2px no-repeat; }
+  td.share { font-weight:600; }
   .tag { display:inline-block; font-size:13px; line-height:1.3; color:var(--soft); border:1px solid var(--line); border-radius:999px; padding:3px 10px; background:var(--bg); white-space:nowrap; }
   td.read { min-width:0; }
   .more { margin-top: 12px; }
@@ -295,6 +295,13 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
     .top .wrap { height:54px; gap:14px; }
     .brand { font-size:18px; gap:8px; } .brand svg { width:24px; height:24px; }
     .top nav { gap:16px; font-size:13.5px; }
+  }
+  @media (max-width: 480px) {
+    /* The name on one line, the links on the next, so nothing wraps on a phone. */
+    .top .wrap { height:auto; flex-wrap:wrap; row-gap:0; padding-top:10px; }
+    .top nav { width:100%; height:38px; gap:20px; margin-left:0; }
+  }
+  @media (max-width: 640px) {
     h1, .hero.plain h1 { font-size:32px; }
     .lede { font-size:17px; }
     .hero .wrap { padding-top:32px; padding-bottom:32px; }
@@ -384,13 +391,13 @@ const social = (title, description, path) => `<link rel="canonical" href="${SITE
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@subnetledger">`;
 
-const footer = (root) => `<footer><div class="wrap">
+const footer = (root, hasReceipts = false) => `<footer><div class="wrap">
   <div>
     <a class="brand" href="${root}index.html">${MARK}<span>Subnet <em>Ledger</em></span></a>
     <p>Subnet Ledger is independent: it holds no stake in any subnet, takes no payment or sponsorship from them, and pays for every test purchase with its own money. Its author holds TAO, Bittensor's main token. <a href="${root}method.html">How this is done</a>.</p>
     <p>See a number that looks wrong, or run one of these subnets? Email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>, and it will be checked and corrected in public.</p>
   </div>
-  <nav class="links"><b>On this site</b><a href="${root}index.html#spending">Gamma spending</a><a href="${root}method.html">Method</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
+  <nav class="links"><b>On this site</b>${hasReceipts ? `<a href="${root}purchases.html">Purchases</a>` : ''}<a href="${root}index.html#spending">Gamma spending</a><a href="${root}method.html">Method</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
 </div></footer>`;
 
 const READS = [
@@ -421,7 +428,7 @@ ${topBar('', '/', hasReceipts)}
   <p><a href="/">Go to the front page</a></p>
 </div></div>
 <main></main>
-${footer('/')}
+${footer('/', hasReceipts)}
 </body>
 </html>
 `;
@@ -551,7 +558,7 @@ ${purchaseOnly(list).length > 0 ? `
   </section>
 
 </main>
-${footer('')}
+${footer('', list.length > 0)}
 </body>
 </html>
 `;
@@ -625,7 +632,7 @@ ${topBar('method', '', hasReceipts)}
   </section>
 
 </main>
-${footer('')}
+${footer('', hasReceipts)}
 </body>
 </html>
 `;
@@ -638,7 +645,7 @@ export function buildHtml(feed, receipts = []) {
   const rows = feed.subnets.filter((s) => s.spentUsd >= 100).map((s) => `
         <tr>
           <th scope="row"><a href="sn/${s.netuid}.html">${badge(s.netuid)}</a></th>
-          <td class="n share" data-l="Spent" style="--w:${Math.max(0.03, s.spentUsd / Math.max(1, ...feed.subnets.map((x) => x.spentUsd))).toFixed(3)}">${usd(s.spentUsd)}</td>
+          <td class="n share" data-l="Spent">${usd(s.spentUsd)}</td>
           <td class="n" data-l="Outside money">${usd(s.outsideSpentUsd)}</td>
           <td class="n" data-l="From emissions">${pct(s.emissionShare)}</td>
           <td class="n" data-l="Paying wallets">${s.payers}${s.payersUnconfirmed ? '*' : ''}</td>
@@ -750,7 +757,7 @@ ${small.length > 0 ? `  <p class="more"><small>${small.length} more subnet${smal
   </div>
   </section>
 </main>
-${footer('')}
+${footer('', hasReceipts)}
 </body>
 </html>
 `;
@@ -831,7 +838,7 @@ ${trend.length > 1 ? `    <div>
   </ul>
   </section>
 </main>
-${footer('../')}
+${footer('../', shown.length > 0)}
 </body>
 </html>
 `;
