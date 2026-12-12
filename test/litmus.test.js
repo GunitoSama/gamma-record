@@ -464,3 +464,53 @@ test('general findings are shown as findings, not as purchase rows with empty co
   assert.match(html, /Fees matter at small sizes\./);
   assert.doesNotMatch(html, /<th>Matched price list<\/th>/);
 });
+
+test('demand signals: weekly outside money, outside share, returning buyers and largest-buyer share', async () => {
+  const { demandSignals, SIGNAL_LEVELS } = await import('../src/litmus/metrics.js');
+  // One reading a day. On SN51 a subnet owner spends $300 a day from emissions and wallet A spends $100 a day of outside money.
+  // On SN64 wallet B spends $50 a day, but only in the first week.
+  const reading = (n) => ({ block: 100 + n, hash: `0x${n}`, ts: Date.UTC(2026, 10, 19 + n), enabled: [51, 64],
+    deposits: [{ netuid: 51, hotkey: 'eHot', coldkey: 'ownerOf3', balance: 0n }, { netuid: 51, hotkey: 'aHot', coldkey: 'A', balance: 0n }, { netuid: 64, hotkey: 'bHot', coldkey: 'B', balance: 0n }],
+    spent: [{ netuid: 51, service: 's', hotkey: 'eHot', amount: BigInt(300 * n) * USD }, { netuid: 51, service: 's', hotkey: 'aHot', amount: BigInt(100 * n) * USD }, { netuid: 64, service: 's', hotkey: 'bHot', amount: BigInt(50 * Math.min(n, 6)) * USD }],
+    routes: [{ source: 3, target: 51, coldkey: 'ownerOf3' }] });
+  const days = (count) => Array.from({ length: count }, (_, n) => reading(n));
+
+  const short = days(15);
+  const report = computeMetrics(short.at(-1), [], short);
+  const g = report.signals;
+  assert.equal(g.historyDays, 14);
+  assert.equal(g.outsideWeekUsd, 700); // A only: B stopped after the first week
+  assert.deepEqual(g.outsideWeeksUsd, [700, 1000, null, null]); // the week before had A $700 and B $300
+  assert.equal(g.outsideShare, Number(((1400 + 300) / (1400 + 300 + 4200)).toFixed(4)));
+  assert.equal(g.outsideShareWeek, 0.25);
+  assert.deepEqual(g.emissionTopSubnet, { netuid: 51, share: 1 });
+  assert.equal(g.returning.measured, false); // two weeks is not enough to say who comes back
+  assert.equal(g.returning.wallets, null);
+  assert.deepEqual(g.topBuyer, { services: 1, above: 1, lowest: 0.75, highest: 0.75 }); // only SN51 has $1,000 or more
+  assert.equal(g.agentBuyersSeen, false);
+
+  // With eight weeks of readings the returning buyers are counted: A bought every week, B in one week only.
+  const long = days(SIGNAL_LEVELS.repeatHistoryDays + 1);
+  const later = computeMetrics(long.at(-1), [], long).signals;
+  assert.equal(later.returning.measured, true);
+  assert.equal(later.returning.wallets, 1);
+  assert.deepEqual(later.outsideWeeksUsd, [700, 700, 700, 700]);
+
+  // Without any record of emission-funded spending there is nothing to base the signals on.
+  const plain = short.map((r) => ({ ...r, routes: [] }));
+  assert.equal(computeMetrics(plain.at(-1), [], plain).signals, null);
+
+  // The page shows the panel with its levels labelled as judgment and the disclosure next to it, and never a wallet.
+  const site = buildSite(report, short);
+  const html = site['index.html'];
+  assert.match(html, /Gamma demand signals/);
+  assert.match(html, /our own judgment, not an industry standard/);
+  assert.match(html, /author holds TAO/);
+  assert.match(html, /Above \$250,000 a week, 4 weeks in a row/);
+  assert.match(html, /Too early to measure/);
+  assert.match(html, /Not yet seen/);
+  assert.match(html, /14 days of readings so far/);
+  assert.equal(JSON.parse(site['feed.json']).demandSignals.outsideWeekUsd, 700);
+  assert.doesNotMatch(html, /aHot|bHot|eHot|ownerOf3/);
+  assert.doesNotMatch(buildSite(computeMetrics(plain.at(-1), [], plain), plain)['index.html'], /Gamma demand signals/);
+});

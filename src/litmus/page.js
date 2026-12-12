@@ -2,6 +2,7 @@
 // the same numbers for programs and AI agents (feed.json), and a plain guide for AI readers (llms.txt).
 // Only totals are published. The one wallet address that appears is Subnet Ledger's own buyer wallet.
 import { gammaToUsd } from './units.js';
+import { SIGNAL_LEVELS } from './metrics.js';
 
 // Names for the subnets seen so far. A subnet not listed here is shown by number only.
 // Display names as each team publishes them (on-chain service listing or own site). Labels only, not findings.
@@ -99,8 +100,95 @@ export function buildFeed(report, series = []) {
         unspentUsd: Math.round(s.outstandingUsd),
         read: s.read.text,
       })),
+    demandSignals: feedSignals(report.signals),
     trend: spendTrend(series),
   };
+}
+
+// "Gamma demand signals": five things we watch, each with the level we watch for. The levels are our judgment and say so.
+const round4 = (n) => (n === null || n === undefined ? null : Number(n.toFixed(4)));
+function feedSignals(g) {
+  if (!g) return null;
+  return {
+    note: 'Levels are Subnet Ledger\'s own judgment, not a standard.',
+    levels: SIGNAL_LEVELS,
+    historyDays: g.historyDays,
+    outsideWeekUsd: g.outsideWeekUsd === null ? null : Math.round(g.outsideWeekUsd),
+    outsideWeeksUsd: g.outsideWeeksUsd.map((w) => (w === null ? null : Math.round(w))),
+    outsideShare: round4(g.outsideShare),
+    outsideShareWeek: round4(g.outsideShareWeek),
+    emissionTopSubnet: g.emissionTopSubnet ? { netuid: g.emissionTopSubnet.netuid, share: round4(g.emissionTopSubnet.share) } : null,
+    returning: g.returning,
+    topBuyer: { ...g.topBuyer, lowest: round4(g.topBuyer.lowest), highest: round4(g.topBuyer.highest) },
+    agentBuyersSeen: g.agentBuyersSeen,
+  };
+}
+
+export const SIGNALS_INTRO = 'Five things we watch to see whether Gamma spending is turning into demand from outside customers. Each level is our own judgment, not an industry standard. Subnet Ledger\'s author holds TAO, Bittensor\'s main token.';
+
+function signalsPanel(feed) {
+  const g = feed.demandSignals;
+  if (!g) return '';
+  const L = g.levels;
+  const below = ['Not at this level', ''];
+  const at = ['At this level', ' on'];
+  const early = ['Too early to measure', ''];
+  const weeksKnown = g.outsideWeeksUsd.filter((w) => w !== null);
+  const sustained = weeksKnown.length === L.weeksInARow && weeksKnown.every((w) => w >= L.outsideWeekUsd);
+  const rows = [
+    {
+      name: 'Outside money per week',
+      what: 'Gamma spent in the last 7 days that did not come from another subnet\'s emissions.',
+      value: g.outsideWeekUsd === null ? '—' : usd(g.outsideWeekUsd),
+      detail: g.outsideWeekUsd === null ? 'Needs a week of daily readings.' : 'in the last 7 days',
+      level: `Above ${usd(L.outsideWeekUsd)} a week, ${L.weeksInARow} weeks in a row`,
+      status: g.outsideWeekUsd === null ? early : sustained ? at : below,
+    },
+    {
+      name: 'Outside share',
+      what: 'Outside money as a share of all Gamma spending. The rest is subnets paying each other from their emissions.',
+      value: pct(g.outsideShare),
+      detail: `of all Gamma spent so far${g.outsideShareWeek === null ? '' : `; ${pct(g.outsideShareWeek)} in the last 7 days`}.${g.emissionTopSubnet ? ` ${pct(g.emissionTopSubnet.share)} of the emission-funded spending went to ${label(g.emissionTopSubnet.netuid)}.` : ''}`,
+      level: `Above ${pct(L.outsideShare)}`,
+      status: g.outsideShare === null ? early : g.outsideShare > L.outsideShare ? at : below,
+    },
+    {
+      name: 'Buyers who come back',
+      what: `Outside wallets that bought in ${L.repeatWeeks} or more separate weeks.`,
+      value: g.returning.measured ? `${g.returning.wallets}${g.returning.upperBound ? '*' : ''}` : '—',
+      detail: g.returning.measured ? `wallets${g.returning.upperBound ? ', at most' : ''}` : `${g.historyDays} days of readings so far. We will not state a number before there are ${L.repeatHistoryDays}.`,
+      level: `${L.repeatWallets} or more wallets`,
+      status: !g.returning.measured ? early : g.returning.wallets >= L.repeatWallets ? at : below,
+    },
+    {
+      name: 'Largest buyer\'s share',
+      what: `At each subnet with ${usd(L.mainServiceUsd)} or more of Gamma spending, the share that came from its single largest wallet.`,
+      value: g.topBuyer.services === 0 ? '—' : `${g.topBuyer.above} of ${g.topBuyer.services}`,
+      detail: g.topBuyer.services === 0 ? 'No subnet has that much spending yet.' : `subnets have one wallet above ${pct(L.topBuyerShare)}. The largest wallet's share ranges from ${pct(g.topBuyer.lowest)} to ${pct(g.topBuyer.highest)}.`,
+      level: `No wallet above ${pct(L.topBuyerShare)} at any of them`,
+      status: g.topBuyer.services === 0 ? early : g.topBuyer.above === 0 ? at : below,
+    },
+    {
+      name: 'Agents buying',
+      what: 'Services that buy on behalf of AI agents, appearing among the largest outside buyers. This one is judged by hand, not computed.',
+      value: g.agentBuyersSeen ? 'Seen' : '—',
+      detail: g.agentBuyersSeen ? '' : 'We have not identified one among the largest outside buyers.',
+      level: 'Agent buyers among the largest outside buyers',
+      status: g.agentBuyersSeen ? at : ['Not yet seen', ''],
+    },
+  ];
+  return `
+  <section>
+  <h2 id="signals">Gamma demand signals</h2>
+  <p class="soft" style="max-width:86ch">${esc(SIGNALS_INTRO)}</p>
+  <div class="signals panel">
+    ${rows.map((r, i) => `<div class="signal">
+      <div class="sname"><i>${i + 1}</i><div><b>${esc(r.name)}</b><small>${esc(r.what)}</small></div></div>
+      <div class="snow"><span class="slab">Now</span><b>${esc(r.value)}</b><small>${esc(r.detail)}</small></div>
+      <div class="slevel"><span class="slab">Level we watch for · our judgment</span><span class="sl">${esc(r.level)}</span><span class="tag${r.status[1]}">${r.status[0]}</span></div>
+    </div>`).join('\n    ')}
+  </div>${g.returning.upperBound ? '\n  <p class="key"><small>* Some payers closed their deposit, so the wallet behind them cannot be seen and the count may be too high.</small></p>' : ''}
+  </section>`;
 }
 
 function withFindings(feed, series) {
@@ -236,6 +324,16 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
   .tag { display:inline-block; font-size:13px; line-height:1.3; color:var(--soft); border:1px solid var(--line); border-radius:999px; padding:3px 10px; background:var(--bg); white-space:nowrap; }
   td.read { min-width:0; }
   .more { margin-top: 12px; }
+  .signal { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr); gap:28px; padding:20px 22px; border-bottom:1px solid var(--line); align-items:start; }
+  .signal:last-child { border-bottom:0; }
+  .signal small { display:block; font-size:13.5px; line-height:1.5; color:var(--soft); margin-top:3px; }
+  .sname { display:flex; gap:14px; }
+  .sname i { flex:none; font-style:normal; font-family:var(--mono); font-size:12px; color:var(--accent); border:1px solid var(--line); background:var(--bg); border-radius:7px; width:26px; height:26px; display:flex; align-items:center; justify-content:center; margin-top:1px; }
+  .sname b { font-size:16px; font-weight:650; }
+  .slab { display:block; font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--faint); font-weight:600; margin-bottom:4px; }
+  .snow b { display:block; font-size:26px; font-weight:680; letter-spacing:-.02em; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .slevel .sl { display:block; font-size:14.5px; line-height:1.45; margin-bottom:9px; }
+  .tag.on { color:var(--accent); border-color:var(--accent); background:var(--tint); }
   .key { margin-top:12px; max-width:none; }
   .key small { display:block; font-size:13.5px; line-height:1.6; max-width:110ch; }
 
@@ -315,6 +413,8 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
     .chart { padding:16px 14px 12px; } .chart .plot { height:180px; }
     .week, ul.list { padding-left:16px; padding-right:16px; }
     .defs { grid-template-columns:1fr; }
+    .signal { grid-template-columns:1fr; gap:14px; padding:18px 16px; }
+    .snow b { font-size:23px; }
     .scroll { overflow: visible; }
     table { min-width: 0; }
     thead { display: none; }
@@ -720,6 +820,7 @@ ${t.outsideSpentUsd === null ? `    <div class="tile"><b>${usd(t.spentUsd)}</b><
     <div class="tile"><b>${usd(t.unspentUsd)}</b><small>bought but not yet spent</small></div>
   </div>
   </section>
+${signalsPanel(feed)}
 ${trend.length > 1 || (feed.thisWeek ?? []).length > 0 ? `
   <section class="duo">
 ${trend.length > 1 ? `    <div>

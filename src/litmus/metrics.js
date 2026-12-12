@@ -100,6 +100,111 @@ function activeDaysFromSeries(series, ownerOf) {
   return days;
 }
 
+// The levels Subnet Ledger watches for in its "Gamma demand signals". They are judgment calls, kept in one place.
+export const SIGNAL_LEVELS = {
+  outsideWeekUsd: 250000, // outside money in one week
+  weeksInARow: 4, // for this many weeks running
+  outsideShare: 0.5, // outside money as a share of all Gamma spending
+  repeatWeeks: 4, // a returning buyer bought in this many separate weeks
+  repeatWallets: 200, // and this many wallets did so
+  repeatHistoryDays: 56, // returning buyers are not measured before this much history exists
+  topBuyerShare: 0.2, // the largest buyer at a main service
+  mainServiceUsd: 1000, // a subnet counts as a main service from this much spending
+};
+
+const DAY_MS = 86400000;
+
+// Five signals of whether Gamma spending is turning into demand from outside customers.
+// Everything is worked out from the daily readings. Returns null when the readings do not record
+// which spending came from other subnets' emissions, because the signals rest on that split.
+export function demandSignals(snapshot, events = [], series = [], subnets = []) {
+  const fromEmissions = emissionWallets(snapshot, series);
+  if (!fromEmissions) return null;
+  const ownerOf = ownerLookup(snapshot, events, series);
+  const readings = (series.length > 0 && series.at(-1).block === snapshot.block ? series : [...series, snapshot]).filter((r) => Number.isFinite(r.ts));
+  const none = new Set();
+  // For one reading: outside money so far, emission-funded money so far, and each outside wallet's total.
+  const view = (reading) => {
+    let outside = 0n;
+    let emission = 0n;
+    const wallets = new Map();
+    for (const s of reading.spent) {
+      const payer = ownerOf(s.netuid, s.hotkey);
+      if ((fromEmissions.get(s.netuid) ?? none).has(payer)) emission += s.amount;
+      else {
+        outside += s.amount;
+        wallets.set(payer, (wallets.get(payer) ?? 0n) + s.amount);
+      }
+    }
+    return { ts: reading.ts, outside, emission, wallets };
+  };
+  const views = readings.map(view);
+  const latest = views.at(-1);
+  const first = views[0];
+  const historyDays = Math.floor((latest.ts - first.ts) / DAY_MS);
+
+  // The reading closest to a moment, if there is one within a day and a half of it.
+  const near = (ts) => {
+    let best = null;
+    for (const v of views) if (best === null || Math.abs(v.ts - ts) < Math.abs(best.ts - ts)) best = v;
+    return best && Math.abs(best.ts - ts) <= 1.5 * DAY_MS ? best : null;
+  };
+  // Outside and emission-funded money in each of the last four 7-day stretches, newest first. null = no reading that far back.
+  const weeks = [];
+  for (let k = 0; k < SIGNAL_LEVELS.weeksInARow; k += 1) {
+    const end = k === 0 ? latest : near(latest.ts - k * 7 * DAY_MS);
+    const start = near(latest.ts - (k + 1) * 7 * DAY_MS);
+    weeks.push(end && start && end !== start ? { outsideUsd: gammaToUsd(end.outside - start.outside), emissionUsd: gammaToUsd(end.emission - start.emission) } : null);
+  }
+  const week = weeks[0];
+  const total = latest.outside + latest.emission;
+
+  // In how many separate weeks did each outside wallet's spending go up? Weeks are counted from the first reading.
+  const activeWeeks = new Map();
+  let before = new Map();
+  for (const v of views) {
+    const index = Math.floor((v.ts - first.ts) / (7 * DAY_MS));
+    for (const [wallet, amount] of v.wallets) {
+      if (amount > (before.get(wallet) ?? 0n)) {
+        if (!activeWeeks.has(wallet)) activeWeeks.set(wallet, new Set());
+        activeWeeks.get(wallet).add(index);
+      }
+    }
+    before = v.wallets;
+  }
+  const returning = [...activeWeeks].filter(([, set]) => set.size >= SIGNAL_LEVELS.repeatWeeks).map(([wallet]) => wallet);
+  const measured = historyDays >= SIGNAL_LEVELS.repeatHistoryDays;
+
+  // The largest buyer's share at each main service, without saying who the buyer is.
+  const main = subnets.filter((s) => s.spentUsd >= SIGNAL_LEVELS.mainServiceUsd);
+  const shares = main.map((s) => s.topPayerShare);
+  // Where the emission-funded spending goes.
+  const emissionTotal = subnets.reduce((t, s) => t + (s.emissionSpentUsd ?? 0), 0);
+  const emissionTop = [...subnets].sort((a, b) => (b.emissionSpentUsd ?? 0) - (a.emissionSpentUsd ?? 0))[0];
+
+  return {
+    historyDays,
+    outsideWeekUsd: week ? week.outsideUsd : null,
+    outsideWeeksUsd: weeks.map((w) => (w ? w.outsideUsd : null)),
+    outsideShare: total > 0n ? share(latest.outside, total) : null,
+    outsideShareWeek: week && week.outsideUsd + week.emissionUsd > 0 ? week.outsideUsd / (week.outsideUsd + week.emissionUsd) : null,
+    emissionTopSubnet: emissionTotal > 0 && emissionTop ? { netuid: emissionTop.netuid, share: emissionTop.emissionSpentUsd / emissionTotal } : null,
+    returning: {
+      measured,
+      wallets: measured ? returning.length : null,
+      upperBound: measured && returning.some((w) => w.startsWith('unknown owner of ')),
+    },
+    topBuyer: {
+      services: main.length,
+      above: shares.filter((x) => x > SIGNAL_LEVELS.topBuyerShare).length,
+      lowest: shares.length > 0 ? Math.min(...shares) : null,
+      highest: shares.length > 0 ? Math.max(...shares) : null,
+    },
+    // Whether services that buy on behalf of AI agents are among the largest outside buyers. Judged by hand, not computed.
+    agentBuyersSeen: false,
+  };
+}
+
 // snapshot: the latest reading. events: full history if it was ever loaded (optional).
 // series: all saved readings, oldest first, about a day apart (optional).
 export function computeMetrics(snapshot, events = [], series = []) {
@@ -228,6 +333,7 @@ export function computeMetrics(snapshot, events = [], series = []) {
       payers: allPayers.size,
       holders: new Set(snapshot.deposits.map((d) => d.coldkey)).size,
     },
+    signals: demandSignals(snapshot, events, series, subnets),
     subnets,
   };
 }
