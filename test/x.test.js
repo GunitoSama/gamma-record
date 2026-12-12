@@ -209,3 +209,16 @@ test('the message reader flags only new messages from other people, locks them a
   assert.match(unlockForReader(readFileSync(`${dir}/dm.enc`, 'utf8'), privateKey), /No new messages/);
   rmSync(dir, { recursive: true, force: true });
 });
+
+import { loadState } from '../src/x/client.js';
+
+test('a saved sign-in that cannot be opened is set aside instead of crashing', () => {
+  const logs = [];
+  const files = { 'ok.enc': lockState({ refreshToken: 'r', lastPosted: null }, 'sec'), 'bad.enc': 'not-a-real-file' };
+  const fs = { existsSync: (p) => p in files, readFileSync: (p) => files[p] };
+  assert.deepEqual(loadState('ok.enc', 'sec', fs, (l) => logs.push(l)), { refreshToken: 'r', lastPosted: null });
+  assert.deepEqual(loadState('ok.enc', 'other-secret', fs, (l) => logs.push(l)), { refreshToken: null, lastPosted: null });
+  assert.deepEqual(loadState('bad.enc', 'sec', fs, (l) => logs.push(l)), { refreshToken: null, lastPosted: null });
+  assert.deepEqual(loadState('missing.enc', 'sec', fs), { refreshToken: null, lastPosted: null });
+  assert.equal(logs.length, 2);
+});

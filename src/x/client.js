@@ -83,6 +83,19 @@ export function chooseRefreshToken(state, envTokenRaw) {
   return { refreshToken: state.refreshToken ?? envToken ?? null, seededFrom: state.seededFrom ?? seed, replaced: false };
 }
 
+// Opens the saved state. If it cannot be opened (the Client Secret changed, or the file is damaged), starts fresh
+// so that a newly pasted X_REFRESH_TOKEN secret can take over instead of the job crashing.
+export function loadState(statePath, clientSecret, { existsSync, readFileSync }, log = () => {}) {
+  const fresh = { refreshToken: null, lastPosted: null };
+  if (!existsSync(statePath)) return fresh;
+  try {
+    return unlockState(readFileSync(statePath, 'utf8'), clientSecret);
+  } catch {
+    log('The saved X sign-in could not be opened (were the app keys changed?), so the X_REFRESH_TOKEN secret is used instead.');
+    return fresh;
+  }
+}
+
 export function pkcePair() {
   const verifier = randomBytes(48).toString('base64url');
   const challenge = createHash('sha256').update(verifier).digest('base64url');

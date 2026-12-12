@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { composePost } from './compose.js';
 import { readNews, unlockForReader } from './news.js';
-import { X_AUTHORIZE_URL, X_SCOPES, chooseRefreshToken, createPost, deletePost, exchangeCode, lockState, pkcePair, refreshAccess, unlockState } from './client.js';
+import { X_AUTHORIZE_URL, X_SCOPES, chooseRefreshToken, createPost, loadState, deletePost, exchangeCode, lockState, pkcePair, refreshAccess, unlockState } from './client.js';
 import { readMessages } from './dm.js';
 
 const CALLBACK = 'http://127.0.0.1:8765/callback';
@@ -34,8 +34,7 @@ export async function postToday({ feed, env, statePath, now = new Date(), fetchI
     log('Posting to X is not set up yet (no keys), so nothing was sent.');
     return { posted: false, reason: 'not-set-up' };
   }
-  let state = { refreshToken: null, lastPosted: null };
-  if (existsSync(statePath)) state = unlockState(readFileSync(statePath, 'utf8'), creds.clientSecret);
+  let state = loadState(statePath, creds.clientSecret, { existsSync, readFileSync }, log);
   const today = now.toISOString().slice(0, 10);
   if (!checkOnly && state.lastPosted === today) {
     log(`Already posted today (${today}), so nothing was sent.`);
@@ -110,8 +109,7 @@ export async function postText({ text, deleteId = null, env, statePath, fetchImp
   if (clean.length > 280) throw new Error(`The post is ${clean.length} characters, over X's 280.`);
   const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
   if (!creds.clientId || !creds.clientSecret) throw new Error('No X keys, so nothing was sent.');
-  let state = { refreshToken: null, lastPosted: null };
-  if (existsSync(statePath)) state = unlockState(readFileSync(statePath, 'utf8'), creds.clientSecret);
+  let state = loadState(statePath, creds.clientSecret, { existsSync, readFileSync }, log);
   const { refreshToken, seededFrom } = chooseRefreshToken(state, env.X_REFRESH_TOKEN);
   if (!refreshToken) throw new Error('The X account is not linked yet.');
   const tokens = await refreshAccess(refreshToken, creds);
@@ -130,8 +128,7 @@ export async function postText({ text, deleteId = null, env, statePath, fetchImp
 export async function showProfile({ env, statePath, fetchImpl = fetch, log = console.log }) {
   const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
   if (!creds.clientId || !creds.clientSecret) throw new Error('No X keys, so nothing was read.');
-  let state = { refreshToken: null, lastPosted: null };
-  if (existsSync(statePath)) state = unlockState(readFileSync(statePath, 'utf8'), creds.clientSecret);
+  let state = loadState(statePath, creds.clientSecret, { existsSync, readFileSync }, log);
   const { refreshToken, seededFrom } = chooseRefreshToken(state, env.X_REFRESH_TOKEN);
   if (!refreshToken) throw new Error('The X account is not linked yet.');
   const tokens = await refreshAccess(refreshToken, creds);
