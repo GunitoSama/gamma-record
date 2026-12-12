@@ -4,6 +4,7 @@
 //   npm run x -- connect     one-time: link the X account from your own computer
 //   npm run x -- post        send today's post (used by the daily job)
 //   npm run x -- check       confirm the sign-in works and renew it, without posting
+//   npm run x -- say         send one post from a text file (--file); --delete <id> first removes an earlier post. The daily post is unaffected
 //   npm run x -- profile     print the linked account's public profile (name, bio, link, banner), posting nothing
 //   npm run x -- dm          read new direct messages and write them, locked, for the project (used by the DM job)
 //   npm run x -- news        search X for the watchlist and write a locked digest (used by the news job)
@@ -17,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { composePost } from './compose.js';
 import { readNews, unlockForReader } from './news.js';
-import { X_AUTHORIZE_URL, X_SCOPES, chooseRefreshToken, createPost, exchangeCode, lockState, pkcePair, refreshAccess, unlockState } from './client.js';
+import { X_AUTHORIZE_URL, X_SCOPES, chooseRefreshToken, createPost, deletePost, exchangeCode, lockState, pkcePair, refreshAccess, unlockState } from './client.js';
 import { readMessages } from './dm.js';
 
 const CALLBACK = 'http://127.0.0.1:8765/callback';
@@ -102,6 +103,30 @@ async function connect(env, log) {
 }
 
 // Prints the linked account's own public profile. Renews and saves the sign-in like the other commands.
+// Sends one post with the given text. Renews and saves the sign-in; leaves the daily post's own record alone.
+export async function postText({ text, deleteId = null, env, statePath, fetchImpl = fetch, log = console.log }) {
+  const clean = (text ?? '').replace(/\r/g, '').trim();
+  if (!clean && !deleteId) throw new Error('The post is empty.');
+  if (clean.length > 280) throw new Error(`The post is ${clean.length} characters, over X's 280.`);
+  const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
+  if (!creds.clientId || !creds.clientSecret) throw new Error('No X keys, so nothing was sent.');
+  let state = { refreshToken: null, lastPosted: null };
+  if (existsSync(statePath)) state = unlockState(readFileSync(statePath, 'utf8'), creds.clientSecret);
+  const { refreshToken, seededFrom } = chooseRefreshToken(state, env.X_REFRESH_TOKEN);
+  if (!refreshToken) throw new Error('The X account is not linked yet.');
+  const tokens = await refreshAccess(refreshToken, creds);
+  mkdirSync(dirname(statePath), { recursive: true });
+  writeFileSync(statePath, `${lockState({ ...state, refreshToken: tokens.refreshToken ?? refreshToken, seededFrom }, creds.clientSecret)}\n`);
+  if (deleteId) {
+    await deletePost(deleteId, tokens.accessToken, { fetchImpl });
+    log(`Deleted post ${deleteId}.`);
+    if (!clean) return null;
+  }
+  const id = await createPost(clean, tokens.accessToken, { fetchImpl });
+  log(`Posted: https://x.com/i/status/${id}`);
+  return id;
+}
+
 export async function showProfile({ env, statePath, fetchImpl = fetch, log = console.log }) {
   const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
   if (!creds.clientId || !creds.clientSecret) throw new Error('No X keys, so nothing was read.');
@@ -139,6 +164,9 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
   } else if (command === 'check') {
     const feed = JSON.parse(readFileSync(feedPath, 'utf8'));
     await postToday({ feed, env, statePath: option(args, 'state', 'state/x-token.enc'), log, checkOnly: true });
+  } else if (command === 'say') {
+    const file = option(args, 'file', 'post-once.txt');
+    await postText({ text: existsSync(file) ? readFileSync(file, 'utf8') : '', deleteId: option(args, 'delete', null), env, statePath: option(args, 'state', 'state/x-token.enc'), log });
   } else if (command === 'profile') {
     await showProfile({ env, statePath: option(args, 'state', 'state/x-token.enc'), log });
   } else if (command === 'dm') {
@@ -166,7 +194,7 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
   } else if (command === 'connect') {
     await connect(env, log);
   } else {
-    log('Commands: preview [--days 7] | connect | check | post | profile | dm | news | read-news');
+    log('Commands: preview [--days 7] | connect | check | post | say | profile | dm | news | read-news');
   }
 }
 

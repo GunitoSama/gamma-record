@@ -170,6 +170,7 @@ test('a changed X_REFRESH_TOKEN secret replaces the saved sign-in once, then the
   // Saved before fingerprints existed: keep the saved token (the secret is the stale original) and adopt the secret as its seed.
   assert.deepEqual(chooseRefreshToken({ refreshToken: 'rotated', lastPosted: null }, 'secret-v1'), { refreshToken: 'rotated', seededFrom: tokenFingerprint('secret-v1'), replaced: false });
   assert.deepEqual(chooseRefreshToken({ refreshToken: 'rotated', seededFrom: 'x' }, undefined).refreshToken, 'rotated');
+  assert.equal(chooseRefreshToken({ refreshToken: null }, ' secret-v3\n').refreshToken, 'secret-v3');
 });
 
 import { readMessages } from '../src/x/dm.js';
