@@ -506,6 +506,52 @@ def topup(netuids):
     save(receipt, "topup-check")
 
 
+def transfer(netuid, usd, dest_coldkey):
+    """Services that take Gamma only through an account (Targon SN4): mint into our own deposit,
+    then send it to the account's wallet with `gamma transfer` (never `gamma spend` there)."""
+    if usd > PER_SUBNET_CAP_USD:
+        sys.exit(f"${usd} is over the ${PER_SUBNET_CAP_USD} per-subnet cap. Nothing bought.")
+    receipt = {"kind": "gamma purchase by transfer", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid,
+               "target_usd": usd, "dest_coldkey": dest_coldkey, "started": now(), "buyer_coldkey": coldkey_address()}
+    receipt["transfer_help"] = btcli("gamma", "transfer", "--help")
+    receipt["wallet_before"] = btcli("wallet", "balance", wallet=True)
+    tao, quote = tao_for_usd(netuid, usd)
+    receipt["quote"] = quote
+    if not tao:
+        save(receipt, f"sn{netuid}-stopped")
+        sys.exit("Stopped: could not read a mint quote. Nothing bought.")
+    receipt["amount_tao"] = tao
+    mint = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", "buyer/spend", "--amount-tao", str(tao), wallet=True)
+    receipt["mint"] = mint
+    if mint["rc"] != 0:
+        save(receipt, f"sn{netuid}-mint-failed")
+        sys.exit("Mint failed. See receipt.")
+    deposit = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", "buyer/spend")
+    receipt["deposit_after_mint"] = deposit
+    minted = None
+    try:
+        minted = float(mint["body"]["data"]["minted"]["gamma"])
+    except (TypeError, KeyError, ValueError):
+        pass
+    amount = f"{int((minted or usd * 0.99) * 100) / 100:.2f}"
+    receipt["amount_gamma_sent"] = amount
+    hotkey_ss58 = None
+    try:
+        hotkey_ss58 = mint["body"]["data"]["minted"]["hotkey_ss58"]
+    except (TypeError, KeyError):
+        pass
+    args = ["gamma", "transfer", "--netuid", str(netuid), "--dest-coldkey", dest_coldkey, "--amount-gamma", amount]
+    if hotkey_ss58:
+        args += ["--origin-hotkey", hotkey_ss58]
+    receipt["transfer"] = btcli(*args, wallet=True)
+    receipt["deposit_after_transfer"] = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", "buyer/spend")
+    receipt["wallet_after"] = btcli("wallet", "balance", wallet=True)
+    receipt["finished"] = now()
+    save(receipt, f"sn{netuid}-transfer")
+    t = receipt["transfer"]
+    print(f"Transfer rc={t['rc']} {json.dumps(t['body'])[:600]} {t['stderr'][:600]}")
+
+
 def call(netuid, op, inputs):
     """One raw service call, for clean-up steps."""
     res = btcli("service", "call", *svc(netuid), op, "--inputs", inputs, wallet=True)
@@ -519,6 +565,9 @@ def call(netuid, op, inputs):
 if __name__ == "__main__":
     if len(sys.argv) >= 5 and sys.argv[1] == "call":
         call(int(sys.argv[2]), sys.argv[3], " ".join(sys.argv[4:]))
+        sys.exit(0)
+    if len(sys.argv) == 5 and sys.argv[1] == "transfer":
+        transfer(int(sys.argv[2]), float(sys.argv[3]), sys.argv[4])
         sys.exit(0)
     if len(sys.argv) >= 2 and sys.argv[1] == "topup":
         topup([int(n) for n in sys.argv[2:]])
