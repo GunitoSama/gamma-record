@@ -19,3 +19,5 @@ Every entry needs a `service` name and a `date` written like `2026-12-09`. An en
   "finding": "Worked with no sign-up. Credit showed in 30 seconds; 1% less credit than Gamma spent."
 }
 ```
+
+A finding about buying Gamma in general, not one purchase at one service, gets `"general": true`. It is shown as a short finding above the purchases table, with no price columns.

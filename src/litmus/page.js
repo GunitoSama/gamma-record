@@ -4,7 +4,8 @@
 import { gammaToUsd } from './units.js';
 
 // Names for the subnets seen so far. A subnet not listed here is shown by number only.
-export const SUBNET_NAMES = { 24: null, 28: 'SayGM', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 117: 'everyframe' };
+// Display names as each team publishes them (on-chain service listing or own site). Labels only, not findings.
+export const SUBNET_NAMES = { 4: 'Targon', 19: 'Blockmachine', 22: 'Desearch', 24: null, 28: 'SayGM', 34: 'Yugos', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 90: 'KubeTEE', 94: 'Cathedral', 110: 'Green Compute', 117: 'everyframe', 118: 'Ditto', 127: 'Zils' };
 
 // The chain only began keeping a running total of spending on this date.
 export const COUNTING_SINCE = '2026-11-19';
@@ -205,6 +206,8 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
   .sechead { display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
   .sechead h2 { margin:0; }
   .sechead .stamp { color:var(--faint); }
+  .findings { padding-left:1.1em; }
+  .findings li { margin:0 0 14px; max-width:72ch; line-height:1.5; }
   .note { border:1px solid var(--line); border-left:3px solid var(--accent); background:var(--tint); padding:10px 14px; border-radius:0 10px 10px 0; margin:14px 0; max-width:none; font-size:14.5px; color:var(--soft); }
   .note small { font-size:inherit; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:0 1px 2px rgba(16,24,40,.04); }
@@ -377,7 +380,7 @@ const social = (title, description, path) => `<link rel="canonical" href="${SITE
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${SITE}/${path}">
-<meta property="og:image" content="${SITE}/og.png">
+<meta property="og:image" content="${SITE}/og.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@subnetledger">`;
 
@@ -478,6 +481,21 @@ export function unusableReceipts(receipts = []) {
   return receipts.filter((r) => r && r.publish === true && !usable(r));
 }
 
+// A receipt marked "general": true is a finding about buying Gamma at all, not one purchase at one
+// service. It is shown as a short finding, not as a table row with empty price columns.
+const isGeneral = (r) => r.general === true;
+const purchaseOnly = (list) => list.filter((r) => !isGeneral(r));
+const generalOnly = (list) => list.filter(isGeneral);
+
+function generalFindings(list) {
+  if (list.length === 0) return '';
+  return `
+  <h2>What we learned about buying Gamma</h2>
+  <ul class="findings">${list.map((r) => `
+    <li><b>${esc(r.service)}</b> <small>· ${esc(niceDate(r.date))}</small><br>${esc(r.finding ?? '')}</li>`).join('')}
+  </ul>`;
+}
+
 const yesNo = (v) => (v === true ? 'Yes' : v === false ? 'No' : v ? String(v) : '—');
 const money = (n) => (typeof n !== 'number' ? '—' : n >= 1 ? `$${n.toFixed(2)}` : `$${n.toPrecision(2)}`);
 const receiptName = (r) => `${r.netuid ? `SN${r.netuid} ` : ''}${r.service}`;
@@ -519,13 +537,16 @@ ${topBar('purchases', '', list.length > 0)}
   <section>
   <p class="soft">Each line is one test purchase: small, ordinary requests, one at a time. We record the price paid, what arrived, whether the charge matched the service's own price list, and anything a buyer would trip over. We do not score answer quality. <a href="method.html">How we buy</a>.</p>
 
+${generalFindings(generalOnly(list))}
+${purchaseOnly(list).length > 0 ? `
+  <h2>Purchases</h2>
   <div class="scroll">
     <table>
       ${RECEIPT_HEAD}
-      <tbody>${receiptRows(list)}
+      <tbody>${receiptRows(purchaseOnly(list))}
       </tbody>
     </table>
-  </div>
+  </div>` : ''}
   <p><small>Prices are in US dollars at the time of purchase. Each team named here was sent its result privately at least 48 hours before it was published.</small></p>
   </section>
 
@@ -659,15 +680,17 @@ ${topBar('', '', hasReceipts)}
 <main>
 ${hasReceipts ? `
   <section>
+${purchaseOnly(shown).length > 0 ? `
   <h2>Latest purchases</h2>
   <div class="scroll">
     <table>
       ${RECEIPT_HEAD}
-      <tbody>${receiptRows(shown.slice(0, 5))}
+      <tbody>${receiptRows(purchaseOnly(shown).slice(0, 5))}
       </tbody>
     </table>
   </div>
-  <p class="more"><a href="purchases.html">All ${shown.length} purchase${shown.length === 1 ? '' : 's'}</a></p>
+  <p class="more"><a href="purchases.html">All ${purchaseOnly(shown).length} purchase${purchaseOnly(shown).length === 1 ? '' : 's'}</a></p>` : `${generalFindings(generalOnly(shown).slice(0, 3))}
+  <p class="more"><a href="purchases.html">Purchases</a></p>`}
   </section>
 ` : `
   <p class="note" style="margin-top:32px"><small>${esc(FIRST_ROUND)}</small></p>
@@ -736,7 +759,7 @@ ${footer('')}
 export function buildSubnetHtml(feed, s, trend, receipts = []) {
   const name = label(s.netuid);
   const shown = publishedReceipts(receipts);
-  const mine = shown.filter((r) => Number(r.netuid) === s.netuid);
+  const mine = purchaseOnly(shown).filter((r) => Number(r.netuid) === s.netuid);
   trend = trimTrend(trend);
   const began = startedOn(trend);
   const facts = [
