@@ -8,7 +8,8 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 export const X_AUTHORIZE_URL = 'https://x.com/i/oauth2/authorize';
 export const X_TOKEN_URL = 'https://api.x.com/2/oauth2/token';
 export const X_POST_URL = 'https://api.x.com/2/tweets';
-export const X_SCOPES = 'tweet.read tweet.write users.read dm.read offline.access';
+export const X_SCOPES = 'tweet.read tweet.write users.read dm.read media offline.access';
+export const X_MEDIA_URL = 'https://api.x.com/2/media/upload';
 
 // Keys are trimmed so that a secret pasted with a stray space or line break still works.
 const basicAuth = (id, secret) => `Basic ${Buffer.from(`${encodeURIComponent(id.trim())}:${encodeURIComponent(secret.trim())}`).toString('base64')}`;
@@ -30,15 +31,31 @@ export const exchangeCode = (code, verifier, redirectUri, creds) => tokenRequest
 
 export const refreshAccess = (refreshToken, creds) => tokenRequest({ grant_type: 'refresh_token', refresh_token: refreshToken }, creds);
 
-export async function createPost(text, accessToken, { fetchImpl = fetch } = {}) {
+export async function createPost(text, accessToken, { fetchImpl = fetch, mediaIds = [], replyTo = null } = {}) {
+  const post = { text };
+  if (mediaIds.length) post.media = { media_ids: mediaIds };
+  if (replyTo) post.reply = { in_reply_to_tweet_id: replyTo };
   const response = await fetchImpl(X_POST_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${accessToken}` },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(post),
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok || !body.data?.id) {
     throw new Error(`X did not accept the post (${response.status}): ${body.detail ?? body.title ?? JSON.stringify(body).slice(0, 200)}`);
+  }
+  return body.data.id;
+}
+
+// Uploads one image (PNG/JPEG) and returns its media id. Needs the "media" permission on the sign-in.
+export async function uploadImage(bytes, filename, accessToken, { fetchImpl = fetch } = {}) {
+  const form = new FormData();
+  form.append('media', new Blob([bytes], { type: filename.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg' }), filename);
+  form.append('media_category', 'tweet_image');
+  const response = await fetchImpl(X_MEDIA_URL, { method: 'POST', headers: { authorization: `Bearer ${accessToken}` }, body: form });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || !body.data?.id) {
+    throw new Error(`X did not accept the image (${response.status}): ${body.detail ?? body.title ?? JSON.stringify(body).slice(0, 200)}`);
   }
   return body.data.id;
 }

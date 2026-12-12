@@ -10,6 +10,12 @@ on:
       delete_id:
         description: Id of an earlier post to delete first (optional)
         required: false
+      image:
+        description: Path of a PNG or JPEG in this repository to attach (optional), e.g. assets/x/picture.png
+        required: false
+      reply_to:
+        description: Id of a post to reply to (optional)
+        required: false
 
 permissions:
   contents: write # only to save the renewed X sign-in
@@ -41,7 +47,11 @@ jobs:
           X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
           X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
           X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
-        run: npm run --silent x -- say --file post-once.txt --state state/x-token.enc ${{ inputs.delete_id && format('--delete {0}', inputs.delete_id) || '' }}
+        run: >
+          npm run --silent x -- say --file post-once.txt --state state/x-token.enc
+          ${{ inputs.delete_id && format('--delete {0}', inputs.delete_id) || '' }}
+          ${{ inputs.image && format('--image {0}', inputs.image) || '' }}
+          ${{ inputs.reply_to && format('--reply-to {0}', inputs.reply_to) || '' }}
       - name: Save the X sign-in
         if: always()
         run: |
