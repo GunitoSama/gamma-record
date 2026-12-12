@@ -74,7 +74,8 @@ export function unlockState(locked, clientSecret) {
 // dropped and the new secret takes over, which is remembered by a fingerprint of the secret.
 export const tokenFingerprint = (token) => createHash('sha256').update(`seed:${token}`).digest('hex').slice(0, 16);
 
-export function chooseRefreshToken(state, envToken) {
+export function chooseRefreshToken(state, envTokenRaw) {
+  const envToken = envTokenRaw?.trim() || undefined; // a secret pasted with a stray space or line break still works
   const seed = envToken ? tokenFingerprint(envToken) : null;
   // A saved sign-in from before fingerprints were kept is adopted as coming from the current secret.
   if (state.refreshToken && state.seededFrom === undefined) return { refreshToken: state.refreshToken, seededFrom: seed, replaced: false };
