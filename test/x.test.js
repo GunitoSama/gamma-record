@@ -257,32 +257,56 @@ test('a one-off post can carry an image and be a reply', async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-import { composeCard } from '../src/x/card.js';
+import { composeCard, nextState } from '../src/x/card.js';
 import { cardHtml } from '../src/x/render.js';
 import { postCard } from '../src/x/cli.js';
 
-test('every day of a month has a picture post that fits, with a reply that carries the link', () => {
-  const richFeed = { ...feed, totals: { ...feed.totals, outsideSpentUsd: 60000, emissionSpentUsd: 113127 }, subnets: feed.subnets.map((s) => ({ ...s, outsideSpentUsd: s.spentUsd / 2, emissionSpentUsd: s.spentUsd / 2, emissionShare: 0.5, unspentUsd: 100 })), trend: Array.from({ length: 10 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, spentUsd: 100000 + i * 5000 })) };
-  const kinds = new Set();
-  for (let d = 1; d <= 31; d += 1) {
-    const card = composeCard(richFeed, new Date(Date.UTC(2026, 11, d, 6, 20)));
-    kinds.add(card.kind);
-    assert.ok(card.text.length <= 280 && card.text.length > 40, card.text);
-    assert.doesNotMatch(card.text, /subnetledger\.com/, 'the link goes in the reply, not the post');
-    assert.match(card.reply, /subnetledger\.com/);
-    assert.doesNotMatch(`${card.text} ${card.headline.join(' ')}`, /undefined|NaN|null|SN24/);
-    assert.equal(card.tiles.length, 2);
-    const html = cardHtml(card);
-    assert.match(html, /<em>/);
-    assert.doesNotMatch(html, /undefined/);
-  }
-  assert.deepEqual([...kinds].sort(), ['outside-money', 'past-day', 'spotlight', 'weekly']);
-  assert.equal(composeCard(richFeed, new Date(Date.UTC(2026, 11, 14, 6, 20))).kind, 'weekly', 'Mondays get the week');
+const richFeed = { ...feed, totals: { ...feed.totals, outsideSpentUsd: 60000, emissionSpentUsd: 113127 }, subnets: feed.subnets.map((s) => ({ ...s, outsideSpentUsd: s.spentUsd / 2, emissionSpentUsd: s.spentUsd / 2, emissionShare: 0.5, unspentUsd: 100 })), trend: Array.from({ length: 10 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, spentUsd: 100000 + i * 5000 })) };
+const receipts = [
+  { publish: true, general: true, date: '2026-12-11', service: 'Small buys lose more', rail: 'Gamma', finding: 'Each purchase pays a fee of about $0.11. On $1 that is 11%. Buy larger amounts.' },
+  { publish: true, date: '2026-12-09', service: 'Chutes', netuid: 64, rail: 'Gamma', paidUsd: 2.11, arrived: true, chargeMatched: true, finding: 'Worked with no sign-up.' },
+  { publish: false, date: '2026-12-10', service: 'Secret', rail: 'Gamma', finding: 'not yet' },
+];
+
+test('a day with nothing new has no picture post, and the state remembers the subnets seen', () => {
+  const tuesday = new Date(Date.UTC(2026, 11, 15, 6, 20));
+  const state = { postedReceipts: ['2026-12-11|Small buys lose more', '2026-12-09|Chutes'], subnetsWithSpend: [51, 80, 24] };
+  assert.equal(composeCard(richFeed, tuesday, { receipts, state }), null);
+  assert.deepEqual(nextState(richFeed, state, null).subnetsWithSpend, [51, 80, 24]);
 });
 
-test('a feed without the outside-money split still produces a picture post', () => {
-  const card = composeCard(feed, new Date(Date.UTC(2026, 11, 8, 6, 20)));
-  assert.ok(['past-day', 'spotlight'].includes(card.kind), card.kind);
+test('an unposted purchase finding comes first, oldest first, and carries the purchases link', () => {
+  const card = composeCard(richFeed, new Date(Date.UTC(2026, 11, 14, 6, 20)), { receipts, state: {} });
+  assert.equal(card.kind, 'purchase');
+  assert.match(card.text, /^We paid Chutes \(SN64\) \$2.11 with Gamma\. Worked/);
+  assert.match(card.reply, /purchases\.html/);
+  assert.equal(nextState(richFeed, {}, card).postedReceipts[0], '2026-12-09|Chutes');
+  const general = composeCard(richFeed, new Date(Date.UTC(2026, 11, 15, 6, 20)), { receipts, state: { postedReceipts: ['2026-12-09|Chutes'], subnetsWithSpend: [51, 80, 24] } });
+  assert.equal(general.kind, 'purchase');
+  assert.equal(general.body, receipts[0].finding);
+  assert.doesNotMatch(cardHtml(general), /Secret/);
+});
+
+test('Mondays get the week with the chain link; a first sale and a record day post without a link', () => {
+  const done = ['2026-12-11|Small buys lose more', '2026-12-09|Chutes'];
+  const monday = composeCard(richFeed, new Date(Date.UTC(2026, 11, 14, 6, 20)), { receipts, state: { postedReceipts: done, subnetsWithSpend: [51, 80, 24] } });
+  assert.equal(monday.kind, 'weekly');
+  assert.match(monday.headline.join(' '), /with Gamma/);
+  assert.match(monday.text, /outside money/);
+  assert.match(monday.reply, /subnetledger\.com/);
+  const first = composeCard(richFeed, new Date(Date.UTC(2026, 11, 15, 6, 20)), { receipts, state: { postedReceipts: done, subnetsWithSpend: [51, 24] } });
+  assert.equal(first.kind, 'first-sale');
+  assert.match(first.text, /OpenRoboto \(SN80\) took its first payment with Gamma/);
+  assert.equal(first.reply, '');
+  const jump = { ...richFeed, trend: [...richFeed.trend, { date: '2026-12-11', spentUsd: 200000 }] };
+  const record = composeCard(jump, new Date(Date.UTC(2026, 11, 15, 6, 20)), { receipts, state: { postedReceipts: done, subnetsWithSpend: [51, 80, 24] } });
+  assert.equal(record.kind, 'record-day');
+  assert.match(record.text, /\$55,000 was spent on Bittensor services with Gamma in the past day, the most/);
+  for (const c of [monday, first, record]) {
+    assert.ok(c.text.length <= 280);
+    assert.doesNotMatch(c.text, /subnetledger\.com|undefined|NaN|null/);
+    assert.doesNotMatch(cardHtml(c), /undefined/);
+  }
 });
 
 test('cardHtml escapes text', () => {

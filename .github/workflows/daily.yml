@@ -71,9 +71,11 @@ jobs:
         run: |
           npm i --no-save --no-audit --no-fund playwright@1
           npx playwright install --with-deps chromium > /dev/null
-          npm run --silent x -- card --feed site/feed.json --out preview
-      - name: Save the picture post for approval
-        if: steps.mode.outputs.mode == 'preview' && (github.event_name == 'schedule' || inputs.post_to_x)
+          mkdir -p card-state
+          git fetch -q origin previews 2>/dev/null && git show origin/previews:latest/state.json > card-state/state.json 2>/dev/null || true
+          npm run --silent x -- card --feed site/feed.json --out preview --card-state card-state/state.json
+      - name: Save the picture post (for approval in preview mode; for the record otherwise)
+        if: steps.mode.outputs.mode != 'text' && (github.event_name == 'schedule' || inputs.post_to_x)
         run: |
           stamp=$(date -u +%Y-%m-%d)
           mkdir previews-branch && cd previews-branch
@@ -86,14 +88,15 @@ jobs:
           cp ../preview/* latest/
           cp ../preview/* "days/$stamp/"
           git add -A
-          git commit -q -m "Picture post for $stamp (waiting for approval)"
+          if [ -f latest/post.txt ]; then msg="Picture post for $stamp (waiting for approval)"; else msg="Nothing to post on $stamp"; fi
+          git commit -q -m "$msg"
           git push -q "$remote" HEAD:previews
       - name: Fetch the approved picture post
         if: inputs.post_preview
         run: |
           git fetch -q origin previews
           mkdir -p preview
-          for f in card.png post.txt reply.txt card.json; do git show origin/previews:latest/$f > preview/$f; done
+          for f in card.png post.txt reply.txt card.json; do git show origin/previews:latest/$f > preview/$f 2>/dev/null || rm -f preview/$f; done
       - name: Fetch the saved X sign-in
         if: github.event_name == 'schedule' || inputs.post_to_x || inputs.check_x || inputs.post_preview
         run: |

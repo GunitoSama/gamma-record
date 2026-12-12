@@ -9,12 +9,14 @@ export function cardHtml(card) {
   const whole = card.headline.join(' ');
   const i = card.accent ? whole.indexOf(card.accent) : -1;
   const headline = i < 0 ? esc(whole) : `${esc(whole.slice(0, i))}<em>${esc(card.accent)}</em>${esc(whole.slice(i + card.accent.length))}`;
-  const tiles = card.tiles.map((t) => `
+  const tiles = (card.tiles ?? []).map((t) => `
     <section class="tile">
       <h2>${esc(t.heading)}</h2>
-      ${t.rows.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}
-      <div class="big"><span class="label">${esc(t.big.label)}</span><span class="value" style="color:${TONE[t.big.tone] ?? TONE.plain}">${esc(t.big.value)}</span></div>
+      ${t.body ? `<p class="prose">${esc(t.body)}</p>` : ''}
+      ${(t.rows ?? []).map(([k, v]) => `<div class="row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}
+      ${t.big ? `<div class="big"><span class="label">${esc(t.big.label)}</span><span class="value" style="color:${TONE[t.big.tone] ?? TONE.plain}">${esc(t.big.value)}</span></div>` : ''}
     </section>`).join('');
+  const body = card.body ? `<p class="lead">${esc(card.body)}</p>` : '';
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     html,body{margin:0;background:#1f2430}
     .card{position:relative;width:2400px;height:1350px;box-sizing:border-box;padding:96px 128px 96px 156px;background:#262c3a;color:#e8ecf2;font-family:Inter,"Inter Display","Helvetica Neue",Arial,sans-serif;overflow:hidden}
@@ -23,9 +25,12 @@ export function cardHtml(card) {
     h1{font-family:"Source Serif 4","Source Serif Pro",Georgia,"DejaVu Serif","Liberation Serif",serif;font-weight:700;font-size:88px;line-height:1.18;margin:28px 0 64px;letter-spacing:-.01em;max-width:2000px;text-wrap:balance}
     h1 em{font-style:normal;color:#4fd1a5}
     .tiles{display:grid;grid-template-columns:1fr 1fr;gap:64px}
+    .lead{font-size:64px;line-height:1.5;color:#dfe4ec;max-width:2000px;margin:24px 0 0}
+    .prose{font-size:40px;line-height:1.45;color:#e8ecf2;margin:0}
     .tile{background:#323a4b;border-radius:28px;padding:48px 56px 52px}
     .tile h2{margin:0 0 22px;font-size:40px;font-weight:600;color:#c8cfdb}
-    .row{display:flex;justify-content:space-between;font-size:44px;padding:20px 0;border-bottom:2px solid #41495b;color:#c8cfdb}
+    .row{display:flex;justify-content:space-between;gap:40px;font-size:44px;padding:20px 0;border-bottom:2px solid #41495b;color:#c8cfdb}
+    .row b{white-space:nowrap}
     .row:last-of-type{border-bottom:0}
     .row b{font-weight:500;color:#e8ecf2}
     .big{display:flex;justify-content:space-between;align-items:flex-end;margin-top:36px}
@@ -37,6 +42,7 @@ export function cardHtml(card) {
   </style></head><body><div class="card">
     <div class="eyebrow">${esc(card.eyebrow)}</div>
     <h1>${headline}</h1>
+    ${body}
     <div class="tiles">${tiles}</div>
     <div class="footer"><span class="brand">Subnet <em>Ledger</em></span><span>${esc(card.footer)}</span></div>
   </div></body></html>`;

@@ -17,11 +17,11 @@
 //   X_CLIENT_ID, X_CLIENT_SECRET   from the X developer console
 //   X_REFRESH_TOKEN                printed once by "connect"; only needed for the very first post
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { composePost } from './compose.js';
 import { readNews, unlockForReader } from './news.js';
-import { composeCard } from './card.js';
+import { composeCard, nextState } from './card.js';
 import { renderCardPng } from './render.js';
 import { X_AUTHORIZE_URL, X_SCOPES, chooseRefreshToken, createPost, loadState, deletePost, exchangeCode, uploadImage, lockState, pkcePair, refreshAccess, unlockState } from './client.js';
 import { readMessages } from './dm.js';
@@ -146,6 +146,10 @@ export async function postCard({ dir, env, statePath, now = new Date(), fetchImp
     log(`Already posted today (${today}), so nothing was sent.`);
     return { posted: false, reason: 'already-posted' };
   }
+  if (!existsSync(`${dir}/post.txt`)) {
+    log('No picture post was built for today, so nothing was sent.');
+    return { posted: false, reason: 'nothing-built' };
+  }
   const text = readFileSync(`${dir}/post.txt`, 'utf8');
   const reply = existsSync(`${dir}/reply.txt`) ? readFileSync(`${dir}/reply.txt`, 'utf8').trim() : '';
   const id = await postText({ text, imagePath: `${dir}/card.png`, env, statePath, fetchImpl, log });
@@ -197,14 +201,29 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
   } else if (command === 'card') {
     const feed = JSON.parse(readFileSync(feedPath, 'utf8'));
     const date = option(args, 'date', null);
-    const card = composeCard(feed, date ? new Date(`${date}T06:20:00Z`) : new Date());
+    const receiptsPath = option(args, 'receipts', 'receipts/receipts.json');
+    const statePath = option(args, 'card-state', null);
+    const receipts = existsSync(receiptsPath) ? JSON.parse(readFileSync(receiptsPath, 'utf8')) : [];
+    const state = statePath && existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
+    // Findings that were posted by hand before this existed are listed in news/x-posting.json.
+    const postingPath = option(args, 'posting', 'news/x-posting.json');
+    const alreadyPosted = existsSync(postingPath) ? JSON.parse(readFileSync(postingPath, 'utf8')).alreadyPosted ?? [] : [];
+    state.postedReceipts = [...new Set([...(state.postedReceipts ?? []), ...alreadyPosted])];
+    const card = composeCard(feed, date ? new Date(`${date}T06:20:00Z`) : new Date(), { receipts, state });
     const out = option(args, 'out', 'preview');
+    rmSync(out, { recursive: true, force: true });
     mkdirSync(out, { recursive: true });
+    writeFileSync(`${out}/state.json`, `${JSON.stringify(nextState(feed, state, card), null, 2)}\n`);
+    if (!card) {
+      writeFileSync(`${out}/skip.txt`, 'Nothing moved enough to post today.\n');
+      log('Nothing moved enough to post today (no new purchase finding, not Monday, no first sale, no record day). Nothing was built.');
+      return;
+    }
     writeFileSync(`${out}/post.txt`, `${card.text}\n`);
     writeFileSync(`${out}/reply.txt`, `${card.reply}\n`);
     writeFileSync(`${out}/card.json`, `${JSON.stringify(card, null, 2)}\n`);
     if (!args.includes('--no-image')) await renderCardPng(card, `${out}/card.png`);
-    log(`Built the ${card.kind} picture post in ${out}/ (${card.text.length} characters). Nothing was posted.`);
+    log(`Built the ${card.kind} picture post in ${out}/ (${card.text.length} characters${card.reply ? ', with a link in the reply' : ', no reply'}). Nothing was posted.`);
     log(card.text);
   } else if (command === 'say') {
     const file = option(args, 'file', 'post-once.txt');
