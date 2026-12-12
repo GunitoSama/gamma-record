@@ -1,0 +1,63 @@
+# Checks the linked X account's direct messages three times a day and saves new ones, locked, on the "news" branch.
+# Reads only; never sends. The job log shows counts only. Shares the X sign-in with the daily post, so it uses
+# the same concurrency group. Needs the dm.read permission on the sign-in.
+name: X messages
+
+on:
+  schedule:
+    - cron: '23 3,11,19 * * *' # 03:23, 11:23 and 19:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write # to save the locked messages and the renewed X sign-in
+
+concurrency:
+  group: daily-reading
+  cancel-in-progress: false
+
+jobs:
+  messages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch the saved X sign-in
+        run: |
+          mkdir -p state
+          if git fetch -q origin state 2>/dev/null; then git show FETCH_HEAD:x-token.enc > state/x-token.enc; else rmdir state; fi
+      - name: Read new messages
+        env:
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+        run: npm run --silent x -- dm --state state/x-token.enc --out news-out/dm.enc
+      - name: Save the X sign-in
+        if: always()
+        run: |
+          [ -f state/x-token.enc ] || exit 0
+          cd state
+          git init -q -b state
+          git config user.name "daily-reading"
+          git config user.email "actions@users.noreply.github.com"
+          git add x-token.enc
+          git commit -q -m "Saved sign-in (locked)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" state
+      - name: Save the locked messages
+        run: |
+          [ -f news-out/dm.enc ] || exit 0
+          stamp=$(date -u +%Y-%m-%d-%H%M)
+          mkdir news-branch && cd news-branch
+          git init -q -b news
+          git config user.name "x-news"
+          git config user.email "actions@users.noreply.github.com"
+          remote="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          if git fetch -q "$remote" news 2>/dev/null; then git reset -q --hard FETCH_HEAD; fi
+          mkdir -p messages
+          cp ../news-out/dm.enc "messages/$stamp.enc"
+          cp ../news-out/dm.enc dm-latest.enc
+          git add -A
+          git commit -q -m "Messages $stamp (locked)"
+          git push -q "$remote" HEAD:news

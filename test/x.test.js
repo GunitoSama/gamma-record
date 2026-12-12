@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { composePost } from '../src/x/compose.js';
-import { lockState, unlockState } from '../src/x/client.js';
+import { chooseRefreshToken, lockState, tokenFingerprint, unlockState } from '../src/x/client.js';
 import { postToday } from '../src/x/cli.js';
 
 const feed = {
@@ -63,7 +63,7 @@ test('posting swaps the token, saves the new one before sending, and never posts
   assert.match(calls[0].body, /refresh_token=refresh-1/);
   assert.equal(calls[1].auth, 'Bearer access-1');
   assert.equal(JSON.parse(calls[1].body).text, first.text);
-  assert.deepEqual(unlockState(readFileSync(statePath, 'utf8'), 'secret'), { refreshToken: 'refresh-2', lastPosted: '2026-12-08' });
+  assert.deepEqual(unlockState(readFileSync(statePath, 'utf8'), 'secret'), { refreshToken: 'refresh-2', lastPosted: '2026-12-08', seededFrom: tokenFingerprint('refresh-1') });
   assert.ok(!out.join('\n').includes('refresh-'), 'tokens are never printed');
 
   const again = await postToday({ feed, env, statePath, now, fetchImpl, log: () => {} });
@@ -83,7 +83,7 @@ test('a failed post keeps the new token and reports the reason; no keys means no
     : { ok: false, status: 402, json: async () => ({ title: 'CreditsDepleted', detail: 'Your account has no credits.' }) });
   const env = { X_CLIENT_ID: 'id', X_CLIENT_SECRET: 'secret', X_REFRESH_TOKEN: 'refresh-1' };
   await assert.rejects(() => postToday({ feed, env, statePath, fetchImpl, log: () => {} }), /402.*no credits/);
-  assert.deepEqual(unlockState(readFileSync(statePath, 'utf8'), 'secret'), { refreshToken: 'refresh-9', lastPosted: null });
+  assert.deepEqual(unlockState(readFileSync(statePath, 'utf8'), 'secret'), { refreshToken: 'refresh-9', lastPosted: null, seededFrom: tokenFingerprint('refresh-1') });
   rmSync(`/tmp/x-state-fail-${process.pid}`, { recursive: true, force: true });
 
   const none = await postToday({ feed, env: {}, statePath: '/tmp/never-written.enc', fetchImpl, log: () => {} });
@@ -102,7 +102,7 @@ test('a check renews and saves the sign-in but sends no post', async () => {
   const result = await postToday({ feed, env, statePath, fetchImpl, log: () => {}, checkOnly: true });
   assert.equal(result.reason, 'check-only');
   assert.deepEqual(urls, ['https://api.x.com/2/oauth2/token']);
-  assert.deepEqual(unlockState(readFileSync(statePath, 'utf8'), 'secret'), { refreshToken: 'refresh-2', lastPosted: null });
+  assert.deepEqual(unlockState(readFileSync(statePath, 'utf8'), 'secret'), { refreshToken: 'refresh-2', lastPosted: null, seededFrom: tokenFingerprint('refresh-1') });
   rmSync(`/tmp/x-state-check-${process.pid}`, { recursive: true, force: true });
 });
 
@@ -157,5 +157,54 @@ test('the news reader renews the sign-in, keeps the last-post date, stays under 
   await readNews({ watchlist: watchlist.slice(0, 1), env: { X_CLIENT_ID: 'id', X_CLIENT_SECRET: 'sec' }, statePath, publicKeyPem: publicKey, outPath: `${dir}/d.enc`, fetchImpl: async (url, init) => (String(url).includes('oauth2') ? new Response(JSON.stringify({ access_token: 'a', refresh_token: 'newer' }), { status: 200 }) : fetchImpl(url, init)), log: () => {} });
   assert.equal(urls[0].searchParams.get('since_id'), '200');
   assert.equal(urls[0].searchParams.get('start_time'), null);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('a changed X_REFRESH_TOKEN secret replaces the saved sign-in once, then the saved one wins again', () => {
+  const seeded = { refreshToken: 'rotated', seededFrom: tokenFingerprint('secret-v1') };
+  assert.deepEqual(chooseRefreshToken(seeded, 'secret-v1'), { refreshToken: 'rotated', seededFrom: tokenFingerprint('secret-v1'), replaced: false });
+  const swap = chooseRefreshToken(seeded, 'secret-v2');
+  assert.equal(swap.refreshToken, 'secret-v2');
+  assert.equal(swap.replaced, true);
+  assert.deepEqual(chooseRefreshToken({ refreshToken: null }, 'secret-v1').refreshToken, 'secret-v1');
+  // Saved before fingerprints existed: keep the saved token (the secret is the stale original) and adopt the secret as its seed.
+  assert.deepEqual(chooseRefreshToken({ refreshToken: 'rotated', lastPosted: null }, 'secret-v1'), { refreshToken: 'rotated', seededFrom: tokenFingerprint('secret-v1'), replaced: false });
+  assert.deepEqual(chooseRefreshToken({ refreshToken: 'rotated', seededFrom: 'x' }, undefined).refreshToken, 'rotated');
+});
+
+import { readMessages } from '../src/x/dm.js';
+
+test('the message reader flags only new messages from other people, locks them and keeps the log to counts', async () => {
+  const dir = 'test/tmp-dm';
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const statePath = `${dir}/x-token.enc`;
+  writeFileSync(statePath, lockState({ refreshToken: 'old', lastPosted: '2026-12-12', seededFrom: tokenFingerprint('seed') }, 'sec'));
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+  const events = [
+    { id: '2', event_type: 'MessageCreate', text: 'Thanks, happy to look', sender_id: 'u2', created_at: '2026-12-12T15:00:00Z', dm_conversation_id: 'u1-u2' },
+    { id: '1', event_type: 'MessageCreate', text: 'Hello Blockmachine team', sender_id: 'u1', created_at: '2026-12-12T14:38:00Z', dm_conversation_id: 'u1-u2' },
+  ];
+  const fetchImpl = async (url, init) => {
+    if (String(url).includes('oauth2/token')) return new Response(JSON.stringify({ access_token: 'a', refresh_token: 'new' }), { status: 200 });
+    assert.match(String(url), /dm_events\?/);
+    assert.equal(init.headers.authorization, 'Bearer a');
+    return new Response(JSON.stringify({ data: events, includes: { users: [{ id: 'u1', username: 'subnetledger', name: 'Subnet Ledger' }, { id: 'u2', username: 'blockmachine_io', name: 'Blockmachine' }] } }), { status: 200 });
+  };
+  const logs = [];
+  const env = { X_CLIENT_ID: 'id', X_CLIENT_SECRET: 'sec', X_REFRESH_TOKEN: 'seed' };
+  const first = await readMessages({ env, statePath, publicKeyPem: publicKey, outPath: `${dir}/dm.enc`, fetchImpl, log: (l) => logs.push(l), now: new Date('2026-12-12T16:00:00Z') });
+  assert.deepEqual([first.fresh, first.fromOthers], [2, 1]);
+  const digest = unlockForReader(readFileSync(`${dir}/dm.enc`, 'utf8'), privateKey);
+  assert.match(digest, /2 new messages, 1 from other people/);
+  assert.match(digest, /from @blockmachine_io \(Blockmachine\)/);
+  assert.match(digest, /from you \(@subnetledger\)/);
+  assert.ok(logs.every((l) => !/blockmachine|Hello/i.test(l)), 'names and text never reach the log');
+  const state = unlockState(readFileSync(statePath, 'utf8'), 'sec');
+  assert.deepEqual([state.refreshToken, state.lastPosted, state.me], ['new', '2026-12-12', 'u1']);
+
+  const second = await readMessages({ env, statePath, publicKeyPem: publicKey, outPath: `${dir}/dm.enc`, fetchImpl, log: () => {}, now: new Date('2026-12-12T20:00:00Z') });
+  assert.deepEqual([second.fresh, second.fromOthers], [0, 0]);
+  assert.match(unlockForReader(readFileSync(`${dir}/dm.enc`, 'utf8'), privateKey), /No new messages/);
   rmSync(dir, { recursive: true, force: true });
 });

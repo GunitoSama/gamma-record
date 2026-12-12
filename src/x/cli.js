@@ -4,6 +4,8 @@
 //   npm run x -- connect     one-time: link the X account from your own computer
 //   npm run x -- post        send today's post (used by the daily job)
 //   npm run x -- check       confirm the sign-in works and renew it, without posting
+//   npm run x -- profile     print the linked account's public profile (name, bio, link, banner), posting nothing
+//   npm run x -- dm          read new direct messages and write them, locked, for the project (used by the DM job)
 //   npm run x -- news        search X for the watchlist and write a locked digest (used by the news job)
 //   npm run x -- read-news   unlock a digest with the private key: --file <digest> --key <private key file>
 //
@@ -15,7 +17,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { composePost } from './compose.js';
 import { readNews, unlockForReader } from './news.js';
-import { X_AUTHORIZE_URL, X_SCOPES, createPost, exchangeCode, lockState, pkcePair, refreshAccess, unlockState } from './client.js';
+import { X_AUTHORIZE_URL, X_SCOPES, chooseRefreshToken, createPost, exchangeCode, lockState, pkcePair, refreshAccess, unlockState } from './client.js';
+import { readMessages } from './dm.js';
 
 const CALLBACK = 'http://127.0.0.1:8765/callback';
 
@@ -37,11 +40,12 @@ export async function postToday({ feed, env, statePath, now = new Date(), fetchI
     log(`Already posted today (${today}), so nothing was sent.`);
     return { posted: false, reason: 'already-posted' };
   }
-  const refreshToken = state.refreshToken ?? env.X_REFRESH_TOKEN;
+  const { refreshToken, seededFrom, replaced } = chooseRefreshToken(state, env.X_REFRESH_TOKEN);
   if (!refreshToken) {
     log('The X account is not linked yet (run "npm run x -- connect" once), so nothing was sent.');
     return { posted: false, reason: 'not-linked' };
   }
+  if (replaced) log('A new X sign-in was found in the secrets and replaces the saved one.');
 
   const save = (next) => {
     mkdirSync(dirname(statePath), { recursive: true });
@@ -49,7 +53,7 @@ export async function postToday({ feed, env, statePath, now = new Date(), fetchI
   };
   const tokens = await refreshAccess(refreshToken, creds);
   // Save the new refresh token before posting: if X replaced it, the old one no longer works.
-  state = { ...state, refreshToken: tokens.refreshToken ?? refreshToken };
+  state = { ...state, refreshToken: tokens.refreshToken ?? refreshToken, seededFrom };
   save(state);
 
   const post = composePost(feed, now);
@@ -97,6 +101,25 @@ async function connect(env, log) {
   log(tokens.refreshToken);
 }
 
+// Prints the linked account's own public profile. Renews and saves the sign-in like the other commands.
+export async function showProfile({ env, statePath, fetchImpl = fetch, log = console.log }) {
+  const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
+  if (!creds.clientId || !creds.clientSecret) throw new Error('No X keys, so nothing was read.');
+  let state = { refreshToken: null, lastPosted: null };
+  if (existsSync(statePath)) state = unlockState(readFileSync(statePath, 'utf8'), creds.clientSecret);
+  const { refreshToken, seededFrom } = chooseRefreshToken(state, env.X_REFRESH_TOKEN);
+  if (!refreshToken) throw new Error('The X account is not linked yet.');
+  const tokens = await refreshAccess(refreshToken, creds);
+  mkdirSync(dirname(statePath), { recursive: true });
+  writeFileSync(statePath, `${lockState({ ...state, refreshToken: tokens.refreshToken ?? refreshToken, seededFrom }, creds.clientSecret)}\n`);
+  const fields = 'name,username,description,url,location,profile_banner_url,profile_image_url,verified,verified_type,entities,created_at,public_metrics,pinned_tweet_id';
+  const response = await fetchImpl(`https://api.x.com/2/users/me?user.fields=${fields}`, { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`X did not return the profile (${response.status}): ${body.detail ?? body.title ?? ''}`);
+  log(JSON.stringify(body.data, null, 2));
+  return body.data;
+}
+
 export async function run(args, { env = process.env, log = console.log } = {}) {
   const command = args[0] ?? 'help';
   const feedPath = option(args, 'feed', 'site/feed.json');
@@ -116,6 +139,17 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
   } else if (command === 'check') {
     const feed = JSON.parse(readFileSync(feedPath, 'utf8'));
     await postToday({ feed, env, statePath: option(args, 'state', 'state/x-token.enc'), log, checkOnly: true });
+  } else if (command === 'profile') {
+    await showProfile({ env, statePath: option(args, 'state', 'state/x-token.enc'), log });
+  } else if (command === 'dm') {
+    await readMessages({
+      env,
+      statePath: option(args, 'state', 'state/x-token.enc'),
+      publicKeyPem: readFileSync(option(args, 'public-key', 'news/reader-public.pem'), 'utf8'),
+      outPath: option(args, 'out', 'news-out/dm.enc'),
+      maxEvents: Number(option(args, 'max', 20)),
+      log,
+    });
   } else if (command === 'news') {
     await readNews({
       watchlist: JSON.parse(readFileSync(option(args, 'watchlist', 'news/watchlist.json'), 'utf8')).searches,
@@ -132,7 +166,7 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
   } else if (command === 'connect') {
     await connect(env, log);
   } else {
-    log('Commands: preview [--days 7] | connect | check | post | news | read-news');
+    log('Commands: preview [--days 7] | connect | check | post | profile | dm | news | read-news');
   }
 }
 

@@ -8,7 +8,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 export const X_AUTHORIZE_URL = 'https://x.com/i/oauth2/authorize';
 export const X_TOKEN_URL = 'https://api.x.com/2/oauth2/token';
 export const X_POST_URL = 'https://api.x.com/2/tweets';
-export const X_SCOPES = 'tweet.read tweet.write users.read offline.access';
+export const X_SCOPES = 'tweet.read tweet.write users.read dm.read offline.access';
 
 const basicAuth = (id, secret) => `Basic ${Buffer.from(`${encodeURIComponent(id)}:${encodeURIComponent(secret)}`).toString('base64')}`;
 
@@ -58,6 +58,19 @@ export function unlockState(locked, clientSecret) {
   const decipher = createDecipheriv('aes-256-gcm', keyFrom(clientSecret), raw.subarray(0, 12));
   decipher.setAuthTag(raw.subarray(12, 28));
   return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8'));
+}
+
+// Picks which refresh token to use. The saved one normally wins, because X replaces it on each use.
+// When the X_REFRESH_TOKEN secret is changed (a fresh sign-in with new permissions), the saved one is
+// dropped and the new secret takes over, which is remembered by a fingerprint of the secret.
+export const tokenFingerprint = (token) => createHash('sha256').update(`seed:${token}`).digest('hex').slice(0, 16);
+
+export function chooseRefreshToken(state, envToken) {
+  const seed = envToken ? tokenFingerprint(envToken) : null;
+  // A saved sign-in from before fingerprints were kept is adopted as coming from the current secret.
+  if (state.refreshToken && state.seededFrom === undefined) return { refreshToken: state.refreshToken, seededFrom: seed, replaced: false };
+  if (envToken && state.seededFrom !== seed) return { refreshToken: envToken, seededFrom: seed, replaced: Boolean(state.refreshToken) };
+  return { refreshToken: state.refreshToken ?? envToken ?? null, seededFrom: state.seededFrom ?? seed, replaced: false };
 }
 
 export function pkcePair() {
