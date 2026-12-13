@@ -240,8 +240,12 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
       log,
     });
   } else if (command === 'news') {
+    const watch = JSON.parse(readFileSync(option(args, 'watchlist', 'news/watchlist.json'), 'utf8'));
     await readNews({
-      watchlist: JSON.parse(readFileSync(option(args, 'watchlist', 'news/watchlist.json'), 'utf8')).searches,
+      watchlist: watch.searches,
+      replyRules: watch.replyOpportunities ?? {},
+      questionRules: watch.questions ?? {},
+      review: JSON.parse(readFileSync(option(args, 'questions', 'news/questions.json'), 'utf8')),
       env,
       statePath: option(args, 'state', 'state/x-token.enc'),
       publicKeyPem: readFileSync(option(args, 'public-key', 'news/reader-public.pem'), 'utf8'),

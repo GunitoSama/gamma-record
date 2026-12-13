@@ -65,10 +65,89 @@ const engagement = (p) => {
   return (m.like_count ?? 0) + 2 * (m.retweet_count ?? 0) + 2 * (m.quote_count ?? 0) + (m.reply_count ?? 0);
 };
 
-export function renderDigest({ results, ranAt, hours, estimatedUsd }) {
+// Fresh posts from sizable accounts on our topics, worth a short factual reply. Best first.
+export function replyOpportunities(results, ranAt, { minFollowers = 10000, maxAgeHours = 24, topics = [], max = 3 } = {}) {
+  const seen = new Set();
+  const found = [];
+  const topicRe = topics.length ? new RegExp(topics.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i') : null;
+  for (const r of results) {
+    const byId = new Map((r.users ?? []).map((u) => [u.id, u]));
+    for (const p of r.posts ?? []) {
+      if (seen.has(p.id)) continue;
+      const u = byId.get(p.author_id);
+      if (!u || u.username?.toLowerCase() === 'subnetledger') continue;
+      if ((u.public_metrics?.followers_count ?? 0) < minFollowers) continue;
+      if (p.text.startsWith('@') || p.text.startsWith('RT ')) continue;
+      const ageHours = (ranAt.getTime() - new Date(p.created_at).getTime()) / 3_600_000;
+      if (!(ageHours >= 0 && ageHours <= maxAgeHours)) continue;
+      if (topicRe && !topicRe.test(p.text)) continue;
+      seen.add(p.id);
+      found.push({ post: p, user: u, ageHours, score: engagement(p) + (u.public_metrics.followers_count / 10000) });
+    }
+  }
+  return found.sort((a, b) => b.score - a.score).slice(0, max);
+}
+
+const claimRe = /\?|\d(\.\d+)?\s?x\b|\d\s?%|short of|falls? short|subsidi/i;
+
+// Running list of questions and claims people raise about subnet economics. New posts from sizable accounts
+// that ask a question or state a number on our topics are added; old entries fall off after keepDays.
+export function collectQuestions(results, ranAt, existing = [], { minFollowers = 5000, topics = [], keepDays = 60, max = 80 } = {}) {
+  const topicRe = topics.length ? new RegExp(topics.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i') : null;
+  const list = existing.filter((q) => (ranAt.getTime() - new Date(q.date).getTime()) / 86_400_000 <= keepDays);
+  const seen = new Set(list.map((q) => q.id));
+  for (const r of results) {
+    const byId = new Map((r.users ?? []).map((u) => [u.id, u]));
+    for (const p of r.posts ?? []) {
+      if (seen.has(p.id)) continue;
+      const u = byId.get(p.author_id);
+      if (!u || u.username?.toLowerCase() === 'subnetledger') continue;
+      if ((u.public_metrics?.followers_count ?? 0) < minFollowers) continue;
+      if (p.text.startsWith('@') || p.text.startsWith('RT ')) continue;
+      if (topicRe && !topicRe.test(p.text)) continue;
+      if (!claimRe.test(p.text)) continue;
+      seen.add(p.id);
+      const text = p.text.replace(/\s+/g, ' ').trim();
+      list.push({ id: p.id, date: p.created_at, username: u.username, name: u.name, followers: u.public_metrics.followers_count, text: text.length > 280 ? `${text.slice(0, 277)}...` : text });
+    }
+  }
+  return list.sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, max);
+}
+
+const SITE_ANSWER = { yes: 'yes', partly: 'partly', no: 'no' };
+
+// The running questions list, with our own review (news/questions.json: by post id, our words only).
+export function renderQuestions(questions, review = {}) {
+  const lines = ['## Questions people are asking', '', 'A running list, newest first. "Site answers it" comes from news/questions.json, reviewed weekly by the stress test.', ''];
+  const manual = (review.manual ?? []).map((m) => ({ ...m, manual: true }));
+  const all = [...questions, ...manual].sort((a, b) => new Date(b.date) - new Date(a.date));
+  if (!all.length) lines.push('Nothing collected yet.', '');
+  for (const q of all) {
+    const r = q.manual ? q : (review[q.id] ?? {});
+    const answer = SITE_ANSWER[r.site] ?? 'not reviewed';
+    lines.push(`- ${q.date.slice(0, 10)} · @${q.username}${q.followers ? ` (${q.followers.toLocaleString('en-US')} followers)` : ''} · site answers it: ${answer}${r.note ? ` (${r.note})` : ''}`);
+    lines.push(`  ${q.text}`);
+    if (!q.manual) lines.push(`  https://x.com/${q.username}/status/${q.id}`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+export function renderDigest({ results, ranAt, hours, estimatedUsd, opportunities = [], questions = null, review = {} }) {
   const lines = [`# X watchlist digest, ${ranAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`, ''];
   lines.push(`Covers new posts since the last run${hours ? ` (first run: last ${hours} hours)` : ''}. Estimated X cost of this run: $${estimatedUsd.toFixed(2)}.`);
   lines.push('Posts are what people wrote on X, unverified. Treat them as leads, not facts.', '');
+  lines.push('## Reply opportunities', '');
+  if (!opportunities.length) lines.push('None today: no fresh post from a sizable account on our topics.', '');
+  for (const o of opportunities) {
+    const m = o.post.public_metrics ?? {};
+    lines.push(`- ${Math.round(o.ageHours)}h ago · @${o.user.username} (${o.user.name}, ${o.user.public_metrics.followers_count.toLocaleString('en-US')} followers) · ${m.like_count ?? 0} likes, ${m.reply_count ?? 0} replies`);
+    lines.push(`  ${o.post.text.replace(/\s+/g, ' ').trim()}`);
+    lines.push(`  https://x.com/${o.user.username}/status/${o.post.id}`);
+  }
+  if (opportunities.length) lines.push('', '_Draft a short reply with one fact from our data for each; nothing is posted without an OK._');
+  lines.push('');
+  if (questions) lines.push(renderQuestions(questions, review));
   for (const r of results) {
     lines.push(`## ${r.label}`, '', `Query: \`${r.query}\``, '');
     if (r.error) { lines.push(`Search failed: ${r.error}`, ''); continue; }
@@ -90,7 +169,7 @@ export function renderDigest({ results, ranAt, hours, estimatedUsd }) {
 }
 
 // Runs every watchlist search within a spending cap and returns the digest text.
-export async function readNews({ watchlist, env, statePath, publicKeyPem, outPath, hours = 24, capUsd = 0.3, now = new Date(), fetchImpl = fetch, log = console.log }) {
+export async function readNews({ watchlist, replyRules = {}, questionRules = {}, review = {}, env, statePath, publicKeyPem, outPath, hours = 24, capUsd = 0.3, now = new Date(), fetchImpl = fetch, log = console.log }) {
   const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
   if (!creds.clientId || !creds.clientSecret) {
     log('Reading X is not set up (no keys), so nothing was read.');
@@ -139,13 +218,15 @@ export async function readNews({ watchlist, env, statePath, publicKeyPem, outPat
   save(state);
 
   const firstRun = !(state.newsRuns > 0);
-  const digest = renderDigest({ results, ranAt: now, hours: firstRun ? hours : null, estimatedUsd: spent });
-  save({ ...state, newsRuns: (state.newsRuns ?? 0) + 1 });
+  const opportunities = replyOpportunities(results, now, replyRules);
+  const questions = collectQuestions(results, now, state.questions ?? [], questionRules);
+  const digest = renderDigest({ results, ranAt: now, hours: firstRun ? hours : null, estimatedUsd: spent, opportunities, questions, review });
+  save({ ...state, questions, newsRuns: (state.newsRuns ?? 0) + 1 });
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, lockForReader(digest, publicKeyPem));
   const total = results.reduce((n, r) => n + r.posts.length, 0);
   const failed = results.filter((r) => r.error).map((r) => `${r.id}: ${r.error}`);
-  log(`Read ${total} posts across ${results.length} searches. Estimated cost $${spent.toFixed(2)} (cap $${capUsd.toFixed(2)}).`);
+  log(`Read ${total} posts across ${results.length} searches; ${opportunities.length} flagged as reply opportunities; ${questions.length} questions on the running list. Estimated cost $${spent.toFixed(2)} (cap $${capUsd.toFixed(2)}).`);
   if (failed.length) log(`Searches that did not complete: ${failed.join(' | ')}`);
   return { read: true, total, spent, failed };
 }
