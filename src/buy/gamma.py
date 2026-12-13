@@ -388,6 +388,9 @@ def use_service(netuid, receipt, repeats=1, model_override=None):
                 break
         if tid:
             calls.append({"step": "fetch result", **btcli("service", "call", *svc(85), "get-compression-result", "--inputs", json.dumps({"task_id": tid}), wallet=True)})
+    elif netuid == 105:  # Beam: the cheapest ordinary request is one telemetry read ($0.0005 listed)
+        calls.append({"step": "price list", **btcli("service", "call", *svc(105), "pricing", wallet=True)})
+        calls.append({"step": "network telemetry snapshot", **btcli("service", "call", *svc(105), "network", wallet=True)})
     elif netuid == 127:
         calls.append({"step": "list models", **btcli("service", "call", *svc(127), "get-v1-models", wallet=True)})
         inputs = {"model": "zils-shared", "state": {"service": "a GPU rental", "uptime_last_30_days": 0.997, "price_per_hour_usd": 0.5, "refund_policy": "none"},
@@ -398,7 +401,7 @@ def use_service(netuid, receipt, repeats=1, model_override=None):
 
 
 # Spend flags a service's own listing asks for (Vidaio: "--proxy-for self").
-SPEND_EXTRA = {85: ["--proxy-for", "self"]}
+SPEND_EXTRA = {85: ["--proxy-for", "self"]}  # (our kit rejects "all" with this flag; buy() then spends without it)
 
 # A short public test clip (Big Buck Bunny, CC BY 3.0, Blender Foundation), 10 s, 1 MB.
 TEST_VIDEO = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4"
