@@ -510,6 +510,11 @@ test('demand signals: weekly outside money, outside share, returning buyers and 
   assert.match(html, /Too early to measure/);
   assert.match(html, /Not yet seen/);
   assert.match(html, /14 days of readings so far/);
+  // Each signal shows how far it is toward its level, in words and as a bar: $700 of $250,000 is 0% of the way.
+  assert.match(html, /class="state low">0% of the way</);
+  assert.match(html, /Too early to measure: day 14 of 56/);
+  assert.match(html, /0 of 1 subnets there/);
+  assert.match(html, /The colours describe Gamma as a whole, not any one subnet/);
   assert.equal(JSON.parse(site['feed.json']).demandSignals.outsideWeekUsd, 700);
   assert.doesNotMatch(html, /aHot|bHot|eHot|ownerOf3/);
   assert.doesNotMatch(buildSite(computeMetrics(plain.at(-1), [], plain), plain)['index.html'], /Gamma demand signals/);
