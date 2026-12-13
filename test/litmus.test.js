@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { existsSync } from 'node:fs';
 import { normalizeDeposit, normalizeEvent, normalizeSpent, scanEvents, snapshot, withRetry } from '../src/litmus/chain.js';
 import { run } from '../src/litmus/cli.js';
 import { computeMetrics, dailySeries, formatReport, readLabel, withoutWallets } from '../src/litmus/metrics.js';
@@ -532,4 +533,25 @@ test('demand signals: a week is exactly seven days even when no reading falls ex
   const g = computeMetrics(series.at(-1), [], series).signals;
   assert.equal(Math.round(g.outsideWeekUsd), 168 * 100); // 7 days of $100 an hour, though the nearest reading is 12 hours off
   assert.deepEqual(g.outsideWeeksUsd.slice(1), [null, null, null]);
+});
+
+test('search engines get icon files, the site name, a sitemap and a robots file that points to it', () => {
+  const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [64], deposits: [{ netuid: 64, hotkey: 'h', coldkey: 'c', balance: 0n }], spent: [{ netuid: 64, service: 's', hotkey: 'h', amount: 200n * USD }], routes: [] };
+  const site = buildSite(computeMetrics(snap, [], [snap]), [snap]);
+  // Real icon files at fixed addresses on every page, never an icon written into the page itself.
+  for (const page of ['index.html', 'method.html', 'sn/64.html', '404.html']) {
+    assert.match(site[page], /<link rel="icon" href="\/favicon\.ico" sizes="48x48">/);
+    assert.match(site[page], /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png">/);
+    assert.doesNotMatch(site[page], /rel="icon" href="data:/);
+  }
+  for (const file of ['favicon.ico', 'favicon.svg', 'favicon-48.png', 'favicon-96.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png']) assert.ok(existsSync(`assets/${file}`), file);
+  // The front page names the site and links the X account.
+  const data = JSON.parse(site['index.html'].match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
+  assert.equal(data['@graph'][0].name, 'Subnet Ledger');
+  assert.deepEqual(data['@graph'][1].sameAs, ['https://x.com/subnetledger']);
+  assert.match(site['sitemap.xml'], /<loc>https:\/\/subnetledger\.com\/<\/loc><lastmod>2026-12-08<\/lastmod>/);
+  assert.match(site['sitemap.xml'], /<loc>https:\/\/subnetledger\.com\/sn\/64\.html<\/loc>/);
+  assert.doesNotMatch(site['sitemap.xml'], /404|index\.html/);
+  assert.match(site['robots.txt'], /Sitemap: https:\/\/subnetledger\.com\/sitemap\.xml/);
+  assert.equal(JSON.parse(site['site.webmanifest']).name, 'Subnet Ledger');
 });

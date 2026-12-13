@@ -230,7 +230,13 @@ export function buildLlmsTxt(feed, baseUrl = '') {
   ].join('\n');
 }
 
-const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%232b3440'/%3E%3Ccircle cx='42' cy='62' r='11' fill='%2335c9a5'/%3E%3Crect x='68' y='51' width='104' height='22' rx='11' fill='%23eef1f4'/%3E%3Ccircle cx='42' cy='100' r='11' fill='%23949ba4'/%3E%3Crect x='68' y='89' width='66' height='22' rx='11' fill='%23949ba4'/%3E%3Ccircle cx='42' cy='138' r='11' fill='%23949ba4'/%3E%3Crect x='68' y='127' width='86' height='22' rx='11' fill='%23949ba4'/%3E%3C/svg%3E">
+// Icon files live in assets/ and are copied to the top of the site. Search engines need real files at fixed addresses.
+const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#2b3440">
 <style>
   :root { --mid:#c79a12; --low:#d2793a; --bg:#f3f5f7; --panel:#ffffff; --ink:#18202a; --soft:#56616e; --faint:#7d8793; --line:#dde2e8; --accent:#0d8468; --tint:rgba(13,132,104,.09); --band:#2b3440; --band2:#232b35;
     --serif: Charter, "Bitstream Charter", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
@@ -503,6 +509,23 @@ const social = (title, description, path) => `<link rel="canonical" href="${SITE
 <meta property="og:image" content="${SITE}/og.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@subnetledger">`;
+
+// Tells search engines the site's name and who is behind it, so results show "Subnet Ledger" and link the X account.
+const SITE_DATA = `<script type="application/ld+json">${JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: 'Subnet Ledger', alternateName: ['SubnetLedger', 'subnetledger.com'], description: 'An independent buyer\'s record of Bittensor.', publisher: { '@id': `${SITE}/#org` } },
+    { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Subnet Ledger', url: `${SITE}/`, logo: `${SITE}/icon-512.png`, email: EMAIL, sameAs: [CONTACT] },
+  ],
+})}</script>`;
+
+// Every page of the site, for search engines. "day" is the date of the reading the pages were built from.
+export function buildSitemap(paths, day) {
+  const address = (path) => `${SITE}/${path === 'index.html' ? '' : path}`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${address(path)}</loc><lastmod>${day}</lastmod></url>`).join('\n')}\n</urlset>\n`;
+}
+
+const MANIFEST = `${JSON.stringify({ name: 'Subnet Ledger', short_name: 'Subnet Ledger', start_url: '/', display: 'browser', background_color: '#2b3440', theme_color: '#2b3440', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }] }, null, 2)}\n`;
 
 const footer = (root, hasReceipts = false) => `<footer><div class="wrap">
   <div>
@@ -782,6 +805,7 @@ export function buildHtml(feed, receipts = []) {
 <title>Subnet Ledger: an independent buyer's record of Bittensor</title>
 <meta name="description" content="An independent buyer's record of Bittensor: services bought with our own money, and a daily record of Gamma spending read from the public chain.">
 <link rel="alternate" type="application/json" href="feed.json">
+${SITE_DATA}
 ${social('Subnet Ledger: an independent buyer\'s record of Bittensor', `Subnet services bought at list price with our own funds, and what happened. Plus a daily record of Gamma spending: ${usd(t.spentUsd)} on ${t.subnetsWithSpend} subnets${t.outsideSpentUsd === null ? '' : `, ${usd(t.outsideSpentUsd)} of it outside money`}.`, '')}
 ${STYLE}
 </head>
@@ -972,13 +996,20 @@ export function buildSite(report, series = [], { baseUrl = '', receipts = [], ow
   const pages = {};
   for (const s of feed.subnets.filter((x) => x.spentUsd > 0)) pages[`sn/${s.netuid}.html`] = buildSubnetHtml(feed, s, subnetTrend(series, s.netuid), receipts);
   if (hasReceipts) pages['purchases.html'] = buildReceiptsHtml(receipts);
+  const html = {
+    'index.html': buildHtml(feed, receipts),
+    ...(hasReceipts ? { 'purchases.html': pages['purchases.html'] } : {}),
+    'method.html': buildMethodHtml(hasReceipts, ownExcluded, ownExcluded ? ownWallets : []),
+  };
+  const subnetPages = Object.keys(pages).filter((path) => path.startsWith('sn/')).sort((a, b) => parseInt(a.slice(3), 10) - parseInt(b.slice(3), 10));
   return {
     ...pages,
-    'index.html': buildHtml(feed, receipts),
-    'method.html': buildMethodHtml(hasReceipts, ownExcluded, ownExcluded ? ownWallets : []),
+    ...html,
     'feed.json': `${JSON.stringify(feed, null, 2)}\n`,
     'llms.txt': buildLlmsTxt(feed, baseUrl),
     '404.html': notFoundHtml(hasReceipts),
-    'robots.txt': `User-agent: *\nAllow: /\n`, // everyone, including AI readers, is welcome to read this site
+    'sitemap.xml': buildSitemap([...Object.keys(html), ...subnetPages], feed.updated.slice(0, 10)),
+    'site.webmanifest': MANIFEST,
+    'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`, // everyone, including AI readers, is welcome to read this site
   };
 }
