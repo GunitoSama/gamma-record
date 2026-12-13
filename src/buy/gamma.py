@@ -25,7 +25,7 @@ PROMPT = "In two short sentences, explain what a checksum is and why it is usefu
 OUT_DIR = os.environ.get("RECEIPT_DIR", "purchases")
 
 SERVICES = {
-    4: "Targon", 64: "Chutes", 22: "Desearch", 90: "KubeTEE", 110: "Green Compute", 75: "Hippius", 51: "Lium",
+    4: "Targon", 85: "Vidaio", 64: "Chutes", 22: "Desearch", 90: "KubeTEE", 110: "Green Compute", 75: "Hippius", 51: "Lium",
     19: "Blockmachine", 24: "ms.computer", 25: "BringYour", 28: "saygm", 34: "Yugos", 53: "Engy",
     58: "Robotensor", 76: "Ormas", 80: "OpenRoboto", 81: "Reliqua", 91: "Cascade", 94: "Cathedral",
     103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils",
@@ -45,6 +45,7 @@ SERVICE_HOTKEYS = {
     105: "5HBSExJPHsaHV3TuohhRi4oajphhVXFyanhWN96Ed3DHHTY4", 110: "5CCf21ieTFDMkVMs9BHe2Tb6ysVDGVHqbgKjU21CURLPq32d",
     117: "5G9K4zDrdcAE8F1MaaZNxLGXuhMApR5ENZGTs2wAEhiptHEf", 118: "5HEouuDaDASnWdqDwYtwQATS5z916W9DyDAtK6WyB2jPRReb",
     127: "5EKrpcqVNWfVfmKiq8v3LRrgb3E3ENBwYzmAziDhMK58gtb5",
+    85: "5FR392L6eKrTGwUjQurpxw89YUe7LzKANktDwRKLYYSgwxhb",
 }
 
 
