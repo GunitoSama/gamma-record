@@ -354,7 +354,29 @@ def use_service(netuid, receipt, repeats=1, model_override=None):
         calls.append({"step": "price list", **btcli("service", "call", *svc(85), "get-pricing", wallet=True)})
         calls.append({"step": "estimate 10 s compression", **btcli("service", "call", *svc(85), "estimate-cost", "--inputs", json.dumps({"operation": "compression", "duration_seconds": 10}), wallet=True)})
         key = f"subnetledger-{int(time.time())}"
-        made = btcli("service", "call", *svc(85), "start-compression", "--inputs", json.dumps({"Idempotency-Key": key, "video_url": TEST_VIDEO, "codec": "h264", "compression_type": "Medium", "tier": "Standard"}), wallet=True)
+        source = {"video_url": TEST_VIDEO}
+        # Our own 10 s test clip (made here with ffmpeg), sent through Vidaio's upload route, so
+        # the test never depends on a third-party host letting Vidaio download from it.
+        clip = "/tmp/sl-test-clip.mp4"
+        made_clip = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=10:size=640x360:rate=25",
+                                    "-f", "lavfi", "-i", "sine=frequency=440:duration=10", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", clip],
+                                   capture_output=True, text=True)
+        if made_clip.returncode == 0:
+            size = os.path.getsize(clip)
+            up = btcli("service", "call", *svc(85), "create-upload", "--inputs", json.dumps({"size_bytes": size, "content_type": "video/mp4"}), wallet=True)
+            calls.append({"step": f"create upload ({size} bytes)", **up})
+            put_url = inner_field(up, "put_url")
+            upload_id = inner_field(up, "upload_id", "id")
+            headers = (up["body"] or {}).get("body", {}).get("headers") if isinstance(up["body"], dict) else None
+            if put_url and upload_id:
+                cmd = ["curl", "-sS", "-o", "/dev/null", "-w", "%{http_code}", "-X", "PUT", "--upload-file", clip]
+                for hk, hv in (headers or {"Content-Type": "video/mp4"}).items():
+                    cmd += ["-H", f"{hk}: {hv}"]
+                sent = subprocess.run(cmd + [put_url], capture_output=True, text=True, timeout=120)
+                calls.append({"step": "send the clip", "rc": sent.returncode, "secs": None, "body": {"http": sent.stdout.strip()}, "stderr": sent.stderr[-300:]})
+                if sent.returncode == 0 and sent.stdout.strip().startswith("2"):
+                    source = {"upload_id": upload_id}
+        made = btcli("service", "call", *svc(85), "start-compression", "--inputs", json.dumps({"Idempotency-Key": key, **source, "codec": "h264", "compression_type": "Medium", "tier": "Standard"}), wallet=True)
         calls.append({"step": "start compression of a 10 s clip", **made})
         tid = inner_field(made, "task_id", "id")
         for i in range(18):
