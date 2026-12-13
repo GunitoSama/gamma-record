@@ -204,7 +204,9 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
     const receiptsPath = option(args, 'receipts', 'receipts/receipts.json');
     const statePath = option(args, 'card-state', null);
     const receipts = existsSync(receiptsPath) ? JSON.parse(readFileSync(receiptsPath, 'utf8')) : [];
-    const state = statePath && existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
+    // An empty file counts as no state (the workflow creates one when the previews branch has none yet).
+    const savedState = statePath && existsSync(statePath) ? readFileSync(statePath, 'utf8').trim() : '';
+    const state = savedState ? JSON.parse(savedState) : {};
     // Findings that were posted by hand before this existed are listed in news/x-posting.json.
     const postingPath = option(args, 'posting', 'news/x-posting.json');
     const alreadyPosted = existsSync(postingPath) ? JSON.parse(readFileSync(postingPath, 'utf8')).alreadyPosted ?? [] : [];
