@@ -1,0 +1,12 @@
+{
+  "note": "Our review of the running 'questions people are asking' list in the X digest. Keyed by X post id: site = yes | partly | no, note = our own words (never copy the post). 'manual' holds entries added by hand, in our own words. Reviewed weekly by the daily stress test.",
+  "manual": [
+    {
+      "date": "2026-12-12",
+      "username": "JesusMartinez",
+      "text": "Claims subnet buybacks fall about 3.8x short of the TAO emissions subnets receive (buybacks vs subsidies).",
+      "site": "no",
+      "note": "we show Gamma spending split by outside money vs emissions, not buybacks against emissions"
+    }
+  ]
+}

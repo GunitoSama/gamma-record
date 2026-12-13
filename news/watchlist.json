@@ -2,6 +2,18 @@
   "note": "Searches run by the X news job once a day. Each search reads at most 'max' new posts per run (10 to 100). X charges about $0.005 per post and $0.01 per author (repeats within one UTC day are free). The job's spending cap (default $0.60 a run) still applies; searches near the end of the list are skipped first if the cap is reached.",
   "searches": [
     {
+      "id": "voices",
+      "label": "Large TAO voices (reply opportunities)",
+      "query": "(from:JesusMartinez OR from:2xnmore OR from:RvCrypto OR from:decodejar OR from:CryptoTeca__ OR from:TaoIsTheKey OR from:Robin_T100 OR from:LamidaGlobal) -is:retweet -is:reply",
+      "max": 20
+    },
+    {
+      "id": "revenue-talk",
+      "label": "Posts about subnet revenue, emissions vs real demand, root vs subnets",
+      "query": "(bittensor OR $TAO OR dTAO) (revenue OR emissions OR buyback OR buybacks OR \"real demand\" OR subsidies OR \"root\") -is:retweet -is:reply -from:subnetledger",
+      "max": 20
+    },
+    {
       "id": "gamma",
       "label": "Gamma (Bittensor service payments)",
       "query": "(bittensor OR $TAO OR #TAO OR #bittensor) gamma -is:retweet",
@@ -49,5 +61,37 @@
       "query": "(from:opentensor OR from:taostats OR from:chutes_ai OR from:const_reborn) -is:reply",
       "max": 20
     }
-  ]
+  ],
+  "replyOpportunities": {
+    "note": "Posts flagged at the top of the digest as worth a short, factual reply from @subnetledger. Only authors with at least minFollowers, posted within maxAgeHours of the run, matching the topic words. Replies are drafted by hand and go out only after Anthony's OK.",
+    "minFollowers": 10000,
+    "maxAgeHours": 24,
+    "topics": [
+      "revenue",
+      "emission",
+      "demand",
+      "gamma",
+      "root",
+      "buyback",
+      "subsid",
+      "subnet"
+    ],
+    "max": 3
+  },
+  "questions": {
+    "note": "Running list of questions and numeric claims about subnet economics (kept locked in the job state, shown in every digest). Review status lives in news/questions.json.",
+    "minFollowers": 5000,
+    "topics": [
+      "revenue",
+      "emission",
+      "demand",
+      "gamma",
+      "root",
+      "buyback",
+      "subsid",
+      "subnet"
+    ],
+    "keepDays": 60,
+    "max": 80
+  }
 }

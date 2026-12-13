@@ -343,3 +343,53 @@ test('post-card sends the picture, then the reply, and posts at most once a day'
   assert.equal(unlockState(readFileSync(statePath, 'utf8'), 's').lastPosted, '2026-12-13');
   rmSync(dir, { recursive: true, force: true });
 });
+
+import { replyOpportunities, renderDigest } from '../src/x/news.js';
+
+test('reply opportunities are fresh posts from sizable accounts on our topics, best first', () => {
+  const now = new Date('2026-12-13T14:00:00Z');
+  const users = [
+    { id: 'big', username: 'JesusMartinez', name: 'Jesus', public_metrics: { followers_count: 325000 } },
+    { id: 'small', username: 'tiny', name: 'Tiny', public_metrics: { followers_count: 200 } },
+    { id: 'me', username: 'subnetledger', name: 'SL', public_metrics: { followers_count: 1 } },
+  ];
+  const results = [{ id: 'a', users, posts: [
+    { id: '1', author_id: 'big', text: 'Buybacks do not offset emissions yet', created_at: '2026-12-13T09:00:00Z', public_metrics: { like_count: 50 } },
+    { id: '2', author_id: 'big', text: 'Good morning', created_at: '2026-12-13T12:00:00Z', public_metrics: { like_count: 500 } },
+    { id: '3', author_id: 'big', text: 'subnet revenue is up', created_at: '2026-12-10T09:00:00Z', public_metrics: { like_count: 900 } },
+    { id: '4', author_id: 'small', text: 'subnet revenue is up', created_at: '2026-12-13T12:00:00Z', public_metrics: { like_count: 5 } },
+    { id: '5', author_id: 'me', text: 'our own gamma post', created_at: '2026-12-13T12:00:00Z', public_metrics: { like_count: 5 } },
+    { id: '6', author_id: 'big', text: '@someone root is fine', created_at: '2026-12-13T12:00:00Z', public_metrics: { like_count: 5 } },
+  ] }, { id: 'b', users, posts: [{ id: '1', author_id: 'big', text: 'Buybacks do not offset emissions yet', created_at: '2026-12-13T09:00:00Z', public_metrics: { like_count: 50 } }] }];
+  const found = replyOpportunities(results, now, { minFollowers: 10000, maxAgeHours: 24, topics: ['revenue', 'emission', 'root'], max: 3 });
+  assert.deepEqual(found.map((o) => o.post.id), ['1'], 'off-topic, stale, small, own and @-reply posts are left out; duplicates once');
+  const digest = renderDigest({ results, ranAt: now, hours: null, estimatedUsd: 0.1, opportunities: found });
+  assert.match(digest, /## Reply opportunities\n\n- 5h ago · @JesusMartinez \(Jesus, 325,000 followers\)/);
+  assert.match(renderDigest({ results, ranAt: now, hours: null, estimatedUsd: 0, opportunities: [] }), /None today/);
+});
+
+import { collectQuestions, renderQuestions } from '../src/x/news.js';
+
+test('questions list keeps questions and numeric claims from sizable accounts, newest first, and shows our review', () => {
+  const now = new Date('2026-12-13T14:00:00Z');
+  const users = [
+    { id: 'big', username: 'JesusMartinez', name: 'Jesus', public_metrics: { followers_count: 325000 } },
+    { id: 'small', username: 'tiny', name: 'Tiny', public_metrics: { followers_count: 20 } },
+  ];
+  const results = [{ id: 'a', users, posts: [
+    { id: '1', author_id: 'big', text: 'Subnet buybacks are 3.8x short of subsidies', created_at: '2026-12-12T09:00:00Z' },
+    { id: '2', author_id: 'big', text: 'Which subnet has real revenue?', created_at: '2026-12-13T09:00:00Z' },
+    { id: '3', author_id: 'big', text: 'subnet revenue is up', created_at: '2026-12-13T10:00:00Z' },
+    { id: '4', author_id: 'small', text: 'is root dead?', created_at: '2026-12-13T10:00:00Z' },
+  ] }];
+  const existing = [
+    { id: '0', date: '2026-10-01T00:00:00Z', username: 'old', name: 'Old', followers: 9000, text: 'old question?' },
+    { id: '1', date: '2026-12-12T09:00:00Z', username: 'JesusMartinez', name: 'Jesus', followers: 325000, text: 'Subnet buybacks are 3.8x short of subsidies' },
+  ];
+  const list = collectQuestions(results, now, existing, { minFollowers: 5000, topics: ['revenue', 'root', 'subsid'], keepDays: 60, max: 80 });
+  assert.deepEqual(list.map((q) => q.id), ['2', '1'], 'statements without a number, small accounts and old entries are left out; no duplicates');
+  const text = renderQuestions(list, { 1: { site: 'no', note: 'we do not track buybacks' }, manual: [{ date: '2026-12-11', username: 'someone', text: 'Our own paraphrase?', site: 'partly' }] });
+  assert.match(text, /- 2026-12-13 · @JesusMartinez \(325,000 followers\) · site answers it: not reviewed\n  Which subnet has real revenue\?\n  https:\/\/x.com\/JesusMartinez\/status\/2/);
+  assert.match(text, /site answers it: no \(we do not track buybacks\)/);
+  assert.match(text, /2026-12-11 · @someone · site answers it: partly\n  Our own paraphrase\?\n$/);
+});
