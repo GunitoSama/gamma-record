@@ -350,6 +350,24 @@ def use_service(netuid, receipt, repeats=1, model_override=None):
                 calls.append({"step": "check speech", **got})
                 if '"completed"' in json.dumps(got["body"]) or '"succeeded"' in json.dumps(got["body"]) or '"done"' in json.dumps(got["body"]):
                     break
+    elif netuid == 85:
+        calls.append({"step": "price list", **btcli("service", "call", *svc(85), "get-pricing", wallet=True)})
+        calls.append({"step": "estimate 10 s compression", **btcli("service", "call", *svc(85), "estimate-cost", "--inputs", json.dumps({"operation": "compression", "duration_seconds": 10}), wallet=True)})
+        key = f"subnetledger-{int(time.time())}"
+        made = btcli("service", "call", *svc(85), "start-compression", "--inputs", json.dumps({"Idempotency-Key": key, "video_url": TEST_VIDEO, "codec": "h264", "compression_type": "Medium", "tier": "Standard"}), wallet=True)
+        calls.append({"step": "start compression of a 10 s clip", **made})
+        tid = inner_field(made, "task_id", "id")
+        for i in range(18):
+            if not tid:
+                break
+            time.sleep(10)
+            got = btcli("service", "call", *svc(85), "get-compression", "--inputs", json.dumps({"task_id": tid}), wallet=True)
+            status = str(inner_field(got, "status") or "")
+            calls.append({"step": f"check job at {(i + 1) * 10} s: {status}", **got})
+            if status.lower() in ("completed", "failed", "cancelled"):
+                break
+        if tid:
+            calls.append({"step": "fetch result", **btcli("service", "call", *svc(85), "get-compression-result", "--inputs", json.dumps({"task_id": tid}), wallet=True)})
     elif netuid == 127:
         calls.append({"step": "list models", **btcli("service", "call", *svc(127), "get-v1-models", wallet=True)})
         inputs = {"model": "zils-shared", "state": {"service": "a GPU rental", "uptime_last_30_days": 0.997, "price_per_hour_usd": 0.5, "refund_policy": "none"},
@@ -357,6 +375,13 @@ def use_service(netuid, receipt, repeats=1, model_override=None):
         calls.append({"step": "ask a yes/no question", **btcli("service", "call", *svc(127), "post-v1-systemone", "--inputs", json.dumps(inputs), wallet=True)})
     receipt["calls"] = calls
     receipt["balance_at_service_after"] = btcli("service", "balance", *svc(netuid), wallet=True)
+
+
+# Spend flags a service's own listing asks for (Vidaio: "--proxy-for self").
+SPEND_EXTRA = {85: ["--proxy-for", "self"]}
+
+# A short public test clip (Big Buck Bunny, CC BY 3.0, Blender Foundation), 10 s, 1 MB.
+TEST_VIDEO = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4"
 
 
 def buy(netuid, usd):
@@ -385,7 +410,11 @@ def buy(netuid, usd):
         sys.exit("Mint failed. See receipt.")
     deposit = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", "buyer/spend")
     receipt["deposit_after_mint"] = deposit
-    spend = btcli("gamma", "spend", "--netuid", str(netuid), "--service-hotkey", hotkey, "--amount-gamma", "all", wallet=True)
+    extra = SPEND_EXTRA.get(netuid, [])
+    spend = btcli("gamma", "spend", "--netuid", str(netuid), "--service-hotkey", hotkey, "--amount-gamma", "all", *extra, wallet=True)
+    if spend["rc"] != 0 and extra:  # the flag a service asks for may be unknown to this kit
+        receipt["spend_with_service_flags"] = spend
+        spend = btcli("gamma", "spend", "--netuid", str(netuid), "--service-hotkey", hotkey, "--amount-gamma", "all", wallet=True)
     if spend["rc"] != 0:  # "all" may not be accepted; fall back to the dollar target less 1%
         spend = btcli("gamma", "spend", "--netuid", str(netuid), "--service-hotkey", hotkey, "--amount-gamma", f"{usd * 0.99:.2f}", wallet=True)
     receipt["spend"] = spend
