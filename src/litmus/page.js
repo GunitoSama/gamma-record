@@ -130,9 +130,14 @@ function signalsPanel(feed) {
   const g = feed.demandSignals;
   if (!g) return '';
   const L = g.levels;
-  const below = ['Not at this level', ''];
-  const at = ['At this level', ' on'];
-  const early = ['Too early to measure', ''];
+  // How far each signal is toward its level: a share from 0 to 1 shown as a bar, and a few plain words.
+  // Colour follows the distance only: green once reached, yellow from halfway, orange before that, grey when there is nothing to measure yet.
+  const toward = (part, words) => {
+    const share = Math.max(0, Math.min(1, part));
+    return { share, tone: share >= 0.5 ? 'mid' : 'low', words: words ?? `${Math.round(share * 100)}% of the way` };
+  };
+  const reached = { share: 1, tone: 'ok', words: 'Reached' };
+  const waiting = (words, share = null) => ({ share, tone: 'none', words });
   const weeksKnown = g.outsideWeeksUsd.filter((w) => w !== null);
   const sustained = weeksKnown.length === L.weeksInARow && weeksKnown.every((w) => w >= L.outsideWeekUsd);
   const rows = [
@@ -142,7 +147,7 @@ function signalsPanel(feed) {
       value: g.outsideWeekUsd === null ? '—' : usd(g.outsideWeekUsd),
       detail: g.outsideWeekUsd === null ? 'Needs a week of daily readings.' : 'in the last 7 days',
       level: `Above ${usd(L.outsideWeekUsd)} a week, ${L.weeksInARow} weeks in a row`,
-      status: g.outsideWeekUsd === null ? early : sustained ? at : below,
+      status: g.outsideWeekUsd === null ? waiting('Too early to measure') : sustained ? reached : g.outsideWeekUsd >= L.outsideWeekUsd ? { share: 1, tone: 'mid', words: `Above it for ${weeksKnown.findIndex((w) => w < L.outsideWeekUsd) === -1 ? weeksKnown.length : weeksKnown.findIndex((w) => w < L.outsideWeekUsd)} of ${L.weeksInARow} weeks` } : toward(g.outsideWeekUsd / L.outsideWeekUsd),
     },
     {
       name: 'Outside share',
@@ -150,7 +155,7 @@ function signalsPanel(feed) {
       value: pct(g.outsideShare),
       detail: `of all Gamma spent so far${g.outsideShareWeek === null ? '' : `; ${pct(g.outsideShareWeek)} in the last 7 days`}.${g.emissionTopSubnet ? ` ${pct(g.emissionTopSubnet.share)} of the emission-funded spending went to ${label(g.emissionTopSubnet.netuid)}.` : ''}`,
       level: `Above ${pct(L.outsideShare)}`,
-      status: g.outsideShare === null ? early : g.outsideShare > L.outsideShare ? at : below,
+      status: g.outsideShare === null ? waiting('Too early to measure') : g.outsideShare > L.outsideShare ? reached : toward(g.outsideShare / L.outsideShare),
     },
     {
       name: 'Buyers who come back',
@@ -158,7 +163,7 @@ function signalsPanel(feed) {
       value: g.returning.measured ? `${g.returning.wallets}${g.returning.upperBound ? '*' : ''}` : '—',
       detail: g.returning.measured ? `wallets${g.returning.upperBound ? ', at most' : ''}` : `${g.historyDays} days of readings so far. We will not state a number before there are ${L.repeatHistoryDays}.`,
       level: `${L.repeatWallets} or more wallets`,
-      status: !g.returning.measured ? early : g.returning.wallets >= L.repeatWallets ? at : below,
+      status: !g.returning.measured ? waiting(`Too early to measure: day ${Math.min(g.historyDays, L.repeatHistoryDays)} of ${L.repeatHistoryDays}`, g.historyDays / L.repeatHistoryDays) : g.returning.wallets >= L.repeatWallets ? reached : toward(g.returning.wallets / L.repeatWallets),
     },
     {
       name: 'Largest buyer\'s share',
@@ -166,7 +171,7 @@ function signalsPanel(feed) {
       value: g.topBuyer.services === 0 ? '—' : `${g.topBuyer.above} of ${g.topBuyer.services}`,
       detail: g.topBuyer.services === 0 ? 'No subnet has that much spending yet.' : `subnets have one wallet above ${pct(L.topBuyerShare)}. The largest wallet's share ranges from ${pct(g.topBuyer.lowest)} to ${pct(g.topBuyer.highest)}.`,
       level: `No wallet above ${pct(L.topBuyerShare)} at any of them`,
-      status: g.topBuyer.services === 0 ? early : g.topBuyer.above === 0 ? at : below,
+      status: g.topBuyer.services === 0 ? waiting('Too early to measure') : g.topBuyer.above === 0 ? reached : toward((g.topBuyer.services - g.topBuyer.above) / g.topBuyer.services, `${g.topBuyer.services - g.topBuyer.above} of ${g.topBuyer.services} subnets there`),
     },
     {
       name: 'Agents buying',
@@ -174,7 +179,7 @@ function signalsPanel(feed) {
       value: g.agentBuyersSeen ? 'Seen' : '—',
       detail: g.agentBuyersSeen ? '' : 'We have not identified one among the largest outside buyers.',
       level: 'Agent buyers among the largest outside buyers',
-      status: g.agentBuyersSeen ? at : ['Not yet seen', ''],
+      status: g.agentBuyersSeen ? reached : waiting('Not yet seen'),
     },
   ];
   return `
@@ -185,9 +190,10 @@ function signalsPanel(feed) {
     ${rows.map((r, i) => `<div class="signal">
       <div class="sname"><i>${i + 1}</i><div><b>${esc(r.name)}</b><small>${esc(r.what)}</small></div></div>
       <div class="snow"><span class="slab">Now</span><b>${esc(r.value)}</b><small>${esc(r.detail)}</small></div>
-      <div class="slevel"><span class="slab">Level we watch for · our judgment</span><span class="sl">${esc(r.level)}</span><span class="tag${r.status[1]}">${r.status[0]}</span></div>
+      <div class="slevel"><span class="slab">Level we watch for · our judgment</span><span class="sl">${esc(r.level)}</span>${r.status.share === null ? '' : `<span class="meter ${r.status.tone}" aria-hidden="true"><i style="width:${Math.max(2, Math.round(r.status.share * 100))}%"></i></span>`}<span class="state ${r.status.tone}">${esc(r.status.words)}</span></div>
     </div>`).join('\n    ')}
-  </div>${g.returning.upperBound ? '\n  <p class="key"><small>* Some payers closed their deposit, so the wallet behind them cannot be seen and the count may be too high.</small></p>' : ''}
+  </div>
+  <p class="key"><small>The bar shows how far each signal is toward its level. <span class="state low">Orange</span> is less than halfway, <span class="state mid">yellow</span> is halfway or more, <span class="state ok">green</span> is reached, and <span class="state none">grey</span> means there is nothing to measure yet. The colours describe Gamma as a whole, not any one subnet.</small></p>${g.returning.upperBound ? '\n  <p class="key"><small>* Some payers closed their deposit, so the wallet behind them cannot be seen and the count may be too high.</small></p>' : ''}
   </section>`;
 }
 
@@ -226,10 +232,10 @@ export function buildLlmsTxt(feed, baseUrl = '') {
 
 const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%232b3440'/%3E%3Ccircle cx='42' cy='62' r='11' fill='%2335c9a5'/%3E%3Crect x='68' y='51' width='104' height='22' rx='11' fill='%23eef1f4'/%3E%3Ccircle cx='42' cy='100' r='11' fill='%23949ba4'/%3E%3Crect x='68' y='89' width='66' height='22' rx='11' fill='%23949ba4'/%3E%3Ccircle cx='42' cy='138' r='11' fill='%23949ba4'/%3E%3Crect x='68' y='127' width='86' height='22' rx='11' fill='%23949ba4'/%3E%3C/svg%3E">
 <style>
-  :root { --bg:#f3f5f7; --panel:#ffffff; --ink:#18202a; --soft:#56616e; --faint:#7d8793; --line:#dde2e8; --accent:#0d8468; --tint:rgba(13,132,104,.09); --band:#2b3440; --band2:#232b35;
+  :root { --mid:#c79a12; --low:#d2793a; --bg:#f3f5f7; --panel:#ffffff; --ink:#18202a; --soft:#56616e; --faint:#7d8793; --line:#dde2e8; --accent:#0d8468; --tint:rgba(13,132,104,.09); --band:#2b3440; --band2:#232b35;
     --serif: Charter, "Bitstream Charter", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#222a34; --panel:#2b3440; --ink:#eef1f4; --soft:#a6afb9; --faint:#7f8995; --line:#3a4552; --accent:#35c9a5; --tint:rgba(53,201,165,.11); --band:#1d242d; --band2:#181e26; } }
+  @media (prefers-color-scheme: dark) { :root { --mid:#e2bf4d; --low:#e2925a; --bg:#222a34; --panel:#2b3440; --ink:#eef1f4; --soft:#a6afb9; --faint:#7f8995; --line:#3a4552; --accent:#35c9a5; --tint:rgba(53,201,165,.11); --band:#1d242d; --band2:#181e26; } }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; min-height:100vh; display:flex; flex-direction:column; }
@@ -333,7 +339,14 @@ const STYLE = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://ww
   .slab { display:block; font-size:10.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--faint); font-weight:600; margin-bottom:4px; }
   .snow b { display:block; font-size:26px; font-weight:680; letter-spacing:-.02em; line-height:1.15; font-variant-numeric:tabular-nums; }
   .slevel .sl { display:block; font-size:14.5px; line-height:1.45; margin-bottom:9px; }
-  .tag.on { color:var(--accent); border-color:var(--accent); background:var(--tint); }
+  .meter { display:block; height:6px; border-radius:99px; background:var(--line); overflow:hidden; margin:2px 0 9px; max-width:260px; }
+  .meter i { display:block; height:100%; border-radius:99px; background:var(--tone); }
+  .state { display:inline-flex; align-items:center; gap:7px; font-size:13.5px; color:var(--ink); white-space:nowrap; }
+  .state::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--tone); flex:none; }
+  .slevel .state { display:flex; white-space:normal; }
+  .ok { --tone:var(--accent); } .mid { --tone:var(--mid); } .low { --tone:var(--low); } .none { --tone:var(--faint); }
+  .meter.none i { background:repeating-linear-gradient(90deg, var(--faint) 0 4px, transparent 4px 7px); }
+  .key .state { font-size:inherit; color:inherit; gap:5px; }
   .key { margin-top:12px; max-width:none; }
   .key small { display:block; font-size:13.5px; line-height:1.6; max-width:110ch; }
 
