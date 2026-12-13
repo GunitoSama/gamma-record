@@ -72,7 +72,7 @@ jobs:
           npm i --no-save --no-audit --no-fund playwright@1
           npx playwright install --with-deps chromium > /dev/null
           mkdir -p card-state
-          git fetch -q origin previews 2>/dev/null && git show origin/previews:latest/state.json > card-state/state.json 2>/dev/null || true
+          git fetch -q origin previews 2>/dev/null && git show origin/previews:latest/state.json > card-state/state.json 2>/dev/null || rm -f card-state/state.json
           npm run --silent x -- card --feed site/feed.json --out preview --card-state card-state/state.json
       - name: Save the picture post (for approval in preview mode; for the record otherwise)
         if: steps.mode.outputs.mode != 'text' && (github.event_name == 'schedule' || inputs.post_to_x)
