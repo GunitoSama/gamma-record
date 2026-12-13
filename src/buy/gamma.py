@@ -355,13 +355,11 @@ def use_service(netuid, receipt, repeats=1, model_override=None):
         calls.append({"step": "estimate 10 s compression", **btcli("service", "call", *svc(85), "estimate-cost", "--inputs", json.dumps({"operation": "compression", "duration_seconds": 10}), wallet=True)})
         key = f"subnetledger-{int(time.time())}"
         source = {"video_url": TEST_VIDEO}
-        # Our own 10 s test clip (made here with ffmpeg), sent through Vidaio's upload route, so
+        # Our own 10 s test clip, sent through Vidaio's upload route, so
         # the test never depends on a third-party host letting Vidaio download from it.
-        clip = "/tmp/sl-test-clip.mp4"
-        made_clip = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=10:size=640x360:rate=25",
-                                    "-f", "lavfi", "-i", "sine=frequency=440:duration=10", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", clip],
-                                   capture_output=True, text=True)
-        if made_clip.returncode == 0:
+        # (A synthetic test pattern with a tone, made with ffmpeg and kept in test/fixtures.)
+        clip = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "test", "fixtures", "sl-test-clip.mp4")
+        if os.path.exists(clip):
             size = os.path.getsize(clip)
             up = btcli("service", "call", *svc(85), "create-upload", "--inputs", json.dumps({"size_bytes": size, "content_type": "video/mp4"}), wallet=True)
             calls.append({"step": f"create upload ({size} bytes)", **up})
