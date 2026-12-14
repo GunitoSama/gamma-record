@@ -1,0 +1,30 @@
+{
+  "postedReceipts": [
+    "2026-12-11|Small Gamma purchases lose more to fees",
+    "2026-12-09|The standard btcli cannot buy Gamma"
+  ],
+  "subnetsWithSpend": [
+    51,
+    64,
+    80,
+    24,
+    28,
+    75,
+    117,
+    53,
+    22,
+    127,
+    58,
+    90,
+    94,
+    118,
+    19,
+    4,
+    81,
+    76,
+    91,
+    34,
+    110
+  ],
+  "lastBuilt": "2026-12-14"
+}

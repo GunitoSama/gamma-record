@@ -1,0 +1,58 @@
+{
+  "kind": "weekly",
+  "eyebrow": "The week in Gamma · read from the chain · Dec 14, 2026",
+  "headline": [
+    "$134,721 was spent on Bittensor services with Gamma",
+    "in the past 7 days."
+  ],
+  "accent": "$134,721",
+  "tiles": [
+    {
+      "heading": "Past 7 days · to Dec 14",
+      "rows": [
+        [
+          "Spent",
+          "$134,721"
+        ],
+        [
+          "Average per day",
+          "$19,246"
+        ],
+        [
+          "Running total since Nov 19",
+          "$307,557"
+        ]
+      ],
+      "big": {
+        "label": "Spent this week",
+        "value": "$134,721",
+        "tone": "good"
+      }
+    },
+    {
+      "heading": "Where the money came from · all time",
+      "rows": [
+        [
+          "Outside money",
+          "$118,729"
+        ],
+        [
+          "Paid by other subnets from emissions",
+          "$188,828"
+        ],
+        [
+          "Subnets with sales",
+          "22 of 30"
+        ]
+      ],
+      "big": {
+        "label": "Outside money share",
+        "value": "39%",
+        "tone": "plain"
+      }
+    }
+  ],
+  "text": "$134,721 was spent on Bittensor services with Gamma in the past 7 days, about $19,246 a day. Of everything spent since Nov 19, 39% was outside money; the rest was paid by other subnets from their own emissions.",
+  "reply": "The numbers come from the public Bittensor chain, read every day. Per-subnet figures and how we count: subnetledger.com",
+  "footer": "Our own reading of the public chain, every day · subnetledger.com"
+}
