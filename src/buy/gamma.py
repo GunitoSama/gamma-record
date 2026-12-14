@@ -3,8 +3,9 @@
     python src/buy/gamma.py show            # read-only: services, prices, wallet balance
     python src/buy/gamma.py buy 64 2.00     # mint about $2 of Gamma on SN64 and spend it at Chutes, then use it
 
-Uses the pre-release Bittensor kit (pip install --pre bittensor==11.3.9rc90), whose btcli has
-`gamma` and `service` commands. Wallet "buyer" (coldkey) with hotkey "spend" must already exist.
+Uses the released Bittensor kit (pip install bittensor==11.3.11), whose btcli has
+`gamma` and `service` commands. Wallet "buyer" (coldkey) with hotkey "spend" must already exist;
+"hk=<name>" as the first argument uses (and if needed creates) another hotkey of that wallet.
 
 Limits, checked before anything is bought: at most PER_SUBNET_CAP_USD per subnet per run and
 RUN_CAP_USD per run. Gamma is non-refundable, so amounts stay small. One request at a time.
@@ -18,7 +19,12 @@ import sys
 import time
 from datetime import datetime, timezone
 
-WALLET = ["-w", "buyer", "-H", "spend"]
+# Hotkey that holds deposits and signs service calls. "spend" is the usual one; a request line
+# can start with "hk=<name>" to use another (e.g. a fresh zero-balance key for a re-test).
+# A named hotkey that does not exist yet is created, and its recovery words kept beside it
+# inside the encrypted wallet (the workflow re-saves the wallet when it changes).
+HOTKEY = os.environ.get("BUYER_HOTKEY", "spend")
+WALLET = ["-w", "buyer", "-H", HOTKEY]
 PER_SUBNET_CAP_USD = 10.0  # $10 single mint at Chutes approved by Anthony Dec 10 (buy plan C6); keep others small
 RUN_CAP_USD = 15.0
 PROMPT = "In two short sentences, explain what a checksum is and why it is useful."
@@ -87,6 +93,9 @@ def now():
 
 def save(receipt, name):
     os.makedirs(OUT_DIR, exist_ok=True)
+    receipt.setdefault("buyer_hotkey_name", HOTKEY)
+    if HOTKEY != "spend":
+        name = f"{name}-hk-{HOTKEY}"
     path = os.path.join(OUT_DIR, f"{datetime.now(timezone.utc).strftime('%Y-%m-%dT%H%M')}-{name}.json")
     with open(path, "w") as f:
         json.dump(receipt, f, indent=2, default=str)
@@ -153,7 +162,7 @@ def find_service_hotkey(netuid):
 def tao_for_usd(netuid, usd):
     """Ask the chain for a quote with a tiny dry run, then scale to the dollar target."""
     probe_tao = 0.01
-    res = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", "buyer/spend", "--amount-tao", str(probe_tao), "--dry-run", wallet=True)
+    res = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", f"buyer/{HOTKEY}", "--amount-tao", str(probe_tao), "--dry-run", wallet=True)
     gamma = None
     body = res["body"]
 
@@ -426,12 +435,12 @@ def buy(netuid, usd):
         sys.exit("Stopped: could not read a mint quote. Nothing bought.")
     receipt["amount_tao"] = tao
     receipt["balance_at_service_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
-    mint = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", "buyer/spend", "--amount-tao", str(tao), wallet=True)
+    mint = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", f"buyer/{HOTKEY}", "--amount-tao", str(tao), wallet=True)
     receipt["mint"] = mint
     if mint["rc"] != 0:
         save(receipt, f"sn{netuid}-mint-failed")
         sys.exit("Mint failed. See receipt.")
-    deposit = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", "buyer/spend")
+    deposit = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", f"buyer/{HOTKEY}")
     receipt["deposit_after_mint"] = deposit
     extra = SPEND_EXTRA.get(netuid, [])
     spend = btcli("gamma", "spend", "--netuid", str(netuid), "--service-hotkey", hotkey, "--amount-gamma", "all", *extra, wallet=True)
@@ -703,14 +712,14 @@ def transfer(netuid, usd, dest_coldkey):
             save(receipt, f"sn{netuid}-stopped")
             sys.exit("Stopped: could not read a mint quote. Nothing bought.")
         receipt["amount_tao"] = tao
-        mint = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", "buyer/spend", "--amount-tao", str(tao), wallet=True)
+        mint = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", f"buyer/{HOTKEY}", "--amount-tao", str(tao), wallet=True)
     else:  # 0 = send what is already in our deposit, no new mint
         mint = {"rc": 0, "body": None, "note": "no mint: sending the existing deposit"}
     receipt["mint"] = mint
     if mint["rc"] != 0:
         save(receipt, f"sn{netuid}-mint-failed")
         sys.exit("Mint failed. See receipt.")
-    deposit = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", "buyer/spend")
+    deposit = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", f"buyer/{HOTKEY}")
     receipt["deposit_after_mint"] = deposit
     minted = None
     try:
@@ -734,7 +743,7 @@ def transfer(netuid, usd, dest_coldkey):
     hotkey_ss58 = hotkey_ss58 or "5Coh8kmvEoWHx2JW7cX3CtXeK9DZfGTn9ybVMawXFqbX1XGk"  # our buyer hotkey
     args += ["--origin-hotkey", hotkey_ss58]
     receipt["transfer"] = btcli(*args, wallet=True)
-    receipt["deposit_after_transfer"] = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", "buyer/spend")
+    receipt["deposit_after_transfer"] = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", f"buyer/{HOTKEY}")
     receipt["wallet_after"] = btcli("wallet", "balance", wallet=True)
     receipt["finished"] = now()
     save(receipt, f"sn{netuid}-transfer")
@@ -752,7 +761,25 @@ def call(netuid, op, inputs):
     print(f"balance: {json.dumps(receipt['balance_after']['body'])[:300]}")
 
 
+def ensure_hotkey():
+    if HOTKEY == "spend":
+        return
+    base = os.path.expanduser("~/.bittensor/wallets/buyer/hotkeys")
+    if os.path.exists(os.path.join(base, HOTKEY)):
+        return
+    proc = subprocess.run(["btcli", "--json", "-y", "wallet", "new-hotkey", *WALLET], capture_output=True, text=True, timeout=120)
+    if proc.returncode != 0:
+        sys.exit(f"Could not create hotkey {HOTKEY}: {proc.stderr[-300:]}")
+    with open(os.path.join(os.path.dirname(base), f"RECOVERY-hotkey-{HOTKEY}.json"), "w") as f:
+        f.write(proc.stdout)
+    print(f"Created hotkey {HOTKEY}: {json.loads(proc.stdout).get('ss58')}")
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 2 and sys.argv[1].startswith("hk="):
+        HOTKEY = sys.argv.pop(1)[3:]
+        WALLET[3] = HOTKEY
+        ensure_hotkey()
     if len(sys.argv) >= 5 and sys.argv[1] == "call":
         call(int(sys.argv[2]), sys.argv[3], " ".join(sys.argv[4:]))
         sys.exit(0)
