@@ -92,10 +92,13 @@ const claimRe = /\?|\d(\.\d+)?\s?x\b|\d\s?%|short of|falls? short|subsidi/i;
 
 // Running list of questions and claims people raise about subnet economics. New posts from sizable accounts
 // that ask a question or state a number on our topics are added; old entries fall off after keepDays.
-export function collectQuestions(results, ranAt, existing = [], { minFollowers = 5000, topics = [], keepDays = 60, max = 80 } = {}) {
+export function collectQuestions(results, ranAt, existing = [], { minFollowers = 5000, topics = [], keepDays = 60, max = 80, includeReplies = false } = {}) {
   const topicRe = topics.length ? new RegExp(topics.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i') : null;
   const list = existing.filter((q) => (ranAt.getTime() - new Date(q.date).getTime()) / 86_400_000 <= keepDays);
   const seen = new Set(list.map((q) => q.id));
+  // The same post often appears twice (a thread repeated, or a repost with a new id): keep the opening words once.
+  const opening = (text) => text.replace(/^(@\w+\s+)+/, '').replace(/\s+/g, ' ').trim().slice(0, 80).toLowerCase();
+  const openings = new Set(list.map((q) => opening(q.text)));
   for (const r of results) {
     const byId = new Map((r.users ?? []).map((u) => [u.id, u]));
     for (const p of r.posts ?? []) {
@@ -103,11 +106,13 @@ export function collectQuestions(results, ranAt, existing = [], { minFollowers =
       const u = byId.get(p.author_id);
       if (!u || u.username?.toLowerCase() === 'subnetledger') continue;
       if ((u.public_metrics?.followers_count ?? 0) < minFollowers) continue;
-      if (p.text.startsWith('@') || p.text.startsWith('RT ')) continue;
-      if (topicRe && !topicRe.test(p.text)) continue;
-      if (!claimRe.test(p.text)) continue;
+      if (p.text.startsWith('RT ') || (!includeReplies && p.text.startsWith('@'))) continue;
+      const text = p.text.replace(/^(@\w+\s+)+/, '').replace(/\s+/g, ' ').trim();
+      if (topicRe && !topicRe.test(text)) continue;
+      if (!claimRe.test(text)) continue;
+      if (openings.has(opening(text))) continue;
       seen.add(p.id);
-      const text = p.text.replace(/\s+/g, ' ').trim();
+      openings.add(opening(text));
       list.push({ id: p.id, date: p.created_at, username: u.username, name: u.name, followers: u.public_metrics.followers_count, text: text.length > 280 ? `${text.slice(0, 277)}...` : text });
     }
   }

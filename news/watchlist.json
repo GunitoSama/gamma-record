@@ -1,6 +1,18 @@
 {
-  "note": "Searches run by the X news job once a day. Each search reads at most 'max' new posts per run (10 to 100). X charges about $0.005 per post and $0.01 per author (repeats within one UTC day are free). The job's spending cap (default $0.60 a run) still applies; searches near the end of the list are skipped first if the cap is reached.",
+  "note": "Searches run by the X news job once a day. Each search reads at most 'max' new posts per run (10 to 100). X charges about $0.005 per post and $0.01 per author (repeats within one UTC day are free). The job's spending cap (default $1.00 a run) still applies; searches near the end of the list are skipped first if the cap is reached. Mentions and trackers run first because the budget decision depends on them.",
   "searches": [
+    {
+      "id": "mentions",
+      "label": "Mentions of Subnet Ledger",
+      "query": "(\"subnet ledger\" OR subnetledger OR @subnetledger) -from:subnetledger -is:retweet",
+      "max": 10
+    },
+    {
+      "id": "rivals",
+      "label": "Trackers and directories (EnterTAO, Revenue Index, SubnetRadar and others)",
+      "query": "(entertao OR \"revenue index\" OR subnetradar OR \"subnet radar\" OR subnetaiq OR \"tao outsider\" OR subconnect) -is:retweet",
+      "max": 20
+    },
     {
       "id": "voices",
       "label": "Large TAO voices (reply opportunities)",
@@ -32,12 +44,6 @@
       "max": 15
     },
     {
-      "id": "rivals",
-      "label": "Trackers and directories (EnterTAO, Revenue Index, SubnetRadar and others)",
-      "query": "(entertao OR \"revenue index\" OR subnetradar OR \"subnet radar\" OR subnetaiq OR \"tao outsider\" OR subconnect) -is:retweet",
-      "max": 20
-    },
-    {
       "id": "routing-agents",
       "label": "Agents that route work across subnets (Bitts, yuBot, DeBot)",
       "query": "(bitts OR yubot OR debot) (bittensor OR subnet OR TAO) -is:retweet",
@@ -48,12 +54,6 @@
       "label": "Services Subnet Ledger may test (Chutes, Lium, Desearch, Hippius)",
       "query": "(chutes OR lium OR desearch OR hippius) (gamma OR bittensor OR subnet) -is:retweet",
       "max": 20
-    },
-    {
-      "id": "mentions",
-      "label": "Mentions of Subnet Ledger",
-      "query": "(\"subnet ledger\" OR subnetledger OR @subnetledger) -from:subnetledger -is:retweet",
-      "max": 10
     },
     {
       "id": "core",
@@ -79,8 +79,8 @@
     "max": 3
   },
   "questions": {
-    "note": "Running list of questions and numeric claims about subnet economics (kept locked in the job state, shown in every digest). Review status lives in news/questions.json.",
-    "minFollowers": 5000,
+    "note": "Running list of questions and numeric claims about subnet economics (kept locked in the job state, shown in every digest). Replies count too, since real questions are often asked under a thread. Near-duplicate posts (same opening words) are kept once. Review status lives in news/questions.json.",
+    "minFollowers": 1000,
     "topics": [
       "revenue",
       "emission",
@@ -92,6 +92,7 @@
       "subnet"
     ],
     "keepDays": 60,
-    "max": 80
+    "max": 80,
+    "includeReplies": true
   }
 }
