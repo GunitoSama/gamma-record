@@ -495,6 +495,134 @@ def use_finish(receipt):
     print("\n".join(lines), flush=True)
 
 
+# Weekly real-sized jobs (buy plan v2 Part B). The text job is the same at every model service:
+# 100 summaries of 12 KB windows of a fixed corpus of open licence texts (test/fixtures), each
+# window starting at a different place so no two prompts share a prefix. About 3,000 tokens in
+# per request, so roughly 300,000 tokens in plus the answers: a small real customer's batch.
+JOB_WINDOW = 12000
+JOB_INSTRUCTION = "Summarise the following licence excerpt for a busy engineer in 5 short bullet points. Excerpt:\n\n"
+SEARCH_TERMS = ["checksum", "Merkle tree", "TCP retransmission", "consistent hashing", "Bloom filter", "Raft consensus", "Paxos", "vector clock",
+    "CRDT", "B-tree", "LSM tree", "write-ahead log", "two-phase commit", "gossip protocol", "erasure coding", "Reed-Solomon code",
+    "SHA-256", "BLAKE2", "Ed25519", "sr25519", "Schnorr signature", "elliptic curve", "zero-knowledge proof", "zk-SNARK", "Byzantine fault tolerance",
+    "proof of stake", "proof of work", "slashing", "validator", "mempool", "MEV", "front-running", "AMM liquidity pool", "constant product formula",
+    "impermanent loss", "stablecoin", "oracle problem", "rollup", "optimistic rollup", "data availability", "sharding", "light client",
+    "WebAssembly", "Substrate framework", "Polkadot parachain", "Bittensor subnet", "Yuma consensus", "dTAO", "alpha token", "emission schedule",
+    "GPU rental", "CUDA", "tensor cores", "FP8 training", "mixture of experts", "KV cache", "speculative decoding", "quantization", "LoRA",
+    "RLHF", "DPO", "context window", "retrieval augmented generation", "embedding model", "vector database", "HNSW index", "cosine similarity",
+    "tokenizer", "BPE", "attention mechanism", "transformer", "diffusion model", "video codec AV1", "H.264", "HEVC", "speech to text", "diarization",
+    "text to speech", "OCR", "object storage", "S3 API", "CDN", "edge caching", "rate limiting", "exponential backoff", "idempotency key",
+    "webhook signature", "OAuth 2.0 PKCE", "JWT", "TLS 1.3", "certificate transparency", "DNS over HTTPS", "BGP", "anycast", "QUIC", "HTTP/3",
+    "gRPC", "OpenAPI", "JSON Schema"]
+
+
+def _job_record(res):
+    body = res.get("body") if isinstance(res.get("body"), dict) else {}
+    inner = body.get("body") if isinstance(body.get("body"), dict) else {}
+    usage = inner.get("usage") if isinstance(inner, dict) else None
+    content = None
+    try:
+        content = inner["choices"][0]["message"].get("content")
+    except (KeyError, IndexError, TypeError):
+        pass
+    return {"rc": res["rc"], "secs": res["secs"], "status": body.get("status"), "usage": usage,
+            "answered": bool(content), "error": (res.get("stderr") or "")[:300] if res["rc"] else None}
+
+
+def job_text(netuid, n=100):
+    corpus_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "test", "fixtures", "license-corpus.txt")
+    corpus = open(corpus_path).read()
+    receipt = {"kind": "weekly text job", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "started": now(), "requests": n,
+               "window_chars": JOB_WINDOW, "max_tokens": 1200}
+    receipt["balance_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
+    if netuid == 34:
+        model = "yugos"
+    else:
+        op = "list-gamma-models" if netuid == 64 else "list-models"
+        model = cheapest_model(btcli("service", "call", *svc(netuid), op, wallet=True))
+        if netuid == 90 and not model:
+            model = "z-ai/glm-5.3-flash-tee"
+    receipt["model"] = model
+    step = max(1, (len(corpus) - JOB_WINDOW) // n)
+    records = []
+    for i in range(n):
+        text = corpus[i * step:i * step + JOB_WINDOW]
+        inputs = {"max_tokens": 1200, "messages": [{"role": "user", "content": JOB_INSTRUCTION + text}]}
+        if model:
+            inputs["model"] = model
+        res = btcli("service", "call", *svc(netuid), "create-chat-completion", "--inputs", json.dumps(inputs), wallet=True)
+        rec = _job_record(res)
+        if i < 2:
+            rec["raw"] = res.get("body")
+        records.append(rec)
+        if res["rc"] and ("402" in (res.get("stderr") or "") or "insufficient" in (res.get("stderr") or "").lower()):
+            receipt["stopped"] = f"out of credit after {i + 1} requests"
+            break
+        time.sleep(1)
+    time.sleep(30)
+    receipt["balance_after_30s"] = btcli("service", "balance", *svc(netuid), wallet=True)
+    receipt["records"] = records
+    ok = [r for r in records if r["rc"] == 0 and r["answered"]]
+    tok_in = sum(int((r.get("usage") or {}).get("prompt_tokens") or 0) for r in records)
+    tok_out = sum(int((r.get("usage") or {}).get("completion_tokens") or 0) for r in records)
+    secs = sorted(r["secs"] for r in ok) or [0]
+    before = remaining((receipt["balance_before"] or {}).get("body"))
+    after = remaining((receipt["balance_after_30s"] or {}).get("body"))
+    receipt["summary"] = {"sent": len(records), "answered": len(ok), "failed": len(records) - len(ok), "tokens_in": tok_in, "tokens_out": tok_out,
+                          "median_secs": secs[len(secs) // 2], "charged_usd": round(before - after, 6) if before is not None and after is not None else None}
+    receipt["finished"] = now()
+    save(receipt, f"sn{netuid}-weekly-text")
+    print(f"{receipt['service']} ({model}): {json.dumps(receipt['summary'])}", flush=True)
+
+
+def job_search(n=100):
+    receipt = {"kind": "weekly search job", "service": "Desearch", "netuid": 22, "started": now(), "searches": n}
+    receipt["balance_before"] = btcli("service", "balance", *svc(22), wallet=True)
+    records = []
+    for i in range(n):
+        q = f"What is {SEARCH_TERMS[i % len(SEARCH_TERMS)]} and how does it work?"
+        res = btcli("service", "call", *svc(22), "search-api-search-post", "--inputs", json.dumps({"query": q, "mode": "fast", "count": 10}), wallet=True)
+        body = res.get("body") if isinstance(res.get("body"), dict) else {}
+        inner = body.get("body")
+        n_results = None
+        if isinstance(inner, dict):
+            for k in ("results", "data", "organic_results", "items"):
+                if isinstance(inner.get(k), list):
+                    n_results = len(inner[k])
+                    break
+        elif isinstance(inner, list):
+            n_results = len(inner)
+        records.append({"q": q, "rc": res["rc"], "secs": res["secs"], "status": body.get("status"), "results": n_results,
+                        "error": (res.get("stderr") or "")[:300] if res["rc"] else None, **({"raw": inner} if i < 2 else {})})
+        time.sleep(1)
+    time.sleep(60)  # Desearch credits and charges show with a delay
+    receipt["balance_after_60s"] = btcli("service", "balance", *svc(22), wallet=True)
+    receipt["records"] = records
+    ok = [r for r in records if r["rc"] == 0]
+    secs = sorted(r["secs"] for r in ok) or [0]
+    before = remaining((receipt["balance_before"] or {}).get("body"))
+    after = remaining((receipt["balance_after_60s"] or {}).get("body"))
+    receipt["summary"] = {"sent": len(records), "ok": len(ok), "failed": len(records) - len(ok), "median_secs": secs[len(secs) // 2],
+                          "empty_results": sum(1 for r in ok if r["results"] == 0),
+                          "charged_usd": round(before - after, 6) if before is not None and after is not None else None}
+    receipt["finished"] = now()
+    save(receipt, "sn22-weekly-search")
+    print(f"Desearch: {json.dumps(receipt['summary'])}", flush=True)
+
+
+def job(kind, args):
+    from concurrent.futures import ThreadPoolExecutor
+    if kind == "search":
+        job_search(int(args[0]) if args else 100)
+        return
+    netuids = [int(a) for a in args]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for fut in [pool.submit(job_text, n) for n in netuids]:
+            try:
+                fut.result()
+            except Exception as exc:
+                print(f"::warning::weekly job failed: {exc}")
+
+
 def remaining(body):
     """Dollars left at a service, whatever the field is called there."""
     if not isinstance(body, dict):
@@ -630,6 +758,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if len(sys.argv) == 5 and sys.argv[1] == "transfer":
         transfer(int(sys.argv[2]), float(sys.argv[3]), sys.argv[4])
+        sys.exit(0)
+    if len(sys.argv) >= 3 and sys.argv[1] == "job":
+        job(sys.argv[2], sys.argv[3:])
         sys.exit(0)
     if len(sys.argv) >= 2 and sys.argv[1] == "topup":
         topup([int(n) for n in sys.argv[2:]])
