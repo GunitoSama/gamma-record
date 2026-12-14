@@ -89,6 +89,8 @@ jobs:
           cp ../preview/* "days/$stamp/"
           git add -A
           if [ -f latest/post.txt ]; then msg="Picture post for $stamp (waiting for approval)"; else msg="Nothing to post on $stamp"; fi
+          # A manual run earlier the same day may already have saved the same post: that is not a failure.
+          if git diff --cached --quiet; then echo "This picture post was already saved today."; exit 0; fi
           git commit -q -m "$msg"
           git push -q "$remote" HEAD:previews
       - name: Fetch the approved picture post
