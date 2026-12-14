@@ -11,8 +11,8 @@
     "publish": true,
     "general": true,
     "date": "2026-12-09",
-    "service": "The standard btcli cannot buy Gamma",
+    "service": "Which btcli can buy Gamma",
     "rail": "Gamma",
-    "finding": "The btcli you get from pip install bittensor-cli (9.23.2, still the newest release on Dec 12) has no Gamma commands, so it cannot buy Gamma. We had to install the pre-release bittensor 11.3.9rc90, whose btcli has gamma mint, gamma spend and service call."
+    "finding": "The btcli from pip install bittensor-cli (9.23.2) has no Gamma commands. The btcli that comes with pip install bittensor (11.3.11) does: it has gamma mint, gamma spend and service call. Corrected Dec 14, 2026: we first wrote that a pre-release was needed. It is not."
   }
 ]
