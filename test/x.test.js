@@ -375,19 +375,25 @@ test('questions list keeps questions and numeric claims from sizable accounts, n
   const users = [
     { id: 'big', username: 'JesusMartinez', name: 'Jesus', public_metrics: { followers_count: 325000 } },
     { id: 'small', username: 'tiny', name: 'Tiny', public_metrics: { followers_count: 20 } },
+    { id: 'mid', username: 'holacreq', name: 'Hola', public_metrics: { followers_count: 1852 } },
   ];
   const results = [{ id: 'a', users, posts: [
     { id: '1', author_id: 'big', text: 'Subnet buybacks are 3.8x short of subsidies', created_at: '2026-12-12T09:00:00Z' },
     { id: '2', author_id: 'big', text: 'Which subnet has real revenue?', created_at: '2026-12-13T09:00:00Z' },
     { id: '3', author_id: 'big', text: 'subnet revenue is up', created_at: '2026-12-13T10:00:00Z' },
     { id: '4', author_id: 'small', text: 'is root dead?', created_at: '2026-12-13T10:00:00Z' },
+    { id: '5', author_id: 'big', text: 'Which subnet has real revenue?', created_at: '2026-12-13T11:00:00Z' },
+    { id: '6', author_id: 'mid', text: '@green_compute_ so how do we get gamma?', created_at: '2026-12-13T11:30:00Z' },
   ] }];
   const existing = [
     { id: '0', date: '2026-10-01T00:00:00Z', username: 'old', name: 'Old', followers: 9000, text: 'old question?' },
     { id: '1', date: '2026-12-12T09:00:00Z', username: 'JesusMartinez', name: 'Jesus', followers: 325000, text: 'Subnet buybacks are 3.8x short of subsidies' },
   ];
   const list = collectQuestions(results, now, existing, { minFollowers: 5000, topics: ['revenue', 'root', 'subsid'], keepDays: 60, max: 80 });
-  assert.deepEqual(list.map((q) => q.id), ['2', '1'], 'statements without a number, small accounts and old entries are left out; no duplicates');
+  assert.deepEqual(list.map((q) => q.id), ['2', '1'], 'statements without a number, small accounts, replies, repeats and old entries are left out');
+  const withReplies = collectQuestions(results, now, [], { minFollowers: 1000, topics: ['revenue', 'root', 'gamma'], includeReplies: true });
+  assert.deepEqual(withReplies.map((q) => q.id), ['6', '2'], 'replies from smaller accounts count when asked for; the leading @mentions are dropped');
+  assert.equal(withReplies[0].text, 'so how do we get gamma?');
   const text = renderQuestions(list, { 1: { site: 'no', note: 'we do not track buybacks' }, manual: [{ date: '2026-12-11', username: 'someone', text: 'Our own paraphrase?', site: 'partly' }] });
   assert.match(text, /- 2026-12-13 · @JesusMartinez \(325,000 followers\) · site answers it: not reviewed\n  Which subnet has real revenue\?\n  https:\/\/x.com\/JesusMartinez\/status\/2/);
   assert.match(text, /site answers it: no \(we do not track buybacks\)/);

@@ -13,7 +13,7 @@ on:
         default: '24'
       cap:
         description: Most this run may spend on X, in dollars
-        default: '0.60'
+        default: '1.00'
 
 permissions:
   contents: write # to save the digest and the renewed X sign-in
@@ -43,7 +43,7 @@ jobs:
         run: >
           npm run --silent x -- news --state state/x-token.enc --out news-out/digest.enc
           --hours "${{ inputs.hours || '24' }}"
-          --cap "${{ inputs.cap || '0.60' }}"
+          --cap "${{ inputs.cap || '1.00' }}"
       - name: Save the X sign-in
         if: always()
         run: |
