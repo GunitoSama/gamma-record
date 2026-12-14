@@ -5,7 +5,7 @@ name: X news
 
 on:
   schedule:
-    - cron: '43 13 * * *' # 13:43 UTC (8:43 AM New York), far from the 06:17 daily post
+    - cron: '30 21 * * *' # 21:30 UTC (4:30 PM New York), so the evening reply batch holds that day's posts
   workflow_dispatch:
     inputs:
       hours:
