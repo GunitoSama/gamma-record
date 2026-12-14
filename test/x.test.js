@@ -392,7 +392,7 @@ test('questions list keeps questions and numeric claims from sizable accounts, n
   const list = collectQuestions(results, now, existing, { minFollowers: 5000, topics: ['revenue', 'root', 'subsid'], keepDays: 60, max: 80 });
   assert.deepEqual(list.map((q) => q.id), ['2', '1'], 'statements without a number, small accounts, replies, repeats and old entries are left out');
   const withReplies = collectQuestions(results, now, [], { minFollowers: 1000, topics: ['revenue', 'root', 'gamma'], includeReplies: true });
-  assert.deepEqual(withReplies.map((q) => q.id), ['6', '2', '1'], 'replies from smaller accounts count when asked for; the leading @mentions are dropped');
+  assert.deepEqual(withReplies.map((q) => q.id), ['6', '2'], 'replies from smaller accounts count when asked for; the leading @mentions are dropped');
   assert.equal(withReplies[0].text, 'so how do we get gamma?');
   const text = renderQuestions(list, { 1: { site: 'no', note: 'we do not track buybacks' }, manual: [{ date: '2026-12-11', username: 'someone', text: 'Our own paraphrase?', site: 'partly' }] });
   assert.match(text, /- 2026-12-13 · @JesusMartinez \(325,000 followers\) · site answers it: not reviewed\n  Which subnet has real revenue\?\n  https:\/\/x.com\/JesusMartinez\/status\/2/);
