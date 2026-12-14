@@ -46,7 +46,7 @@ The account is labelled as automated on X, and it never replies to, mentions or 
 
 ## Daily X news digest
 
-A second job (`.github/workflows/x-news.yml`) searches X once a day at 13:43 UTC for the searches in `news/watchlist.json` and saves the results on the `news` branch. It uses the same X sign-in as the daily post and never runs at the same time as it. It only reads; it never posts, likes or follows.
+A second job (`.github/workflows/x-news.yml`) searches X once a day at 21:30 UTC (4:30 PM New York) for the searches in `news/watchlist.json` and saves the results on the `news` branch. It uses the same X sign-in as the daily post and never runs at the same time as it. It only reads; it never posts, likes or follows.
 
 The digest is locked with the public key in `news/reader-public.pem`, so the public repository holds only unreadable files and the job log shows counts and the estimated cost, never post text. To read the latest digest with the private key:
 
