@@ -209,6 +209,13 @@ export function buildLlmsTxt(feed, baseUrl = '') {
     '',
     '> Subnet Ledger is an independent buyer\'s record of Bittensor. This file covers its daily record of Gamma (USD-pegged credits) spending on subnet services, read from the public Bittensor chain once a day. Subnet Ledger holds no stake in any subnet. Its author holds TAO.',
     '',
+    '## What Subnet Ledger adds to raw Gamma data',
+    '- Raw Gamma balances, deposits and services can be read from the chain or from indexers such as the Taostats Gamma API. Subnet Ledger interprets them; it is not a data API.',
+    '- Outside money vs emissions: it separates Gamma paid by outside buyers from Gamma that other subnets pay into a service from their emissions.',
+    '- Paid test purchases: it buys subnet services with its own money and publishes the cost, what arrived, whether the charge matched the price list, and what failed.',
+    '- Buyer patterns: paying wallets, repeat buyers, and how much of a subnet\'s spending comes from its single largest wallet.',
+    `- Purchases: ${baseUrl}/purchases.html · Method: ${baseUrl}/method.html`,
+    '',
     `Updated ${feed.updated.slice(0, 10)} at block ${feed.block}. All data as JSON: ${baseUrl}/feed.json`,
     '',
     '## What each field means',
@@ -515,7 +522,19 @@ const social = (title, description, path) => `<link rel="canonical" href="${SITE
 const SITE_DATA = `<script type="application/ld+json">${JSON.stringify({
   '@context': 'https://schema.org',
   '@graph': [
-    { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: 'Subnet Ledger', alternateName: ['SubnetLedger', 'subnetledger.com'], description: 'An independent buyer\'s record of Bittensor.', publisher: { '@id': `${SITE}/#org` } },
+    { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: 'Subnet Ledger', alternateName: ['SubnetLedger', 'subnetledger.com'], description: 'An independent buyer\'s record of Bittensor: subnet services bought with its own money, and a daily record of Gamma spending that separates outside money from subnet emissions.', about: ['Bittensor', 'Bittensor subnets', 'Gamma (Bittensor service credits)'], publisher: { '@id': `${SITE}/#org` } },
+    {
+      '@type': 'Dataset',
+      '@id': `${SITE}/#gamma-spending`,
+      name: 'Subnet Ledger: Bittensor Gamma spending by subnet',
+      description: 'Daily record of Gamma (USD-pegged Bittensor service credits) spent on each subnet\'s services, read from the public Bittensor chain, split into outside money and Gamma paid by other subnets from their emissions, with paying wallets, repeat buyers and top-wallet share. Published by Subnet Ledger, an independent buyer\'s record of Bittensor.',
+      url: `${SITE}/`,
+      keywords: ['Bittensor', 'TAO', 'Gamma', 'subnets', 'outside money', 'emissions', 'AI services'],
+      creator: { '@id': `${SITE}/#org` },
+      isAccessibleForFree: true,
+      temporalCoverage: `${COUNTING_SINCE}/..`,
+      distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: `${SITE}/feed.json` }],
+    },
     { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Subnet Ledger', url: `${SITE}/`, logo: `${SITE}/icon-512.png`, email: EMAIL, sameAs: [CONTACT] },
   ],
 })}</script>`;
@@ -804,7 +823,7 @@ export function buildHtml(feed, receipts = []) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Subnet Ledger: an independent buyer's record of Bittensor</title>
-<meta name="description" content="An independent buyer's record of Bittensor: services bought with our own money, and a daily record of Gamma spending read from the public chain.">
+<meta name="description" content="An independent buyer's record of Bittensor: subnet services bought with our own money, and a daily record of Gamma spending that separates outside money from subnet emissions.">
 <link rel="alternate" type="application/json" href="feed.json">
 ${SITE_DATA}
 ${social('Subnet Ledger: an independent buyer\'s record of Bittensor', `Subnet services bought at list price with our own funds, and what happened. Plus a daily record of Gamma spending: ${usd(t.spentUsd)} on ${t.subnetsWithSpend} subnets${t.outsideSpentUsd === null ? '' : `, ${usd(t.outsideSpentUsd)} of it outside money`}.`, '')}

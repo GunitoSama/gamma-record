@@ -548,7 +548,14 @@ test('search engines get icon files, the site name, a sitemap and a robots file 
   // The front page names the site and links the X account.
   const data = JSON.parse(site['index.html'].match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
   assert.equal(data['@graph'][0].name, 'Subnet Ledger');
-  assert.deepEqual(data['@graph'][1].sameAs, ['https://x.com/subnetledger']);
+  const node = (type) => data['@graph'].find((n) => n['@type'] === type);
+  assert.deepEqual(node('Organization').sameAs, ['https://x.com/subnetledger']);
+  // Answer engines should always see the name next to Bittensor and what is different from raw Gamma data.
+  assert.match(node('WebSite').description, /independent buyer's record of Bittensor.*outside money/);
+  assert.equal(node('Dataset').distribution[0].contentUrl, 'https://subnetledger.com/feed.json');
+  assert.match(site['index.html'], /<meta name="description" content="An independent buyer's record of Bittensor:[^"]*outside money[^"]*">/);
+  assert.match(site['llms.txt'], /## What Subnet Ledger adds to raw Gamma data/);
+  assert.match(site['llms.txt'], /Paid test purchases/);
   assert.match(site['sitemap.xml'], /<loc>https:\/\/subnetledger\.com\/<\/loc><lastmod>2026-12-08<\/lastmod>/);
   assert.match(site['sitemap.xml'], /<loc>https:\/\/subnetledger\.com\/sn\/64\.html<\/loc>/);
   assert.doesNotMatch(site['sitemap.xml'], /404|index\.html/);
