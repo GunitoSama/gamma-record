@@ -184,7 +184,7 @@ export async function showProfile({ env, statePath, recent = 0, fetchImpl = fetc
     for (const p of list.data ?? []) {
       const replyTo = (p.referenced_tweets ?? []).find((r) => r.type === 'replied_to')?.id;
       const m = p.public_metrics ?? {};
-      log(`- ${p.created_at} ${p.id}${replyTo ? ` (reply to ${replyTo})` : ''} · ${m.like_count ?? 0} likes, ${m.reply_count ?? 0} replies`);
+      log(`- ${p.created_at} ${p.id}${replyTo ? ` (reply to ${replyTo})` : ''} · ${m.impression_count ?? '?'} views, ${m.like_count ?? 0} likes, ${m.reply_count ?? 0} replies, ${(m.retweet_count ?? 0) + (m.quote_count ?? 0)} reposts, ${m.bookmark_count ?? 0} bookmarks`);
       log(`  ${p.text.replace(/\s+/g, ' ')}`);
     }
   }
