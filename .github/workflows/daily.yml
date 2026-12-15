@@ -50,6 +50,10 @@ jobs:
         run: npm run litmus -- snapshot
       - name: Build the page
         run: npm run litmus -- page --out site --url "https://subnetledger.com"
+      - name: Keep a copy of the page that is online now (to see which pages change)
+        run: |
+          mkdir before
+          if git fetch -q origin gh-pages 2>/dev/null; then git archive FETCH_HEAD | tar -x -C before; fi
       - name: Put the page online
         run: |
           cd site
@@ -61,6 +65,12 @@ jobs:
           git add -A
           git commit -q -m "Reading of $(date -u +%Y-%m-%d)"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages
+      # Tells Bing (which also feeds ChatGPT search and Copilot) which pages changed. Never fails the run.
+      - name: Tell search engines which pages changed (IndexNow)
+        continue-on-error: true
+        run: |
+          sleep 90 # give GitHub Pages time to publish before the search engines come to read
+          node src/litmus/indexnow.js site before
 
       # ---- Daily post to X. Does nothing until the X keys have been added as secrets. ----
       - name: Read the posting mode

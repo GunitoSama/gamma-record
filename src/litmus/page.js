@@ -3,6 +3,7 @@
 // Only totals are published. The one wallet address that appears is Subnet Ledger's own buyer wallet.
 import { gammaToUsd } from './units.js';
 import { SIGNAL_LEVELS } from './metrics.js';
+import { INDEXNOW_KEY } from './indexnow.js';
 
 // Names for the subnets seen so far. A subnet not listed here is shown by number only.
 // Display names as each team publishes them (on-chain service listing or own site). Labels only, not findings.
@@ -1011,5 +1012,6 @@ export function buildSite(report, series = [], { baseUrl = '', receipts = [], ow
     'sitemap.xml': buildSitemap([...Object.keys(html), ...subnetPages], feed.updated.slice(0, 10)),
     'site.webmanifest': MANIFEST,
     'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`, // everyone, including AI readers, is welcome to read this site
+    [`${INDEXNOW_KEY}.txt`]: INDEXNOW_KEY, // proves to Bing and the other IndexNow engines that our change pings are ours
   };
 }
