@@ -659,7 +659,7 @@ function receiptRows(list) {
 const RECEIPT_HEAD = '<thead><tr><th>Service</th><th>Date</th><th>Paid with</th><th class="n">Paid</th><th>Arrived</th><th>Matched price list</th><th>What we found</th></tr></thead>';
 
 // How much buying has been done, said at the top of the Purchases page. Counted by hand from the purchase records: update the date with the numbers.
-const PURCHASES_SO_FAR = 'As of Dec 12, 2026 we have paid 16 Bittensor services with Gamma, and we run small test requests on 12 of them about once an hour.';
+const PURCHASES_SO_FAR = 'As of Dec 15, 2026 we have paid 18 Bittensor services with Gamma, and we run small test requests on 14 of them about once an hour.';
 
 export function buildReceiptsHtml(receipts) {
   const list = publishedReceipts(receipts);
