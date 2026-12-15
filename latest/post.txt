@@ -1,1 +1,1 @@
-$134,721 was spent on Bittensor services with Gamma in the past 7 days, about $19,246 a day. Of everything spent since Nov 19, 39% was outside money; the rest was paid by other subnets from their own emissions.
+Which btcli can buy Gamma. The btcli from pip install bittensor-cli (9.23.2) has no Gamma commands. The btcli that comes with pip install bittensor (11.3.11) does: it has gamma mint, gamma spend and service call.

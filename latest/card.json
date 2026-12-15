@@ -1,58 +1,13 @@
 {
-  "kind": "weekly",
-  "eyebrow": "The week in Gamma · read from the chain · Dec 14, 2026",
+  "kind": "purchase",
+  "receipt": "2026-12-09|Which btcli can buy Gamma",
+  "eyebrow": "What we paid · what we got · Dec 15, 2026",
   "headline": [
-    "$134,721 was spent on Bittensor services with Gamma",
-    "in the past 7 days."
+    "Which btcli can buy Gamma"
   ],
-  "accent": "$134,721",
-  "tiles": [
-    {
-      "heading": "Past 7 days · to Dec 14",
-      "rows": [
-        [
-          "Spent",
-          "$134,721"
-        ],
-        [
-          "Average per day",
-          "$19,246"
-        ],
-        [
-          "Running total since Nov 19",
-          "$307,557"
-        ]
-      ],
-      "big": {
-        "label": "Spent this week",
-        "value": "$134,721",
-        "tone": "good"
-      }
-    },
-    {
-      "heading": "Where the money came from · all time",
-      "rows": [
-        [
-          "Outside money",
-          "$118,729"
-        ],
-        [
-          "Paid by other subnets from emissions",
-          "$188,828"
-        ],
-        [
-          "Subnets with sales",
-          "22 of 30"
-        ]
-      ],
-      "big": {
-        "label": "Outside money share",
-        "value": "39%",
-        "tone": "plain"
-      }
-    }
-  ],
-  "text": "$134,721 was spent on Bittensor services with Gamma in the past 7 days, about $19,246 a day. Of everything spent since Nov 19, 39% was outside money; the rest was paid by other subnets from their own emissions.",
-  "reply": "The numbers come from the public Bittensor chain, read every day. Per-subnet figures and how we count: subnetledger.com",
+  "accent": null,
+  "body": "The btcli from pip install bittensor-cli (9.23.2) has no Gamma commands. The btcli that comes with pip install bittensor (11.3.11) does: it has gamma mint, gamma spend and service call. Corrected Dec 14, 2026: we first wrote that a pre-release was needed. It is not.",
+  "text": "Which btcli can buy Gamma. The btcli from pip install bittensor-cli (9.23.2) has no Gamma commands. The btcli that comes with pip install bittensor (11.3.11) does: it has gamma mint, gamma spend and service call.",
+  "reply": "Every purchase we make, with dates, amounts and what arrived: subnetledger.com/purchases.html",
   "footer": "Our own reading of the public chain, every day · subnetledger.com"
 }

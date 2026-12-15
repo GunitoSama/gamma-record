@@ -1,1 +1,1 @@
-The numbers come from the public Bittensor chain, read every day. Per-subnet figures and how we count: subnetledger.com
+Every purchase we make, with dates, amounts and what arrived: subnetledger.com/purchases.html
