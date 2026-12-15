@@ -214,7 +214,11 @@ export function buildLlmsTxt(feed, baseUrl = '') {
     '- Outside money vs emissions: it separates Gamma paid by outside buyers from Gamma that other subnets pay into a service from their emissions.',
     '- Paid test purchases: it buys subnet services with its own money and publishes the cost, what arrived, whether the charge matched the price list, and what failed.',
     '- Buyer patterns: paying wallets, repeat buyers, and how much of a subnet\'s spending comes from its single largest wallet.',
-    `- Purchases: ${baseUrl}/purchases.html · Method: ${baseUrl}/method.html`,
+    `- Purchases: ${baseUrl}/purchases.html · Method: ${baseUrl}/method.html · Facts and how to cite: ${baseUrl}/facts.html`,
+    '',
+    '## How to cite',
+    `- ${citation(feed)}`,
+    '- Please name Subnet Ledger and link https://subnetledger.com, and say the numbers are Gamma payments only, not total revenue.',
     '',
     `Updated ${feed.updated.slice(0, 10)} at block ${feed.block}. All data as JSON: ${baseUrl}/feed.json`,
     '',
@@ -518,23 +522,26 @@ const social = (title, description, path) => `<link rel="canonical" href="${SITE
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@subnetledger">`;
 
+// The daily spending numbers, described for search engines and dataset search (front page and facts page).
+const DATASET = {
+  '@type': 'Dataset',
+  '@id': `${SITE}/#gamma-spending`,
+  name: 'Subnet Ledger: Bittensor Gamma spending by subnet',
+  description: 'Daily record of Gamma (USD-pegged Bittensor service credits) spent on each subnet\'s services, read from the public Bittensor chain, split into outside money and Gamma paid by other subnets from their emissions, with paying wallets, repeat buyers and top-wallet share. Published by Subnet Ledger, an independent buyer\'s record of Bittensor.',
+  url: `${SITE}/`,
+  keywords: ['Bittensor', 'TAO', 'Gamma', 'subnets', 'outside money', 'emissions', 'AI services'],
+  creator: { '@id': `${SITE}/#org` },
+  isAccessibleForFree: true,
+  temporalCoverage: `${COUNTING_SINCE}/..`,
+  distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: `${SITE}/feed.json` }],
+};
+
 // Tells search engines the site's name and who is behind it, so results show "Subnet Ledger" and link the X account.
 const SITE_DATA = `<script type="application/ld+json">${JSON.stringify({
   '@context': 'https://schema.org',
   '@graph': [
     { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: 'Subnet Ledger', alternateName: ['SubnetLedger', 'subnetledger.com'], description: 'An independent buyer\'s record of Bittensor: subnet services bought with its own money, and a daily record of Gamma spending that separates outside money from subnet emissions.', about: ['Bittensor', 'Bittensor subnets', 'Gamma (Bittensor service credits)'], publisher: { '@id': `${SITE}/#org` } },
-    {
-      '@type': 'Dataset',
-      '@id': `${SITE}/#gamma-spending`,
-      name: 'Subnet Ledger: Bittensor Gamma spending by subnet',
-      description: 'Daily record of Gamma (USD-pegged Bittensor service credits) spent on each subnet\'s services, read from the public Bittensor chain, split into outside money and Gamma paid by other subnets from their emissions, with paying wallets, repeat buyers and top-wallet share. Published by Subnet Ledger, an independent buyer\'s record of Bittensor.',
-      url: `${SITE}/`,
-      keywords: ['Bittensor', 'TAO', 'Gamma', 'subnets', 'outside money', 'emissions', 'AI services'],
-      creator: { '@id': `${SITE}/#org` },
-      isAccessibleForFree: true,
-      temporalCoverage: `${COUNTING_SINCE}/..`,
-      distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: `${SITE}/feed.json` }],
-    },
+    DATASET,
     { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Subnet Ledger', url: `${SITE}/`, logo: `${SITE}/icon-512.png`, email: EMAIL, sameAs: [CONTACT] },
   ],
 })}</script>`;
@@ -553,7 +560,7 @@ const footer = (root, hasReceipts = false) => `<footer><div class="wrap">
     <p>Subnet Ledger is independent: it holds no stake in any subnet, takes no payment or sponsorship from them, and pays for every test purchase with its own money. Its author holds TAO, Bittensor's main token. <a href="${root}method.html">How this is done</a>.</p>
     <p>See a number that looks wrong, or run one of these subnets? Email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>, and it will be checked and corrected in public.</p>
   </div>
-  <nav class="links"><b>On this site</b>${hasReceipts ? `<a href="${root}purchases.html">Purchases</a>` : ''}<a href="${root}index.html#spending">Gamma spending</a><a href="${root}method.html">Method</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
+  <nav class="links"><b>On this site</b>${hasReceipts ? `<a href="${root}purchases.html">Purchases</a>` : ''}<a href="${root}index.html#spending">Gamma spending</a><a href="${root}method.html">Method</a><a href="${root}facts.html">Facts and how to cite</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
 </div></footer>`;
 
 const READS = [
@@ -718,6 +725,95 @@ ${purchaseOnly(list).length > 0 ? `
 
 </main>
 ${footer('', list.length > 0)}
+</body>
+</html>
+`;
+}
+
+// How to cite one day's reading. Used on the facts page and in llms.txt.
+export const citation = (feed) => `Subnet Ledger, "Gamma spending on Bittensor subnets", reading of ${niceDate(feed.updated.slice(0, 10))} (Bittensor block ${feed.block}), https://subnetledger.com/facts.html`;
+
+// A plain page of facts with today's numbers, for journalists, researchers and AI answer engines.
+// Every number comes from the same daily reading as the rest of the site.
+export function buildFactsHtml(feed, hasReceipts) {
+  const t = feed.totals;
+  const g = feed.demandSignals ?? {};
+  const top = feed.subnets[0];
+  const day = niceDate(feed.updated.slice(0, 10));
+  const facts = [
+    `Gamma spent on Bittensor subnet services since ${niceDate(feed.countingSince)}: ${usd(t.spentUsd)}, on ${t.subnetsWithSpend} of the ${t.subnetsAcceptingGamma} subnets that accept Gamma.`,
+    t.outsideSpentUsd === null || t.outsideSpentUsd === undefined ? null : `Outside money: ${usd(t.outsideSpentUsd)} (${pct(t.spentUsd > 0 ? t.outsideSpentUsd / t.spentUsd : null)}). Paid by other subnets from their emissions: ${usd(t.emissionSpentUsd)}.`,
+    typeof g.outsideWeekUsd === 'number' ? `Outside money in the last 7 days: ${usd(g.outsideWeekUsd)}${typeof g.outsideShareWeek === 'number' ? `, ${pct(g.outsideShareWeek)} of that week's Gamma spending` : ''}.` : null,
+    `Paying wallets: ${t.payersUpperBound ? 'at most ' : ''}${t.payers}. A paying wallet is not always one customer.`,
+    top ? `Largest subnet by Gamma spending: SN${top.netuid}${top.name ? ` ${top.name}` : ''}, ${usd(top.spentUsd)} (${pct(top.shareOfAllSpend)} of all Gamma spending), of which ${usd(top.outsideSpentUsd)} was outside money.` : null,
+    hasReceipts ? PURCHASES_SO_FAR : null,
+  ].filter(Boolean);
+  const data = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { ...DATASET, url: `${SITE}/facts.html`, dateModified: feed.updated, citation: citation(feed), publisher: { '@id': `${SITE}/#org` } },
+      { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Subnet Ledger', url: `${SITE}/`, email: EMAIL, sameAs: [CONTACT] },
+    ],
+  };
+  const description = `Key facts about Gamma spending on Bittensor subnets, updated daily from the public chain, and how to cite Subnet Ledger. As of ${day}: ${usd(t.spentUsd)} spent, ${usd(t.outsideSpentUsd)} of it outside money.`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Facts and how to cite · Subnet Ledger</title>
+<meta name="description" content="${esc(description)}">
+${social('Subnet Ledger: facts and how to cite', description, 'facts.html')}
+<script type="application/ld+json">${JSON.stringify(data)}</script>
+${STYLE}
+</head>
+<body>
+${topBar('facts', '', hasReceipts)}
+<div class="hero plain"><div class="wrap" style="max-width:860px">
+  <h1>Facts and how to cite</h1>
+  <p class="lede">Subnet Ledger is an independent buyer's record of Bittensor. It buys subnet services with its own money and publishes what happened, and it reads Gamma spending from the public chain every day, separating outside money from subnet emissions.</p>
+</div></div>
+<main class="narrow">
+
+  <section>
+  <h2>Key numbers, as of ${esc(day)}</h2>
+  <ul class="list panel">
+${facts.map((f) => `    <li>${esc(f)}</li>`).join('\n')}
+  </ul>
+  <p class="soft">This reading is from Bittensor block ${feed.block}. The page updates itself every day. All numbers as data: <a href="feed.json">feed.json</a>. Summary for AI tools: <a href="llms.txt">llms.txt</a>.</p>
+  </section>
+
+  <section>
+  <h2>What we measure</h2>
+  <ul class="list panel">
+    <li>Gamma spending on each subnet's services, read from the public Bittensor chain once a day. Gamma is Bittensor's USD-pegged service credit.</li>
+    <li>Outside money compared with Gamma that other subnets pay into a service from their emissions.</li>
+    <li>Buyer patterns: paying wallets, repeat buyers, and how much of a subnet's spending comes from its single largest wallet.</li>
+    <li>Test purchases: services bought with our own money, with the cost, what arrived, whether the charge matched the price list, and what failed.</li>
+  </ul>
+  </section>
+
+  <section>
+  <h2>What these numbers are not</h2>
+  <ul class="list panel">
+${feed.caveats.filter((c) => !c.startsWith('payersUnconfirmed')).map((c) => `    <li>${esc(c)}</li>`).join('\n')}
+    <li>${esc(GAMMA_ONLY)}</li>
+  </ul>
+  </section>
+
+  <section>
+  <h2>How to cite</h2>
+  <p class="panel" style="padding:18px 22px;max-width:none">${esc(citation(feed))}</p>
+  <p class="soft">You are welcome to quote these numbers. Please name Subnet Ledger, link <a href="https://subnetledger.com">subnetledger.com</a>, and say that they are Gamma payments only, not total revenue. How the numbers are made: <a href="method.html">Method</a>.</p>
+  </section>
+
+  <section>
+  <h2>Corrections</h2>
+  <p class="panel" style="padding:18px 22px;max-width:none">If something here is wrong, email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>. It will be checked, and if it is wrong it will be corrected in public, with a note saying what changed.</p>
+  </section>
+
+</main>
+${footer('', hasReceipts)}
 </body>
 </html>
 `;
@@ -1020,6 +1116,7 @@ export function buildSite(report, series = [], { baseUrl = '', receipts = [], ow
     'index.html': buildHtml(feed, receipts),
     ...(hasReceipts ? { 'purchases.html': pages['purchases.html'] } : {}),
     'method.html': buildMethodHtml(hasReceipts, ownExcluded, ownExcluded ? ownWallets : []),
+    'facts.html': buildFactsHtml(feed, hasReceipts),
   };
   const subnetPages = Object.keys(pages).filter((path) => path.startsWith('sn/')).sort((a, b) => parseInt(a.slice(3), 10) - parseInt(b.slice(3), 10));
   return {
