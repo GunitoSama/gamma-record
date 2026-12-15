@@ -761,6 +761,26 @@ def call(netuid, op, inputs):
     print(f"balance: {json.dumps(receipt['balance_after']['body'])[:300]}")
 
 
+def quote81(model, env, set_id, problems, max_new_tokens):
+    """Ask Reliquary (SN81) for a price quote. A quote places no order and costs nothing.
+    The quote needs the model's exact Hugging Face commit, read here from the public HF API."""
+    import urllib.request
+    receipt = {"kind": "quote only (no order)", "service": "Reliquary", "netuid": 81, "at": now(), "model": model}
+    try:
+        with urllib.request.urlopen(f"https://huggingface.co/api/models/{model}", timeout=30) as r:
+            receipt["revision"] = json.load(r)["sha"]
+    except Exception as exc:
+        receipt["stopped"] = f"could not read the model's commit: {exc}"
+        save(receipt, "sn81-quote")
+        sys.exit("No model commit; no quote asked.")
+    inputs = {"model": model, "revision": receipt["revision"], "max_new_tokens": int(max_new_tokens),
+              "envs": [{"env": env, "set_id": set_id, "problems": int(problems), "samples": 1}]}
+    receipt["inputs"] = inputs
+    receipt["quote"] = btcli("service", "call", *svc(81), "evaluation-quote", "--inputs", json.dumps(inputs), wallet=True)
+    save(receipt, "sn81-quote")
+    print(json.dumps(receipt["quote"].get("body"))[:1500], receipt["quote"].get("stderr", "")[:800])
+
+
 def ensure_hotkey():
     if HOTKEY == "spend":
         return
@@ -780,6 +800,9 @@ if __name__ == "__main__":
         HOTKEY = sys.argv.pop(1)[3:]
         WALLET[3] = HOTKEY
         ensure_hotkey()
+    if len(sys.argv) == 7 and sys.argv[1] == "quote81":
+        quote81(*sys.argv[2:7])
+        sys.exit(0)
     if len(sys.argv) >= 5 and sys.argv[1] == "call":
         call(int(sys.argv[2]), sys.argv[3], " ".join(sys.argv[4:]))
         sys.exit(0)
