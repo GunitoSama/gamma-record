@@ -555,3 +555,34 @@ test('search engines get icon files, the site name, a sitemap and a robots file 
   assert.match(site['robots.txt'], /Sitemap: https:\/\/subnetledger\.com\/sitemap\.xml/);
   assert.equal(JSON.parse(site['site.webmanifest']).name, 'Subnet Ledger');
 });
+
+test('IndexNow: the key file is published and only changed pages are sent', async () => {
+  const { INDEXNOW_KEY, changedUrls, ping, pingBody } = await import('../src/litmus/indexnow.js');
+  const { mkdtempSync, mkdirSync: mk, writeFileSync: put } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join: j } = await import('node:path');
+  const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [64], deposits: [{ netuid: 64, hotkey: 'h', coldkey: 'c', balance: 0n }], spent: [{ netuid: 64, service: 's', hotkey: 'h', amount: 200n * USD }], routes: [] };
+  const site = buildSite(computeMetrics(snap, [], [snap]), [snap]);
+  assert.equal(site[`${INDEXNOW_KEY}.txt`], INDEXNOW_KEY);
+  assert.match(INDEXNOW_KEY, /^[0-9a-f]{32}$/);
+  const write = (dir, files) => { for (const [name, content] of Object.entries(files)) { mk(j(dir, name, '..'), { recursive: true }); put(j(dir, name), content); } };
+  const now = mkdtempSync(j(tmpdir(), 'now-'));
+  const before = mkdtempSync(j(tmpdir(), 'before-'));
+  write(now, site);
+  // Nothing online yet: every page in the sitemap, plus the AI guide, is new.
+  const all = changedUrls(now, before);
+  assert.ok(all.includes('https://subnetledger.com/'));
+  assert.ok(all.includes('https://subnetledger.com/sn/64.html'));
+  assert.ok(all.includes('https://subnetledger.com/llms.txt'));
+  // Same pages online: nothing to send. One page edited: only that one.
+  write(before, site);
+  assert.deepEqual(changedUrls(now, before), []);
+  write(before, { 'method.html': 'older wording' });
+  assert.deepEqual(changedUrls(now, before), ['https://subnetledger.com/method.html']);
+  assert.deepEqual(pingBody(['https://subnetledger.com/method.html']), { host: 'subnetledger.com', key: INDEXNOW_KEY, keyLocation: `https://subnetledger.com/${INDEXNOW_KEY}.txt`, urlList: ['https://subnetledger.com/method.html'] });
+  // Nothing changed: no request at all.
+  let calls = 0;
+  assert.equal(await ping([], { fetchImpl: async () => { calls += 1; return { status: 200 }; }, log: () => {} }), 0);
+  assert.equal(calls, 0);
+  assert.equal(await ping(['https://subnetledger.com/'], { fetchImpl: async () => ({ status: 202 }), log: () => {} }), 202);
+});
