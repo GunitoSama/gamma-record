@@ -593,3 +593,22 @@ test('IndexNow: the key file is published and only changed pages are sent', asyn
   assert.equal(calls, 0);
   assert.equal(await ping(['https://subnetledger.com/'], { fetchImpl: async () => ({ status: 202 }), log: () => {} }), 202);
 });
+
+test('facts page: today\'s numbers, how to cite, dataset data, and listed for search engines', () => {
+  const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [64], deposits: [{ netuid: 64, hotkey: 'h', coldkey: 'c', balance: 0n }], spent: [{ netuid: 64, service: 's', hotkey: 'h', amount: 200n * USD }], routes: [] };
+  const site = buildSite(computeMetrics(snap, [], [snap]), [snap]);
+  const page = site['facts.html'];
+  assert.match(page, /<title>Facts and how to cite · Subnet Ledger<\/title>/);
+  assert.match(page, /Key numbers, as of Dec 8, 2026/);
+  assert.match(page, /\$200, on 1 of the 1 subnets that accept Gamma/);
+  assert.match(page, /Subnet Ledger, &quot;Gamma spending on Bittensor subnets&quot;, reading of Dec 8, 2026 \(Bittensor block 100\)/);
+  assert.match(page, /Gamma payments only/);
+  assert.match(page, /href="method\.html">Method</);
+  const data = JSON.parse(page.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
+  const dataset = data['@graph'].find((n) => n['@type'] === 'Dataset');
+  assert.equal(dataset.url, 'https://subnetledger.com/facts.html');
+  assert.match(dataset.citation, /block 100/);
+  assert.match(site['sitemap.xml'], /<loc>https:\/\/subnetledger\.com\/facts\.html<\/loc>/);
+  assert.match(site['llms.txt'], /## How to cite\n- Subnet Ledger, "Gamma spending on Bittensor subnets"/);
+  assert.match(site['index.html'], /href="facts\.html">Facts and how to cite</);
+});
