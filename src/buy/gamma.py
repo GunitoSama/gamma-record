@@ -771,13 +771,13 @@ def quote81(model, env, set_id, problems, max_new_tokens):
             receipt["revision"] = json.load(r)["sha"]
     except Exception as exc:
         receipt["stopped"] = f"could not read the model's commit: {exc}"
-        save(receipt, "sn81-quote")
+        save(receipt, "sn81-quote-" + model.split("/")[-1])
         sys.exit("No model commit; no quote asked.")
     inputs = {"model": model, "revision": receipt["revision"], "max_new_tokens": int(max_new_tokens),
               "envs": [{"env": env, "set_id": set_id, "problems": int(problems), "samples": 1}]}
     receipt["inputs"] = inputs
     receipt["quote"] = btcli("service", "call", *svc(81), "evaluation-quote", "--inputs", json.dumps(inputs), wallet=True)
-    save(receipt, "sn81-quote")
+    save(receipt, "sn81-quote-" + model.split("/")[-1])
     print(json.dumps(receipt["quote"].get("body"))[:1500], receipt["quote"].get("stderr", "")[:800])
 
 
