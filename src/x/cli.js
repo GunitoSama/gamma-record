@@ -8,7 +8,7 @@
 //   npm run x -- card        build today's picture post into a folder (--out): card.png, post.txt, reply.txt, card.json. Posts nothing
 //   npm run x -- say         send one post from a text file (--file); --image <png> attaches a picture, --reply-to <id> makes it a reply,
 //                            --delete <id> first removes an earlier post. The daily post is unaffected
-//   npm run x -- profile     print the linked account's public profile (name, bio, link, banner), posting nothing
+//   npm run x -- profile     print the linked account's public profile (name, bio, link, banner), posting nothing; --recent N lists its latest N posts
 //   npm run x -- dm          read new direct messages and write them, locked, for the project (used by the DM job)
 //   npm run x -- news        search X for the watchlist and write a locked digest (used by the news job)
 //   npm run x -- read-news   unlock a digest with the private key: --file <digest> --key <private key file>
@@ -160,7 +160,7 @@ export async function postCard({ dir, env, statePath, now = new Date(), fetchImp
   return { posted: true, id, replyId };
 }
 
-export async function showProfile({ env, statePath, fetchImpl = fetch, log = console.log }) {
+export async function showProfile({ env, statePath, recent = 0, fetchImpl = fetch, log = console.log }) {
   const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
   if (!creds.clientId || !creds.clientSecret) throw new Error('No X keys, so nothing was read.');
   let state = loadState(statePath, creds.clientSecret, { existsSync, readFileSync }, log);
@@ -174,6 +174,20 @@ export async function showProfile({ env, statePath, fetchImpl = fetch, log = con
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(`X did not return the profile (${response.status}): ${body.detail ?? body.title ?? ''}`);
   log(JSON.stringify(body.data, null, 2));
+  if (recent > 0) {
+    // The account's own latest posts and replies (public), to confirm what went out by hand. About $0.005 a post.
+    const q = `max_results=${Math.min(Math.max(recent, 5), 100)}&tweet.fields=created_at,referenced_tweets,in_reply_to_user_id,public_metrics,conversation_id`;
+    const posts = await fetchImpl(`https://api.x.com/2/users/${body.data.id}/tweets?${q}`, { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    const list = await posts.json().catch(() => ({}));
+    if (!posts.ok) throw new Error(`X did not return the posts (${posts.status}): ${list.detail ?? list.title ?? ''}`);
+    log(`Latest ${list.data?.length ?? 0} posts:`);
+    for (const p of list.data ?? []) {
+      const replyTo = (p.referenced_tweets ?? []).find((r) => r.type === 'replied_to')?.id;
+      const m = p.public_metrics ?? {};
+      log(`- ${p.created_at} ${p.id}${replyTo ? ` (reply to ${replyTo})` : ''} · ${m.impression_count ?? '?'} views, ${m.like_count ?? 0} likes, ${m.reply_count ?? 0} replies, ${(m.retweet_count ?? 0) + (m.quote_count ?? 0)} reposts, ${m.bookmark_count ?? 0} bookmarks`);
+      log(`  ${p.text.replace(/\s+/g, ' ')}`);
+    }
+  }
   return body.data;
 }
 
@@ -231,7 +245,7 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
     const file = option(args, 'file', 'post-once.txt');
     await postText({ text: existsSync(file) ? readFileSync(file, 'utf8') : '', deleteId: option(args, 'delete', null), imagePath: option(args, 'image', null), replyTo: option(args, 'reply-to', null), env, statePath: option(args, 'state', 'state/x-token.enc'), log });
   } else if (command === 'profile') {
-    await showProfile({ env, statePath: option(args, 'state', 'state/x-token.enc'), log });
+    await showProfile({ env, statePath: option(args, 'state', 'state/x-token.enc'), recent: Number(option(args, 'recent', 0)), log });
   } else if (command === 'dm') {
     await readMessages({
       env,
