@@ -4,6 +4,8 @@ name: X profile check
 
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-du4ruf]
     inputs:
       recent:
         description: Also list the account's latest N posts and replies (0 = none)
@@ -18,6 +20,7 @@ concurrency:
 
 jobs:
   profile:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[x-profile-run]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -34,7 +37,7 @@ jobs:
           X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
           X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
           X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
-        run: npm run --silent x -- profile --state state/x-token.enc --recent "${{ inputs.recent || '0' }}"
+        run: npm run --silent x -- profile --state state/x-token.enc --recent "${{ inputs.recent || '8' }}"
       - name: Save the X sign-in
         if: always()
         run: |
