@@ -1,0 +1,65 @@
+# Reads new posts from the accounts in news/watch.json (about once an hour in waking hours, started by a scheduled
+# check) and saves them, locked, on the "news" branch as watch-latest.enc. Reads only; never posts. The job log
+# shows counts only. Shares the X sign-in with the other X jobs, so it uses the same concurrency group.
+name: X watch
+
+on:
+  workflow_dispatch:
+    inputs:
+      cap:
+        description: Spending cap for this run, in dollars
+        default: '0.20'
+
+permissions:
+  contents: write # to save the locked posts and the renewed X sign-in
+
+concurrency:
+  group: daily-reading
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch the saved X sign-in
+        run: |
+          mkdir -p state
+          if git fetch -q origin state 2>/dev/null; then git show FETCH_HEAD:x-token.enc > state/x-token.enc; else rmdir state; fi
+      - name: Read new posts from the watched accounts
+        env:
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+        run: npm run --silent x -- watch --state state/x-token.enc --out news-out/watch.enc --cap "${{ inputs.cap || '0.20' }}"
+      - name: Save the X sign-in
+        if: always()
+        run: |
+          [ -f state/x-token.enc ] || exit 0
+          cd state
+          git init -q -b state
+          git config user.name "daily-reading"
+          git config user.email "actions@users.noreply.github.com"
+          git add x-token.enc
+          git commit -q -m "Saved sign-in (locked)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" state
+      - name: Save the locked posts
+        run: |
+          [ -f news-out/watch.enc ] || exit 0
+          stamp=$(date -u +%Y-%m-%d-%H%M)
+          mkdir news-branch && cd news-branch
+          git init -q -b news
+          git config user.name "x-news"
+          git config user.email "actions@users.noreply.github.com"
+          remote="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          if git fetch -q "$remote" news 2>/dev/null; then git reset -q --hard FETCH_HEAD; fi
+          mkdir -p watch
+          cp ../news-out/watch.enc "watch/$stamp.enc"
+          cp ../news-out/watch.enc watch-latest.enc
+          git add -A
+          git commit -q -m "Watch $stamp (locked)"
+          git push -q "$remote" HEAD:news

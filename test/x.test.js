@@ -408,3 +408,50 @@ test('a long purchase finding is cut at a sentence so the card tile does not ove
   assert.ok(card.tiles[1].body.length <= 320, `tile body is ${card.tiles[1].body.length} characters`);
   assert.match(card.tiles[1].body, /\.$/);
 });
+
+import { watchAccounts, watchQuery, topicsIn } from '../src/x/watch.js';
+
+test('the account watch reads only newer posts, marks the ones on our topics and keeps the log to counts', async () => {
+  const dir = 'test/tmp-watch';
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const statePath = `${dir}/x-token.enc`;
+  writeFileSync(statePath, lockState({ refreshToken: 'old', seededFrom: tokenFingerprint('seed') }, 'sec'));
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+  assert.equal(watchQuery(['@JesusMartinez', 'TaoPortal']), '(from:JesusMartinez OR from:TaoPortal) -is:retweet -is:reply');
+  assert.deepEqual(topicsIn('Root vs subnets: buybacks are tiny', ['root', 'buyback', 'kraken']), ['root', 'buyback']);
+  const calls = [];
+  const fetchImpl = async (url) => {
+    if (String(url).includes('oauth2/token')) return new Response(JSON.stringify({ access_token: 'a', refresh_token: 'new' }), { status: 200 });
+    calls.push(new URL(String(url)));
+    if (calls.length > 1) return new Response(JSON.stringify({ data: [], meta: {} }), { status: 200 });
+    return new Response(JSON.stringify({
+      data: [
+        { id: '9', author_id: 'j', created_at: '2026-12-16T12:00:00Z', text: 'Subnet buybacks are 3.8x short of emissions', public_metrics: { like_count: 40, reply_count: 5 } },
+        { id: '8', author_id: 'j', created_at: '2026-12-16T11:00:00Z', text: 'gm everyone', public_metrics: {} },
+      ],
+      includes: { users: [{ id: 'j', username: 'JesusMartinez', name: 'Jesus' }] },
+      meta: { newest_id: '9' },
+    }), { status: 200 });
+  };
+  const logs = [];
+  const env = { X_CLIENT_ID: 'id', X_CLIENT_SECRET: 'sec', X_REFRESH_TOKEN: 'seed' };
+  const first = await watchAccounts({ accounts: ['JesusMartinez'], topics: ['buyback', 'emission'], env, statePath, publicKeyPem: publicKey, outPath: `${dir}/watch.enc`, fetchImpl, log: (l) => logs.push(l), now: new Date('2026-12-16T12:30:00Z') });
+  assert.deepEqual([first.total, first.fits], [2, 1]);
+  assert.equal(calls[0].searchParams.get('query'), '(from:JesusMartinez) -is:retweet -is:reply');
+  assert.ok(calls[0].searchParams.get('start_time'));
+  const digest = unlockForReader(readFileSync(`${dir}/watch.enc`, 'utf8'), privateKey);
+  assert.match(digest, /2 new posts, 1 on our topics/);
+  assert.match(digest, /https:\/\/x\.com\/JesusMartinez\/status\/9 · FITS \(buyback, emission\) · 40 likes/);
+  assert.match(digest, /status\/8 · skip/);
+  assert.ok(logs.every((l) => !/JesusMartinez|buybacks/i.test(l)), 'names and text never reach the log');
+  const state = unlockState(readFileSync(statePath, 'utf8'), 'sec');
+  assert.deepEqual([state.refreshToken, state.watchSinceIds], ['new', { jesusmartinez: '9' }]);
+
+  const second = await watchAccounts({ accounts: ['JesusMartinez'], env, statePath, publicKeyPem: publicKey, outPath: `${dir}/watch.enc`, fetchImpl, log: () => {}, now: new Date('2026-12-16T13:30:00Z') });
+  assert.equal(second.total, 0);
+  assert.equal(calls[1].searchParams.get('since_id'), '9');
+  assert.equal(calls[1].searchParams.get('start_time'), null);
+  assert.match(unlockForReader(readFileSync(`${dir}/watch.enc`, 'utf8'), privateKey), /No new posts/);
+  rmSync(dir, { recursive: true, force: true });
+});

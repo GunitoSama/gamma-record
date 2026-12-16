@@ -1,0 +1,5 @@
+{
+  "note": "Accounts the 'X watch' job follows for new original posts (no reposts, no replies), about once an hour in waking hours. Posts whose text contains one of the topic words are marked FITS so a reply can be drafted. Each run reads only posts newer than the last one seen; cost is about $0.005 per new post, $0.01 per author once a day.",
+  "accounts": ["JesusMartinez"],
+  "topics": ["root", "subnet", "buyback", "emission", "revenue", "kraken", "gamma", "subsid", "dtao", "alpha", "demand", "miner", "validator"]
+}
