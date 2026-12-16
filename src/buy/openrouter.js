@@ -24,6 +24,12 @@ export const PANEL_MODELS = {
   'saygm (SN28)': 'claude-fable-5',
   'Ditto (SN118)': 'openai/gpt-6-luna',
   'Yugos (SN34)': 'qwen3.7-max',
+  'Chutes (SN64) DeepSeek 1214': 'deepseek-ai/DeepSeek-V4.1-Flash-1214-TEE', // listed Dec 14-15
+};
+
+// Exact OpenRouter ids where the name rule below would be ambiguous (date-suffixed versions).
+export const OR_SLUGS = {
+  'deepseek-ai/DeepSeek-V4.1-Flash-1214-TEE': 'deepseek/deepseek-v4.1-flash-1214',
 };
 
 // "thinkingmachines/Inkling-2-Mini-TEE" -> "inkling-2-mini"; drops vendor, -tee, date suffixes.
@@ -35,6 +41,7 @@ export function baseName(id) {
 // Pick the OpenRouter model for a panel model: exact base-name match first, then the
 // shortest OpenRouter id whose base name starts with ours. Null if nothing fits.
 export function matchModel(panelId, orModels) {
+  if (OR_SLUGS[panelId]) return orModels.find((m) => m.id === OR_SLUGS[panelId]) || null;
   const want = baseName(panelId);
   const plain = orModels.filter((m) => !String(m.id).includes(':'));
   const exact = plain.find((m) => baseName(m.id) === want);
