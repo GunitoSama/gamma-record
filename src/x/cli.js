@@ -9,6 +9,7 @@
 //   npm run x -- say         send one post from a text file (--file); --image <png> attaches a picture, --reply-to <id> makes it a reply,
 //                            --delete <id> first removes an earlier post. The daily post is unaffected
 //   npm run x -- profile     print the linked account's public profile (name, bio, link, banner), posting nothing; --recent N lists its latest N posts
+//   npm run x -- watch       read new posts from the accounts in news/watch.json and write them, locked (used by the watch job)
 //   npm run x -- dm          read new direct messages and write them, locked, for the project (used by the DM job)
 //   npm run x -- news        search X for the watchlist and write a locked digest (used by the news job)
 //   npm run x -- read-news   unlock a digest with the private key: --file <digest> --key <private key file>
@@ -25,6 +26,7 @@ import { composeCard, nextState } from './card.js';
 import { renderCardPng } from './render.js';
 import { X_AUTHORIZE_URL, X_SCOPES, chooseRefreshToken, createPost, loadState, deletePost, exchangeCode, uploadImage, lockState, pkcePair, refreshAccess, unlockState } from './client.js';
 import { readMessages } from './dm.js';
+import { watchAccounts } from './watch.js';
 
 const CALLBACK = 'http://127.0.0.1:8765/callback';
 
@@ -255,6 +257,19 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
       maxEvents: Number(option(args, 'max', 20)),
       log,
     });
+  } else if (command === 'watch') {
+    const conf = JSON.parse(readFileSync(option(args, 'config', 'news/watch.json'), 'utf8'));
+    await watchAccounts({
+      accounts: conf.accounts,
+      topics: conf.topics,
+      env,
+      statePath: option(args, 'state', 'state/x-token.enc'),
+      publicKeyPem: readFileSync(option(args, 'public-key', 'news/reader-public.pem'), 'utf8'),
+      outPath: option(args, 'out', 'news-out/watch.enc'),
+      maxPosts: Number(option(args, 'max', 20)),
+      capUsd: Number(option(args, 'cap', 0.2)),
+      log,
+    });
   } else if (command === 'news') {
     const watch = JSON.parse(readFileSync(option(args, 'watchlist', 'news/watchlist.json'), 'utf8'));
     await readNews({
@@ -275,7 +290,7 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
   } else if (command === 'connect') {
     await connect(env, log);
   } else {
-    log('Commands: preview [--days 7] | connect | check | post | card | post-card | say | profile | dm | news | read-news');
+    log('Commands: preview [--days 7] | connect | check | post | card | post-card | say | profile | dm | watch | news | read-news');
   }
 }
 
