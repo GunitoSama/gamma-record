@@ -57,7 +57,8 @@ function purchase(receipts, state, today) {
     accent: next.arrived ? 'The service arrived.' : 'Nothing arrived.',
     tiles: [
       { heading: `${label} · ${longDate(next.date)}`, rows: [['Paid', usd2(next.paidUsd)], ['Paid with', next.rail], ['Arrived', next.arrived ? 'Yes' : 'No']], big: { label: 'Charge matched the price', value: next.chargeMatched ? 'Yes' : 'No', tone: next.chargeMatched ? 'good' : 'warn' } },
-      { heading: 'What we found', body: next.finding },
+      // The tile fits about seven lines; longer findings end at a sentence and the rest is on the site.
+      { heading: 'What we found', body: fitSentences(next.finding, 320) },
     ],
     text: fitSentences(`We paid ${label} ${usd2(next.paidUsd)} with ${next.rail}. ${next.finding}`),
     reply: REPLY_PURCHASES,

@@ -399,3 +399,12 @@ test('questions list keeps questions and numeric claims from sizable accounts, n
   assert.match(text, /site answers it: no \(we do not track buybacks\)/);
   assert.match(text, /2026-12-11 · @someone · site answers it: partly\n  Our own paraphrase\?\n$/);
 });
+
+test('a long purchase finding is cut at a sentence so the card tile does not overflow', () => {
+  const finding = 'A'.repeat(100) + '. ' + 'B'.repeat(150) + '. ' + 'C'.repeat(150) + '. ' + 'D'.repeat(100) + '.';
+  const receipts = [{ publish: true, date: '2026-12-10', service: 'Engy', netuid: 53, rail: 'Gamma', paidUsd: 1.11, arrived: true, chargeMatched: true, finding }];
+  const card = composeCard({ totals: {}, subnets: [], trend: [] }, new Date('2026-12-16T06:20:00Z'), { receipts, state: {} });
+  assert.equal(card.kind, 'purchase');
+  assert.ok(card.tiles[1].body.length <= 320, `tile body is ${card.tiles[1].body.length} characters`);
+  assert.match(card.tiles[1].body, /\.$/);
+});

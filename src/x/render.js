@@ -26,7 +26,7 @@ export function cardHtml(card) {
     h1 em{font-style:normal;color:#4fd1a5}
     .tiles{display:grid;grid-template-columns:1fr 1fr;gap:64px}
     .lead{font-size:64px;line-height:1.5;color:#dfe4ec;max-width:2000px;margin:24px 0 0}
-    .prose{font-size:40px;line-height:1.45;color:#e8ecf2;margin:0}
+    .prose{font-size:40px;line-height:1.45;color:#e8ecf2;margin:0;display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden}
     .tile{background:#323a4b;border-radius:28px;padding:48px 56px 52px}
     .tile h2{margin:0 0 22px;font-size:40px;font-weight:600;color:#c8cfdb}
     .row{display:flex;justify-content:space-between;gap:40px;font-size:44px;padding:20px 0;border-bottom:2px solid #41495b;color:#c8cfdb}
