@@ -2,7 +2,8 @@
   "postedReceipts": [
     "2026-12-11|Small Gamma purchases lose more to fees",
     "2026-12-09|The standard btcli cannot buy Gamma",
-    "2026-12-09|Which btcli can buy Gamma"
+    "2026-12-09|Which btcli can buy Gamma",
+    "2026-12-10|Engy"
   ],
   "subnetsWithSpend": [
     51,
@@ -15,8 +16,8 @@
     117,
     22,
     127,
-    58,
     90,
+    58,
     94,
     118,
     19,
@@ -28,5 +29,5 @@
     85,
     110
   ],
-  "lastBuilt": "2026-12-15"
+  "lastBuilt": "2026-12-16"
 }

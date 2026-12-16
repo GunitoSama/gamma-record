@@ -1,1 +1,1 @@
-Which btcli can buy Gamma. The btcli from pip install bittensor-cli (9.23.2) has no Gamma commands. The btcli that comes with pip install bittensor (11.3.11) does: it has gamma mint, gamma spend and service call.
+We paid Engy (SN53) $1.11 with Gamma, no sign-up. We paid with Gamma from our wallet, with no account or API key. Engy credited $1.04 for 1.00 Gamma, so its advertised 5% bonus arrived; most services we paid credit $0.99. Each charge we checked matched Engy's own price list.
