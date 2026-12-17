@@ -14,6 +14,9 @@ export function watchQuery(accounts) {
   return `(${accounts.map((a) => `from:${a.replace(/^@/, '')}`).join(' OR ')}) -is:retweet -is:reply`;
 }
 
+// A thread watch reads every reply in one conversation (for example, answers under a post we replied to).
+export const threadQuery = (conversationId) => `conversation_id:${conversationId}`;
+
 export function topicsIn(text, topics = DEFAULT_TOPICS) {
   const lower = (text ?? '').toLowerCase();
   return topics.filter((t) => lower.includes(t.toLowerCase()));
@@ -38,7 +41,7 @@ export function renderWatch({ posts, users, ranAt, topics = DEFAULT_TOPICS, acco
   return lines.join('\n');
 }
 
-export async function watchAccounts({ accounts, topics = DEFAULT_TOPICS, env, statePath, publicKeyPem, outPath, maxPosts = 20, capUsd = 0.2, now = new Date(), fetchImpl = fetch, log = console.log }) {
+export async function watchAccounts({ accounts = [], conversation = null, topics = DEFAULT_TOPICS, env, statePath, publicKeyPem, outPath, maxPosts = 20, capUsd = 0.2, now = new Date(), fetchImpl = fetch, log = console.log }) {
   const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
   if (!creds.clientId || !creds.clientSecret) {
     log('Watching X is not set up (no keys), so nothing was read.');
@@ -59,19 +62,19 @@ export async function watchAccounts({ accounts, topics = DEFAULT_TOPICS, env, st
   state = { ...state, refreshToken: tokens.refreshToken ?? refreshToken, seededFrom };
   save(state);
 
-  const key = accounts.map((a) => a.replace(/^@/, '').toLowerCase()).sort().join(',');
+  const key = conversation ? `thread:${conversation}` : accounts.map((a) => a.replace(/^@/, '').toLowerCase()).sort().join(',');
   const sinceIds = { ...(state.watchSinceIds ?? {}) };
   // First run: only the last few hours, so the first alert is about something fresh.
-  const startTime = new Date(now.getTime() - 6 * 3_600_000).toISOString();
+  const startTime = new Date(now.getTime() - (conversation ? 72 : 6) * 3_600_000).toISOString();
   const perRun = Math.min(maxPosts, Math.max(10, Math.floor(capUsd / PRICE.post)));
-  const found = await searchRecent(watchQuery(accounts), tokens.accessToken, { sinceId: sinceIds[key], startTime, maxResults: perRun, fetchImpl });
+  const found = await searchRecent(conversation ? threadQuery(conversation) : watchQuery(accounts), tokens.accessToken, { sinceId: sinceIds[key], startTime, maxResults: perRun, fetchImpl });
   if (found.newestId) sinceIds[key] = found.newestId;
   const spent = found.posts.length * PRICE.post + found.users.length * PRICE.user;
-  const digest = renderWatch({ posts: found.posts, users: found.users, ranAt: now, topics, accounts });
+  const digest = renderWatch({ posts: found.posts, users: found.users, ranAt: now, topics, accounts: conversation ? [`thread ${conversation}`] : accounts });
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, lockForReader(digest, publicKeyPem));
   save({ ...state, watchSinceIds: sinceIds, watchRuns: (state.watchRuns ?? 0) + 1 });
   const fits = found.posts.filter((p) => topicsIn(p.text, topics).length).length;
-  log(`Read ${found.posts.length} new posts from ${accounts.length} watched account${accounts.length === 1 ? '' : 's'}; ${fits} on our topics. Estimated cost $${spent.toFixed(2)} at most (cap $${capUsd.toFixed(2)}).`);
+  log(`Read ${found.posts.length} new posts from ${conversation ? 'the watched thread' : `${accounts.length} watched account`}${accounts.length === 1 ? '' : 's'}; ${fits} on our topics. Estimated cost $${spent.toFixed(2)} at most (cap $${capUsd.toFixed(2)}).`);
   return { read: true, total: found.posts.length, fits, spent };
 }

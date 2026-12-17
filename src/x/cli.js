@@ -261,6 +261,7 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
     const conf = JSON.parse(readFileSync(option(args, 'config', 'news/watch.json'), 'utf8'));
     await watchAccounts({
       accounts: conf.accounts,
+      conversation: option(args, 'thread', null),
       topics: conf.topics,
       env,
       statePath: option(args, 'state', 'state/x-token.enc'),
