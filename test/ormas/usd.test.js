@@ -14,7 +14,7 @@ test('whole and cent amounts', () => {
 
 test('amounts under one cent keep two significant digits', () => {
   assert.equal(formatUsd(0.000069), '$0.000069');
-  assert.equal(formatUsd(0.0139), '$0.014');
+  assert.equal(formatUsd(0.00139), '$0.0014');
 });
 
 test('negative amounts and bad input', () => {
