@@ -43,7 +43,7 @@ export async function searchRecent(query, accessToken, { sinceId, startTime, max
     query,
     max_results: String(Math.min(100, Math.max(10, maxResults))),
     sort_order: 'recency',
-    'tweet.fields': 'created_at,public_metrics,author_id,lang,conversation_id',
+    'tweet.fields': 'created_at,public_metrics,author_id,lang,conversation_id,reply_settings',
     expansions: 'author_id',
     'user.fields': 'username,name,verified,public_metrics',
   });
@@ -59,6 +59,9 @@ export async function searchRecent(query, accessToken, { sinceId, startTime, max
   }
   return { posts: body.data ?? [], users: body.includes?.users ?? [], newestId: body.meta?.newest_id ?? null };
 }
+
+// X lets authors limit who can reply; a reply from us would be refused on those posts.
+export const repliesOpen = (p) => !p.reply_settings || p.reply_settings === 'everyone';
 
 const engagement = (p) => {
   const m = p.public_metrics ?? {};
@@ -78,6 +81,7 @@ export function replyOpportunities(results, ranAt, { minFollowers = 10000, maxAg
       if (!u || u.username?.toLowerCase() === 'subnetledger') continue;
       if ((u.public_metrics?.followers_count ?? 0) < minFollowers) continue;
       if (p.text.startsWith('@') || p.text.startsWith('RT ')) continue;
+      if (!repliesOpen(p)) continue;
       const ageHours = (ranAt.getTime() - new Date(p.created_at).getTime()) / 3_600_000;
       if (!(ageHours >= 0 && ageHours <= maxAgeHours)) continue;
       if (topicRe && !topicRe.test(p.text)) continue;
@@ -113,7 +117,7 @@ export function collectQuestions(results, ranAt, existing = [], { minFollowers =
       if (openings.has(opening(text))) continue;
       seen.add(p.id);
       openings.add(opening(text));
-      list.push({ id: p.id, date: p.created_at, username: u.username, name: u.name, followers: u.public_metrics.followers_count, text: text.length > 280 ? `${text.slice(0, 277)}...` : text });
+      list.push({ id: p.id, date: p.created_at, username: u.username, name: u.name, followers: u.public_metrics.followers_count, text: text.length > 280 ? `${text.slice(0, 277)}...` : text, ...(repliesOpen(p) ? {} : { repliesLimited: true }) });
     }
   }
   return list.sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, max);
@@ -130,7 +134,7 @@ export function renderQuestions(questions, review = {}) {
   for (const q of all) {
     const r = q.manual ? q : (review[q.id] ?? {});
     const answer = SITE_ANSWER[r.site] ?? 'not reviewed';
-    lines.push(`- ${q.date.slice(0, 10)} · @${q.username}${q.followers ? ` (${q.followers.toLocaleString('en-US')} followers)` : ''} · site answers it: ${answer}${r.note ? ` (${r.note})` : ''}`);
+    lines.push(`- ${q.date.slice(0, 10)} · @${q.username}${q.followers ? ` (${q.followers.toLocaleString('en-US')} followers)` : ''} · site answers it: ${answer}${r.note ? ` (${r.note})` : ''}${q.repliesLimited ? ' · REPLIES LIMITED' : ''}`);
     lines.push(`  ${q.text}`);
     if (!q.manual) lines.push(`  https://x.com/${q.username}/status/${q.id}`);
   }
@@ -163,7 +167,7 @@ export function renderDigest({ results, ranAt, hours, estimatedUsd, opportunitie
       const who = u ? `@${u.username} (${u.name}, ${u.public_metrics?.followers_count ?? '?'} followers)` : `user ${p.author_id}`;
       const m = p.public_metrics ?? {};
       const text = p.text.replace(/\s+/g, ' ').trim();
-      lines.push(`- ${p.created_at?.slice(0, 16).replace('T', ' ')} · ${who} · ${m.like_count ?? 0} likes, ${m.retweet_count ?? 0} reposts, ${m.reply_count ?? 0} replies`);
+      lines.push(`- ${p.created_at?.slice(0, 16).replace('T', ' ')} · ${who} · ${m.like_count ?? 0} likes, ${m.retweet_count ?? 0} reposts, ${m.reply_count ?? 0} replies${repliesOpen(p) ? '' : ' · REPLIES LIMITED'}`);
       lines.push(`  ${text}`);
       lines.push(`  https://x.com/${u?.username ?? 'i'}/status/${p.id}`);
     }

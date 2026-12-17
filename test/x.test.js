@@ -360,11 +360,14 @@ test('reply opportunities are fresh posts from sizable accounts on our topics, b
     { id: '4', author_id: 'small', text: 'subnet revenue is up', created_at: '2026-12-13T12:00:00Z', public_metrics: { like_count: 5 } },
     { id: '5', author_id: 'me', text: 'our own gamma post', created_at: '2026-12-13T12:00:00Z', public_metrics: { like_count: 5 } },
     { id: '6', author_id: 'big', text: '@someone root is fine', created_at: '2026-12-13T12:00:00Z', public_metrics: { like_count: 5 } },
+    { id: '7', author_id: 'big', text: 'root emissions, replies limited', created_at: '2026-12-13T12:00:00Z', public_metrics: { like_count: 999 }, reply_settings: 'following' },
   ] }, { id: 'b', users, posts: [{ id: '1', author_id: 'big', text: 'Buybacks do not offset emissions yet', created_at: '2026-12-13T09:00:00Z', public_metrics: { like_count: 50 } }] }];
   const found = replyOpportunities(results, now, { minFollowers: 10000, maxAgeHours: 24, topics: ['revenue', 'emission', 'root'], max: 3 });
-  assert.deepEqual(found.map((o) => o.post.id), ['1'], 'off-topic, stale, small, own and @-reply posts are left out; duplicates once');
+  assert.deepEqual(found.map((o) => o.post.id), ['1'], 'off-topic, stale, small, own, @-reply and reply-limited posts are left out; duplicates once');
   const digest = renderDigest({ results, ranAt: now, hours: null, estimatedUsd: 0.1, opportunities: found });
   assert.match(digest, /## Reply opportunities\n\n- 5h ago · @JesusMartinez \(Jesus, 325,000 followers\)/);
+  assert.match(digest, /replies limited\n  https:\/\/x\.com\/JesusMartinez\/status\/7/);
+  assert.match(digest, /999 reposts|999 likes, 0 reposts, 0 replies · REPLIES LIMITED/);
   assert.match(renderDigest({ results, ranAt: now, hours: null, estimatedUsd: 0, opportunities: [] }), /None today/);
 });
 
