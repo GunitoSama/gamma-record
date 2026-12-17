@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { chooseRefreshToken, loadState, lockState, refreshAccess } from './client.js';
-import { PRICE, lockForReader, searchRecent } from './news.js';
+import { PRICE, lockForReader, repliesOpen, searchRecent } from './news.js';
 
 export const DEFAULT_TOPICS = ['root', 'subnet', 'buyback', 'emission', 'revenue', 'kraken', 'gamma', 'subsid', 'dtao', 'alpha'];
 
@@ -34,7 +34,7 @@ export function renderWatch({ posts, users, ranAt, topics = DEFAULT_TOPICS, acco
     const handle = u ? u.username : p.author_id;
     const hit = topicsIn(p.text, topics);
     const m = p.public_metrics ?? {};
-    lines.push(`- ${p.created_at?.slice(0, 16).replace('T', ' ')} · @${handle} · https://x.com/${handle}/status/${p.id} · ${hit.length ? `FITS (${hit.join(', ')})` : 'skip'} · ${m.like_count ?? 0} likes, ${m.reply_count ?? 0} replies`);
+    lines.push(`- ${p.created_at?.slice(0, 16).replace('T', ' ')} · @${handle} · https://x.com/${handle}/status/${p.id} · ${hit.length ? `FITS (${hit.join(', ')})` : 'skip'} · ${m.like_count ?? 0} likes, ${m.reply_count ?? 0} replies${repliesOpen(p) ? '' : ' · REPLIES LIMITED'}`);
     lines.push(`  ${(p.text ?? '').replace(/\s+/g, ' ').trim()}`);
   }
   lines.push('');

@@ -260,7 +260,7 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
   } else if (command === 'watch') {
     const conf = JSON.parse(readFileSync(option(args, 'config', 'news/watch.json'), 'utf8'));
     await watchAccounts({
-      accounts: conf.accounts,
+      accounts: option(args, 'accounts', null) ? option(args, 'accounts', '').split(',').map((a) => a.trim()).filter(Boolean) : conf.accounts,
       conversation: option(args, 'thread', null),
       topics: conf.topics,
       env,

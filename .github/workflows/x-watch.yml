@@ -12,6 +12,9 @@ on:
       thread:
         description: Read the replies in this conversation (post id) instead of the watched accounts
         default: ''
+      accounts:
+        description: Comma-separated handles to read instead of news/watch.json (one-off)
+        default: ''
 
 permissions:
   contents: write # to save the locked posts and the renewed X sign-in
@@ -38,7 +41,7 @@ jobs:
           X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
           X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
           X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
-        run: npm run --silent x -- watch --state state/x-token.enc --out news-out/watch.enc --cap "${{ inputs.cap || '0.20' }}" ${{ inputs.thread && format('--thread {0}', inputs.thread) || '' }}
+        run: npm run --silent x -- watch --state state/x-token.enc --out news-out/watch.enc --cap "${{ inputs.cap || '0.20' }}" ${{ inputs.thread && format('--thread {0}', inputs.thread) || '' }} ${{ inputs.accounts && format('--accounts {0}', inputs.accounts) || '' }}
       - name: Save the X sign-in
         if: always()
         run: |
