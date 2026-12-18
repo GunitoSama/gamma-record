@@ -261,6 +261,8 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .wrap, main { max-width: 1120px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
   main { padding-top: 8px; padding-bottom: 72px; }
   main.narrow { max-width: 860px; }
+  /* The first block sits close under the page head, so it shows on the first screen. */
+  main > section:first-child, main > .note:first-child { margin-top:28px !important; }
   a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
   p { margin: 10px 0; max-width: 70ch; }
   .soft, small { color: var(--soft); }
@@ -283,12 +285,12 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
       linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px) 0 0/100% 34px,
       linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px) 0 0/34px 100%,
       var(--band); border-bottom:1px solid rgba(255,255,255,.06); }
-  .hero .wrap { padding-top:64px; padding-bottom:60px; display:grid; grid-template-columns: minmax(0,1.35fr) minmax(300px,.9fr); gap:56px; align-items:center; }
+  .hero .wrap { padding-top:40px; padding-bottom:40px; display:grid; grid-template-columns: minmax(0,1.35fr) minmax(320px,1fr); gap:44px; align-items:center; }
   .hero.plain .wrap { display:block; padding-top:44px; padding-bottom:40px; }
   .hero a { color:#35c9a5; }
   .eyebrow { display:block; font-size:12px; font-weight:600; letter-spacing:.09em; text-transform:uppercase; color:#35c9a5; margin-bottom:14px; }
   .eyebrow a { color:inherit; text-decoration:none; } .eyebrow a:hover { text-decoration:underline; }
-  h1 { font-family:var(--serif); font-weight:700; font-size:50px; line-height:1.08; letter-spacing:-.02em; margin:0 0 20px; color:#fff; text-wrap:balance; }
+  h1 { font-family:var(--serif); font-weight:700; font-size:50px; line-height:1.08; letter-spacing:-.02em; margin:0 0 16px; color:#fff; text-wrap:balance; }
   .hero.plain h1 { font-size:40px; margin-bottom:12px; }
   .lede { font-size:19px; line-height:1.55; color:#dfe4e9; max-width:56ch; margin:0 0 12px; }
   .hero .soft { color:#a3acb6; font-size:15.5px; max-width:60ch; }
@@ -298,10 +300,10 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .stamp { font-family:var(--mono); font-size:12px; color:#8c96a2; letter-spacing:.01em; }
   .stamp::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#35c9a5; margin-right:8px; box-shadow:0 0 0 3px rgba(53,201,165,.18); vertical-align:1px; }
 
-  .herocard { background:rgba(20,26,33,.55); border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:22px 22px 18px; backdrop-filter: blur(4px); box-shadow:0 20px 50px -20px rgba(0,0,0,.5); }
+  .herocard { background:rgba(20,26,33,.55); border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:20px 22px 16px; backdrop-filter: blur(4px); box-shadow:0 20px 50px -20px rgba(0,0,0,.5); }
   .herocard .lab { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#9aa3ad; font-weight:600; }
   .herocard .big { display:block; font-size:44px; font-weight:680; letter-spacing:-.025em; line-height:1.15; font-variant-numeric:tabular-nums; color:#fff; margin:4px 0 10px; }
-  .herocard svg { display:block; width:100%; height:64px; overflow:visible; margin-bottom:16px; }
+  .herocard svg { display:block; width:100%; height:52px; overflow:visible; margin-bottom:14px; }
   .herocard .sfill { fill:#35c9a5; opacity:.16; } .herocard .sline { fill:none; stroke:#35c9a5; stroke-width:2; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
   .mix { display:flex; height:8px; border-radius:99px; overflow:hidden; background:rgba(255,255,255,.1); gap:2px; }
   .mix i { display:block; background:#35c9a5; } .mix i + i { background:#6b7684; }
