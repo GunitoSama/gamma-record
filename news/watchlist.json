@@ -14,6 +14,12 @@
       "max": 20
     },
     {
+      "id": "core",
+      "label": "Core accounts (Opentensor, Taostats, Chutes, const)",
+      "query": "(from:opentensor OR from:taostats OR from:chutes_ai OR from:const_reborn) -is:reply",
+      "max": 20
+    },
+    {
       "id": "voices",
       "label": "Large TAO voices (reply opportunities)",
       "query": "(from:JesusMartinez OR from:2xnmore OR from:RvCrypto OR from:decodejar OR from:CryptoTeca__ OR from:TaoIsTheKey OR from:Robin_T100 OR from:LamidaGlobal) -is:retweet -is:reply",
@@ -53,12 +59,6 @@
       "id": "services",
       "label": "Services Subnet Ledger may test (Chutes, Lium, Desearch, Hippius)",
       "query": "(chutes OR lium OR desearch OR hippius) (gamma OR bittensor OR subnet) -is:retweet",
-      "max": 20
-    },
-    {
-      "id": "core",
-      "label": "Core accounts (Opentensor, Taostats, Chutes, const)",
-      "query": "(from:opentensor OR from:taostats OR from:chutes_ai OR from:const_reborn) -is:reply",
       "max": 20
     }
   ],
