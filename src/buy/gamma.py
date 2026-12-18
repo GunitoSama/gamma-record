@@ -781,6 +781,39 @@ def quote81(model, env, set_id, problems, max_new_tokens):
     print(json.dumps(receipt["quote"].get("body"))[:1500], receipt["quote"].get("stderr", "")[:800])
 
 
+TARGON_WALLET = "5CwKW7rK81kWN3cAw7V7KwVjgf4iMHjoYLbTYC9ZmzSYpUer"  # our Targon org wallet (account "subnetledger")
+
+
+def topup4(floor_usd=1.0, usd=2.5):
+    """Targon (SN4) takes Gamma only through its account, so the ordinary top-up cannot see it.
+    Read the org's credits with the Targon key; at or under the floor, send 2.5 Gamma by transfer."""
+    import urllib.request
+    key = os.environ.get("TARGON_API_KEY", "").strip()
+    receipt = {"kind": "top-up check", "service": "Targon", "netuid": 4, "at": now()}
+    if not key:
+        receipt["skipped"] = "TARGON_API_KEY not set"
+        save(receipt, "sn4-topup-check")
+        return
+    def get(path):
+        req = urllib.request.Request("https://api.targon.com" + path, headers={"Authorization": f"Bearer {key}"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+    try:
+        slug = get("/tha/v3/orgs")["items"][0]["slug"]
+        credits = float(get(f"/tha/v3/orgs/{slug}/credits").get("credits") or 0)
+    except Exception as exc:
+        receipt["error"] = f"could not read Targon credits: {exc}"
+        save(receipt, "sn4-topup-check")
+        return
+    receipt["credits_usd"] = credits
+    save(receipt, "sn4-topup-check")
+    if credits <= floor_usd:
+        print(f"Targon credits {credits} <= {floor_usd}: sending {usd} Gamma.")
+        transfer(4, usd, TARGON_WALLET)
+    else:
+        print(f"Targon credits {credits}: no top-up needed.")
+
+
 def ensure_hotkey():
     if HOTKEY == "spend":
         return
@@ -800,6 +833,9 @@ if __name__ == "__main__":
         HOTKEY = sys.argv.pop(1)[3:]
         WALLET[3] = HOTKEY
         ensure_hotkey()
+    if len(sys.argv) == 2 and sys.argv[1] == "topup4":
+        topup4()
+        sys.exit(0)
     if len(sys.argv) == 7 and sys.argv[1] == "quote81":
         quote81(*sys.argv[2:7])
         sys.exit(0)
