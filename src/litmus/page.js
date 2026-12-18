@@ -320,6 +320,8 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .sechead .stamp { color:var(--faint); }
   .findings { padding-left:1.1em; }
   .findings li { margin:0 0 14px; max-width:72ch; line-height:1.5; }
+  .findings li a { color:var(--ink); }
+  .mixkey em { font-style:normal; white-space:nowrap; }
   .note { border:1px solid var(--line); border-left:3px solid var(--accent); background:var(--tint); padding:10px 14px; border-radius:0 10px 10px 0; margin:14px 0; max-width:none; font-size:14.5px; color:var(--soft); }
   .note small { font-size:inherit; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:0 1px 2px rgba(16,24,40,.04); }
@@ -337,6 +339,11 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   th, td { padding:13px 12px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
   td.read, td.wrap { white-space:normal; min-width:130px; }
   td.found { min-width:260px; }
+  td.found b { font-weight:600; }
+  tr.hasdetail th, tr.hasdetail td { border-bottom:0; padding-bottom:4px; }
+  tr.detail td { padding-top:0; padding-bottom:16px; color:var(--soft); font-size:14px; line-height:1.55; }
+  tr.detail td p { margin:0; max-width:100ch; }
+  tbody tr.detail:hover { background:none; }
   tr:last-child th, tr:last-child td { border-bottom:0; }
   thead th { font-size:11px; letter-spacing:.05em; text-transform:uppercase; color:var(--faint); font-weight:600; background:var(--bg); padding-top:11px; padding-bottom:11px; }
   tbody tr:hover { background:var(--tint); }
@@ -348,6 +355,7 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .tag { display:inline-block; font-size:13px; line-height:1.3; color:var(--soft); border:1px solid var(--line); border-radius:999px; padding:3px 10px; background:var(--bg); white-space:nowrap; }
   td.read { min-width:0; }
   .more { margin-top: 12px; }
+  .more + h2 { margin-top:36px; }
   .signal { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr); gap:28px; padding:20px 22px; border-bottom:1px solid var(--line); align-items:start; }
   .signal:last-child { border-bottom:0; }
   .signal small { display:block; font-size:13.5px; line-height:1.5; color:var(--soft); margin-top:3px; }
@@ -457,6 +465,9 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
     td.share { background:none; }
     td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; letter-spacing:.06em; text-transform:uppercase; color: var(--faint); font-weight:500; }
     td.read { grid-column: 1 / -1; }
+    tbody tr.hasdetail { border-bottom:0; padding-bottom:8px; }
+    tbody tr.detail { padding-top:0; }
+    tr.detail td { padding:0; }
   }
 </style>`;
 
@@ -657,12 +668,18 @@ const isGeneral = (r) => r.general === true;
 const purchaseOnly = (list) => list.filter((r) => !isGeneral(r));
 const generalOnly = (list) => list.filter(isGeneral);
 
-function generalFindings(list) {
+// A receipt may carry a "takeaway": one plain sentence that says the result. Where there is one it is
+// shown first, in bold, and the full finding goes underneath (or, on the front page, on the Purchases page).
+const takeaway = (r) => (typeof r.takeaway === 'string' && r.takeaway.trim() !== '' ? r.takeaway.trim() : null);
+
+// short: the front page version, where each finding is its title and takeaway, linked to the Purchases page.
+function generalFindings(list, { short = false } = {}) {
   if (list.length === 0) return '';
   return `
   <h2>What we learned about buying Gamma</h2>
-  <ul class="findings">${list.map((r) => `
-    <li><b>${esc(r.service)}</b> <small>· ${esc(niceDate(r.date))}</small><br>${esc(r.finding ?? '')}</li>`).join('')}
+  <ul class="findings">${list.map((r) => (short ? `
+    <li><a href="purchases.html"><b>${esc(r.service)}</b></a> <small>· ${esc(niceDate(r.date))}</small><br>${esc(takeaway(r) ?? r.finding ?? '')}</li>` : `
+    <li><b>${esc(r.service)}</b> <small>· ${esc(niceDate(r.date))}</small><br>${esc(r.finding ?? '')}</li>`)).join('')}
   </ul>`;
 }
 
@@ -670,23 +687,27 @@ const yesNo = (v) => (v === true ? 'Yes' : v === false ? 'No' : v ? String(v) : 
 const money = (n) => (typeof n !== 'number' ? '—' : n >= 1 ? `$${n.toFixed(2)}` : `$${n.toPrecision(2)}`);
 const receiptName = (r) => `${r.netuid ? `SN${r.netuid} ` : ''}${r.service}`;
 
-function receiptRows(list) {
-  return list.map((r) => `
-        <tr>
+// details: false is the front page version, which leaves the full finding to the Purchases page.
+function receiptRows(list, { details = true } = {}) {
+  return list.map((r) => { const t = takeaway(r); const under = t && details && r.finding; return `
+        <tr${under ? ' class="hasdetail"' : ''}>
           <th scope="row">${esc(receiptName(r))}</th>
           <td data-l="Date">${esc(niceDate(r.date))}</td>
           <td data-l="Paid with">${esc(r.rail ?? '—')}</td>
           <td class="n" data-l="Paid">${esc(money(r.paidUsd))}</td>
           <td class="wrap" data-l="Arrived">${esc(yesNo(r.arrived))}</td>
           <td data-l="Matched price list">${esc(yesNo(r.chargeMatched))}</td>
-          <td class="read wrap found">${esc(r.finding ?? '')}</td>
-        </tr>`).join('');
+          <td class="read wrap found">${t ? `<b>${esc(t)}</b>${details ? '' : ' <a href="purchases.html">Full details</a>'}` : esc(r.finding ?? '')}</td>
+        </tr>${under ? `
+        <tr class="detail"><td class="read wrap" colspan="7"><p>${esc(r.finding)}</p></td></tr>` : ''}`; }).join('');
 }
 
 const RECEIPT_HEAD = '<thead><tr><th>Service</th><th>Date</th><th>Paid with</th><th class="n">Paid</th><th>Arrived</th><th>Matched price list</th><th>What we found</th></tr></thead>';
 
-// How much buying has been done, said at the top of the Purchases page. Counted by hand from the purchase records: update the date with the numbers.
-const PURCHASES_SO_FAR = 'As of Dec 18, 2026 we have paid 19 Bittensor services with Gamma, and we run small test requests on 14 of them about once an hour.';
+// How much buying has been done, said on the front page and at the top of the Purchases page. Counted by hand from the purchase records: update the date with the numbers.
+const BOUGHT = { asOf: 'Dec 18, 2026', paid: 19, hourly: 14 };
+const PURCHASES_SO_FAR = `As of ${BOUGHT.asOf} we have paid ${BOUGHT.paid} Bittensor services with Gamma, and we run small test requests on ${BOUGHT.hourly} of them about once an hour.`;
+const PURCHASES_SHORT = `As of ${BOUGHT.asOf}: ${BOUGHT.paid} services paid with Gamma, ${BOUGHT.hourly} of them checked about once an hour. Results are written up one service at a time.`;
 
 export function buildReceiptsHtml(receipts) {
   const list = publishedReceipts(receipts);
@@ -939,7 +960,7 @@ ${topBar('', '', hasReceipts)}
     <b class="big">${usd(t.spentUsd)}</b>
     ${sparkline(trend)}${t.outsideSpentUsd === null || !(t.spentUsd > 0) ? '' : `
     <div class="mix" aria-hidden="true"><i style="width:${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}%"></i><i style="flex:1"></i></div>
-    <div class="mixkey"><span><b>${usd(t.outsideSpentUsd)}</b>outside money</span><span><b>${usd(t.emissionSpentUsd)}</b>paid by other subnets from their emissions</span></div>`}
+    <div class="mixkey"><span><b>${usd(t.outsideSpentUsd)}</b>outside money, <em>${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}% of the total</em></span><span><b>${usd(t.emissionSpentUsd)}</b>paid by other subnets from their emissions</span></div>`}
     <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
   </aside>
 </div></div>
@@ -948,14 +969,16 @@ ${hasReceipts ? `
   <section>
 ${purchaseOnly(shown).length > 0 ? `
   <h2>Latest purchases</h2>
+  <p class="soft">${esc(PURCHASES_SHORT)}</p>
   <div class="scroll">
     <table>
       ${RECEIPT_HEAD}
-      <tbody>${receiptRows(purchaseOnly(shown).slice(0, 5))}
+      <tbody>${receiptRows(purchaseOnly(shown).slice(0, 5), { details: false })}
       </tbody>
     </table>
   </div>
-  <p class="more"><a href="purchases.html">All ${purchaseOnly(shown).length} purchase${purchaseOnly(shown).length === 1 ? '' : 's'}</a></p>` : `${generalFindings(generalOnly(shown).slice(0, 3))}
+  <p class="more"><a href="purchases.html">All ${purchaseOnly(shown).length} purchase${purchaseOnly(shown).length === 1 ? '' : 's'}, with full details</a></p>
+${generalFindings(generalOnly(shown).slice(0, 3), { short: true })}` : `${generalFindings(generalOnly(shown).slice(0, 3))}
   <p class="more"><a href="purchases.html">Purchases</a></p>`}
   </section>
 ` : `

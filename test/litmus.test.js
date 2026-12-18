@@ -612,3 +612,32 @@ test('facts page: today\'s numbers, how to cite, dataset data, and listed for se
   assert.match(site['llms.txt'], /## How to cite\n- Subnet Ledger, "Gamma spending on Bittensor subnets"/);
   assert.match(site['index.html'], /href="facts\.html">Facts and how to cite</);
 });
+
+test('a purchase with a takeaway shows it first, with the full finding underneath or on the Purchases page', () => {
+  const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [64], deposits: [{ netuid: 64, hotkey: 'h', coldkey: 'c', balance: 0n }], spent: [{ netuid: 64, service: 's', hotkey: 'h', amount: 200n * USD }], routes: [] };
+  const report = computeMetrics(snap);
+  const bought = { publish: true, date: '2026-12-09', service: 'Chutes', netuid: 64, rail: 'Gamma', paidUsd: 2.11, arrived: true, chargeMatched: true, takeaway: 'SHORTLINE', finding: 'LONGDETAIL' };
+  const learned = { publish: true, general: true, date: '2026-12-10', service: 'Fees', takeaway: 'FEELINE', finding: 'FEEDETAIL' };
+  const plain = { ...bought, date: '2026-12-08', takeaway: undefined, finding: 'NOTAKEAWAY' };
+  const site = buildSite(report, [snap], { receipts: [bought, learned, plain] });
+
+  // Front page: the count line, the takeaways and the general finding, but not the long text.
+  assert.match(site['index.html'], /services paid with Gamma/);
+  assert.match(site['index.html'], /<b>SHORTLINE<\/b> <a href="purchases\.html">Full details<\/a>/);
+  assert.match(site['index.html'], /What we learned about buying Gamma[\s\S]*FEELINE/);
+  assert.doesNotMatch(site['index.html'], /LONGDETAIL|FEEDETAIL/);
+  assert.match(site['index.html'], /NOTAKEAWAY/, 'a purchase with no takeaway still shows its finding');
+
+  // Purchases page: takeaway in the row, the full finding in its own full-width row beneath.
+  assert.match(site['purchases.html'], /<b>SHORTLINE<\/b><\/td>\s*<\/tr>\s*<tr class="detail"><td class="read wrap" colspan="7"><p>LONGDETAIL<\/p>/);
+  assert.match(site['purchases.html'], /FEEDETAIL/);
+  assert.doesNotMatch(site['purchases.html'], /FEELINE/, 'the full general finding already says it');
+  assert.equal((site['purchases.html'].match(/class="detail"/g) ?? []).length, 1);
+});
+
+test('the top card says what share of the total is outside money', () => {
+  const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [51], deposits: [{ netuid: 51, hotkey: 'eHot', coldkey: 'ownerOf3', balance: 0n }, { netuid: 51, hotkey: 'aHot', coldkey: 'A', balance: 0n }],
+    spent: [{ netuid: 51, service: 's', hotkey: 'eHot', amount: 300n * USD }, { netuid: 51, service: 's', hotkey: 'aHot', amount: 100n * USD }], routes: [{ source: 3, target: 51, coldkey: 'ownerOf3' }] };
+  const site = buildSite(computeMetrics(snap), [snap]);
+  assert.match(site['index.html'], /outside money, <em>25% of the total<\/em>/);
+});
