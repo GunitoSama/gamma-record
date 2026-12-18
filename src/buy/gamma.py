@@ -400,6 +400,30 @@ def use_service(netuid, receipt, repeats=1, model_override=None):
     elif netuid == 105:  # Beam: the cheapest ordinary request is one telemetry read ($0.0005 listed)
         calls.append({"step": "price list", **btcli("service", "call", *svc(105), "pricing", wallet=True)})
         calls.append({"step": "network telemetry snapshot", **btcli("service", "call", *svc(105), "network", wallet=True)})
+    elif netuid == 67:
+        # Harnyx Research: one cited web-research task ($0.10 when completed, $0 if failed), then poll.
+        shown = btcli("service", "show", *svc(67), "--schemas")
+        ops = (shown.get("body") or {}).get("operations") or [] if isinstance(shown.get("body"), dict) else []
+        calls.append({"step": "service listing", "rc": shown["rc"], "ops": [(o.get("operation"), o.get("method"), o.get("auth"), o.get("required")) for o in ops]})
+        create = next((o["operation"] for o in ops if o.get("method") == "POST" and "research" in o.get("operation", "")), None)
+        get = next((o["operation"] for o in ops if o.get("method") == "GET" and "research" in o.get("operation", "") and o.get("required")), None)
+        if create:
+            inputs = {"input": "What is a Merkle tree and what is it used for in blockchains? Cite three sources.", "Idempotency-Key": f"sl-67-{int(time.time())}"}
+            made = btcli("service", "call", *svc(67), create, "--inputs", json.dumps(inputs), wallet=True)
+            calls.append({"step": "create research task", **made})
+            body = (made.get("body") or {}).get("body") if isinstance(made.get("body"), dict) else None
+            tid = (body or {}).get("id") if isinstance(body, dict) else None
+            if tid and get:
+                key = next(iter(o["required"] for o in ops if o["operation"] == get))[0]
+                for _ in range(40):
+                    time.sleep(15)
+                    got = btcli("service", "call", *svc(67), get, "--inputs", json.dumps({key: tid}), wallet=True)
+                    b = (got.get("body") or {}).get("body") if isinstance(got.get("body"), dict) else {}
+                    if isinstance(b, dict) and b.get("status") in ("completed", "failed"):
+                        calls.append({"step": "research result", **got})
+                        break
+                else:
+                    calls.append({"step": "research result (timed out polling)", **got})
     elif netuid == 127:
         calls.append({"step": "list models", **btcli("service", "call", *svc(127), "get-v1-models", wallet=True)})
         inputs = {"model": "zils-shared", "state": {"service": "a GPU rental", "uptime_last_30_days": 0.997, "price_per_hour_usd": 0.5, "refund_policy": "none"},
