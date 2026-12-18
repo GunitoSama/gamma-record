@@ -25,5 +25,16 @@
     "arrived": "Yes. $1.04 of credit for 1.00 Gamma",
     "chargeMatched": true,
     "finding": "We paid with Gamma from our wallet, with no account or API key. Engy credited $1.04 for 1.00 Gamma, so its advertised 5% bonus arrived; most services we paid credit $0.99. Each charge we checked matched Engy's own price list. In our hourly checks from Dec 11 to Dec 15, 103 of 103 requests were answered. Price for DeepSeek V4 Flash, checked Dec 15: Engy $0.045 per million input tokens and $0.09 per million output tokens; OpenRouter lists $0.06 and $0.18. The $1.11 paid includes the chain fee of about $0.11."
+  },
+  {
+    "publish": true,
+    "date": "2026-12-17",
+    "service": "Reliquary",
+    "netuid": 81,
+    "rail": "Gamma, no sign-up",
+    "paidUsd": 3.0,
+    "arrived": "Yes, in 19 minutes",
+    "chargeMatched": true,
+    "finding": "We paid with Gamma from our wallet, with no account or API key, and ordered Reliquary's smallest model evaluation: one AIME 2024 problem, one sample, on Qwen3.5-9B. Even a price quote needs credit first. The quote was $3.0006; most of it is a fixed $2 setup fee and a $1 grading fee, so about $3 is the least a buyer can spend to get any result. The evaluation was delivered 19 minutes after the order with a graded results file and a report. We were charged $3.0003: the quote less a small automatic refund for unused tokens. Smaller models were refused as not served, and two sizes were early access only. The $3.00 paid does not include the chain fee of about $0.11 on each of our two Gamma purchases."
   }
 ]
