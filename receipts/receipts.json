@@ -40,5 +40,17 @@
     "arrived": "Yes, in 19 minutes",
     "chargeMatched": true,
     "finding": "We paid with Gamma from our wallet, with no account or API key, and ordered Reliquary's smallest model evaluation: one AIME 2024 problem, one sample, on Qwen3.5-9B. Even a price quote needs credit first. The quote was $3.0006; most of it is a fixed $2 setup fee and a $1 grading fee, so about $3 is the least a buyer can spend to get any result. The evaluation was delivered 19 minutes after the order with a graded results file and a report. We were charged $3.0003: the quote less a small automatic refund for unused tokens. Smaller models were refused as not served, and two sizes were early access only. The $3.00 paid does not include the chain fee of about $0.11 on each of our two Gamma purchases."
+  },
+  {
+    "publish": true,
+    "date": "2026-12-19",
+    "service": "Atlasbox",
+    "takeaway": "Ordered with Gamma, no sign-up. Charged exactly $25. Running within seconds; specs match the listing.",
+    "netuid": 130,
+    "rail": "Gamma, no sign-up",
+    "paidUsd": 25.0,
+    "arrived": "Yes, within seconds",
+    "chargeMatched": true,
+    "finding": "Atlasbox started taking Gamma for Linux servers on Dec 19, and we bought on the same day. We paid with Gamma from our wallet, with no account or card, and ordered its smallest server (S: 2 vCPU, 4 GB memory, 20 GB disk, $25 a month). Atlasbox credited the full amount of Gamma we sent, with no 1% cut. The order charged exactly $25, the full month up front. The server showed as active at our first status check 46 seconds after the order, and its system clock shows it booted 11 seconds after the order. We logged in as root over SSH: 2 vCPUs, 3.9 GB of usable memory, a 19 GB root disk and Ubuntu 24.04.5 LTS, which matches the listing. We could not check from inside the server whether the vCPUs are dedicated or the disk is NVMe. Its API has no cancel or refund option, and we found no terms page. The $25 paid does not include the chain fee of about $0.11 on our Gamma purchase."
   }
 ]
