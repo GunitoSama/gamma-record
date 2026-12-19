@@ -1,0 +1,41 @@
+{
+  "kind": "purchase",
+  "receipt": "2026-12-17|Reliquary",
+  "eyebrow": "What we paid · what we got · Dec 17, 2026",
+  "headline": [
+    "We paid Reliquary (SN81) $3.00 with Gamma, no sign-up.",
+    "The service arrived."
+  ],
+  "accent": "The service arrived.",
+  "tiles": [
+    {
+      "heading": "Reliquary (SN81) · Dec 17, 2026",
+      "rows": [
+        [
+          "Paid",
+          "$3.00"
+        ],
+        [
+          "Paid with",
+          "Gamma, no sign-up"
+        ],
+        [
+          "Arrived",
+          "Yes"
+        ]
+      ],
+      "big": {
+        "label": "Charge matched the price",
+        "value": "Yes",
+        "tone": "good"
+      }
+    },
+    {
+      "heading": "What we found",
+      "body": "We paid with Gamma from our wallet, with no account or API key, and ordered Reliquary's smallest model evaluation: one AIME 2024 problem, one sample, on Qwen3.5-9B. Even a price quote needs credit first."
+    }
+  ],
+  "text": "We paid Reliquary (SN81) $3.00 with Gamma, no sign-up. We paid with Gamma from our wallet, with no account or API key, and ordered Reliquary's smallest model evaluation: one AIME 2024 problem, one sample, on Qwen3.5-9B. Even a price quote needs credit first.",
+  "reply": "Every purchase we make, with dates, amounts and what arrived: subnetledger.com/purchases.html",
+  "footer": "Our own reading of the public chain, every day · subnetledger.com"
+}

@@ -1,0 +1,1 @@
+We paid Reliquary (SN81) $3.00 with Gamma, no sign-up. We paid with Gamma from our wallet, with no account or API key, and ordered Reliquary's smallest model evaluation: one AIME 2024 problem, one sample, on Qwen3.5-9B. Even a price quote needs credit first.
