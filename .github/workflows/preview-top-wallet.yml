@@ -1,10 +1,10 @@
-# TEMPORARY: builds the site from the saved readings without publishing it. Removed before merge.
+# TEMPORARY (run 2): builds the site from the saved readings without publishing it. Removed before merge.
 name: Preview build (temporary)
 on:
   push:
     paths: ['.github/workflows/preview-top-wallet.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,7 +21,12 @@ jobs:
           key: readings-none
           restore-keys: readings-
       - run: npm run litmus -- page --out site --url "https://subnetledger.com"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: preview-site
-          path: site
+      - name: Save the built site to a preview branch (not the live site)
+        run: |
+          cd site
+          git init -q -b preview
+          git config user.name "preview"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Preview build"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" preview:${{ github.ref_name }}-preview
