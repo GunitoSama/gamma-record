@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname } from 'node:path';
 import { composePost } from './compose.js';
 import { readNews, unlockForReader } from './news.js';
-import { composeCard, nextState } from './card.js';
+import { composeCard, composeCards, nextState } from './card.js';
 import { renderCardPng } from './render.js';
 import { X_AUTHORIZE_URL, X_SCOPES, chooseRefreshToken, createPost, loadState, deletePost, exchangeCode, uploadImage, lockState, pkcePair, refreshAccess, unlockState } from './client.js';
 import { readMessages } from './dm.js';
@@ -227,20 +227,32 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
     const postingPath = option(args, 'posting', 'news/x-posting.json');
     const alreadyPosted = existsSync(postingPath) ? JSON.parse(readFileSync(postingPath, 'utf8')).alreadyPosted ?? [] : [];
     state.postedReceipts = [...new Set([...(state.postedReceipts ?? []), ...alreadyPosted])];
-    const card = composeCard(feed, date ? new Date(`${date}T06:20:00Z`) : new Date(), { receipts, state });
+    const when = date ? new Date(`${date}T06:20:00Z`) : new Date();
+    // --hold-named (used when posts go out without a preview): a post that names a team is set aside in held/
+    // for Anthony's yes, and the next post in line that names no team is built for sending.
+    const { post: card, held } = args.includes('--hold-named') ? composeCards(feed, when, { receipts, state }) : { post: composeCard(feed, when, { receipts, state }), held: null };
     const out = option(args, 'out', 'preview');
     rmSync(out, { recursive: true, force: true });
     mkdirSync(out, { recursive: true });
-    writeFileSync(`${out}/state.json`, `${JSON.stringify(nextState(feed, state, card), null, 2)}\n`);
+    writeFileSync(`${out}/state.json`, `${JSON.stringify(nextState(feed, nextState(feed, state, held), card), null, 2)}\n`);
+    const save = async (c, dir) => {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(`${dir}/post.txt`, `${c.text}\n`);
+      writeFileSync(`${dir}/reply.txt`, `${c.reply}\n`);
+      writeFileSync(`${dir}/card.json`, `${JSON.stringify(c, null, 2)}\n`);
+      if (!args.includes('--no-image')) await renderCardPng(c, `${dir}/card.png`);
+    };
+    if (held) {
+      await save(held, `${out}/held`);
+      log(`Set aside the ${held.kind} picture post in ${out}/held/: it names a team, so it waits for a yes. Nothing was posted.`);
+      log(held.text);
+    }
     if (!card) {
       writeFileSync(`${out}/skip.txt`, 'Nothing moved enough to post today.\n');
-      log('Nothing moved enough to post today (no new purchase finding, not Monday, no first sale, no record day). Nothing was built.');
+      log(`Nothing ${held ? 'else ' : ''}moved enough to post today (no new purchase finding, not Monday, no first sale, no record day). Nothing was built.`);
       return;
     }
-    writeFileSync(`${out}/post.txt`, `${card.text}\n`);
-    writeFileSync(`${out}/reply.txt`, `${card.reply}\n`);
-    writeFileSync(`${out}/card.json`, `${JSON.stringify(card, null, 2)}\n`);
-    if (!args.includes('--no-image')) await renderCardPng(card, `${out}/card.png`);
+    await save(card, out);
     log(`Built the ${card.kind} picture post in ${out}/ (${card.text.length} characters${card.reply ? ', with a link in the reply' : ', no reply'}). Nothing was posted.`);
     log(card.text);
   } else if (command === 'say') {

@@ -1,8 +1,9 @@
 {
-  "note": "How the daily job posts to X. mode = \"text\" (the plain daily post), \"preview\" (build the picture post and save it on the previews branch, post nothing), or \"picture\" (build it and post it with the reply, without asking). Change this file to switch. alreadyPosted lists purchase findings (date|service) that went out by hand, so they are not posted again.",
-  "mode": "preview",
+  "note": "How the daily job posts to X. mode = \"text\" (the plain daily post), \"preview\" (build the picture post and save it on the previews branch, post nothing), or \"picture\" (build it and post it with the reply, without asking; a post that names a team is still held on the previews branch for a yes). Anthony switched to \"picture\" on Dec 19, 2026. Change this file to switch. alreadyPosted lists purchase findings (date|service) that went out by hand, so they are not posted again.",
+  "mode": "picture",
   "alreadyPosted": [
     "2026-12-11|Small Gamma purchases lose more to fees",
-    "2026-12-09|The standard btcli cannot buy Gamma"
+    "2026-12-09|The standard btcli cannot buy Gamma",
+    "2026-12-09|Which btcli can buy Gamma"
   ]
 }

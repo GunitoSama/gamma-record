@@ -32,9 +32,9 @@ function fitSentences(text, limit = 280) {
 }
 
 // A finding from our own purchases that has not been posted yet. Always first in line.
-function purchase(receipts, state, today) {
+function purchase(receipts, state, today, { generalOnly = false } = {}) {
   const posted = new Set(state.postedReceipts ?? []);
-  const next = (receipts ?? []).filter((r) => r.publish === true && r.date && r.service && !posted.has(receiptKey(r))).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const next = (receipts ?? []).filter((r) => r.publish === true && r.date && r.service && !posted.has(receiptKey(r)) && (!generalOnly || r.general)).sort((a, b) => a.date.localeCompare(b.date))[0];
   if (!next) return null;
   if (next.general) {
     return {
@@ -51,6 +51,7 @@ function purchase(receipts, state, today) {
   const label = next.netuid ? `${next.service} (SN${next.netuid})` : next.service;
   return {
     kind: 'purchase',
+    namesTeam: true,
     receipt: receiptKey(next),
     eyebrow: `What we paid · what we got · ${longDate(next.date)}`,
     headline: [`We paid ${label} ${usd2(next.paidUsd)} with ${next.rail}.`, next.arrived ? 'The service arrived.' : 'Nothing arrived.'],
@@ -100,6 +101,7 @@ function firstSale(feed, state, today) {
   const t = feed.totals;
   return {
     kind: 'first-sale',
+    namesTeam: true,
     eyebrow: `A first sale · read from the chain · ${longDate(today)}`,
     headline: [`${name(s)} took its first payment with Gamma.`],
     accent: 'first payment',
@@ -144,6 +146,18 @@ export function composeCard(feed, date = new Date(feed.updated), { receipts = []
   if (!card) return null;
   if (card.text.length > 280) card.text = `${card.text.slice(0, 279)}…`;
   return { ...card, footer: FOOTER };
+}
+
+// For posting without a preview (Anthony, Dec 19 2026): the week, a record day and findings that name no team
+// go out on their own. A post about a named team (a purchase from it, or its first sale) is never sent without
+// his yes, so it is set aside as "held" and the next post in line that names no team, if any, goes out instead.
+export function composeCards(feed, date = new Date(feed.updated), { receipts = [], state = {} } = {}) {
+  const first = composeCard(feed, date, { receipts, state });
+  if (!first?.namesTeam) return { post: first, held: null };
+  const today = date.toISOString().slice(0, 10);
+  const card = purchase(receipts, state, today, { generalOnly: true }) ?? (date.getUTCDay() === 1 ? weekly(feed, today) : null) ?? recordDay(feed, today);
+  if (card && card.text.length > 280) card.text = `${card.text.slice(0, 279)}…`;
+  return { post: card ? { ...card, footer: FOOTER } : null, held: first };
 }
 
 // The state to keep for the next run, after today's card (or none) was built.

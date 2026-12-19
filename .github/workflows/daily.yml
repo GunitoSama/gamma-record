@@ -83,7 +83,7 @@ jobs:
           npx playwright install --with-deps chromium > /dev/null
           mkdir -p card-state
           git fetch -q origin previews 2>/dev/null && git show origin/previews:latest/state.json > card-state/state.json 2>/dev/null || rm -f card-state/state.json
-          npm run --silent x -- card --feed site/feed.json --out preview --card-state card-state/state.json
+          npm run --silent x -- card --feed site/feed.json --out preview --card-state card-state/state.json ${{ steps.mode.outputs.mode == 'picture' && '--hold-named' || '' }}
       - name: Save the picture post (for approval in preview mode; for the record otherwise)
         if: steps.mode.outputs.mode != 'text' && (github.event_name == 'schedule' || inputs.post_to_x)
         run: |
@@ -94,11 +94,17 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           remote="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
           if git fetch -q "$remote" previews 2>/dev/null; then git reset -q --hard FETCH_HEAD; fi
+          # A post that is waiting for approval because it names a team stays in latest/held/ until it is sent.
+          if [ -d latest/held ] && [ ! -d ../preview/held ]; then cp -r latest/held ../held-keep; fi
           rm -rf latest && mkdir -p latest "days/$stamp"
-          cp ../preview/* latest/
-          cp ../preview/* "days/$stamp/"
+          cp -r ../preview/* latest/
+          if [ -d ../held-keep ]; then cp -r ../held-keep latest/held; fi
+          cp -r ../preview/* "days/$stamp/"
           git add -A
-          if [ -f latest/post.txt ]; then msg="Picture post for $stamp (waiting for approval)"; else msg="Nothing to post on $stamp"; fi
+          # In picture mode a post goes out on its own unless it names a team: that one sits in latest/held/ until approved.
+          if [ -f latest/held/post.txt ]; then msg="Picture post for $stamp names a team (waiting for approval)"
+          elif [ -f latest/post.txt ] && [ "${{ steps.mode.outputs.mode }}" = picture ]; then msg="Picture post for $stamp (sent without a preview)"
+          elif [ -f latest/post.txt ]; then msg="Picture post for $stamp (waiting for approval)"; else msg="Nothing to post on $stamp"; fi
           # A manual run earlier the same day may already have saved the same post: that is not a failure.
           if git diff --cached --quiet; then echo "This picture post was already saved today."; exit 0; fi
           git commit -q -m "$msg"
@@ -108,7 +114,9 @@ jobs:
         run: |
           git fetch -q origin previews
           mkdir -p preview
-          for f in card.png post.txt reply.txt card.json; do git show origin/previews:latest/$f > preview/$f 2>/dev/null || rm -f preview/$f; done
+          # A post that was set aside because it names a team is in latest/held/; otherwise the waiting post is in latest/.
+          from=latest; if git cat-file -e origin/previews:latest/held/post.txt 2>/dev/null; then from=latest/held; fi
+          for f in card.png post.txt reply.txt card.json; do git show origin/previews:$from/$f > preview/$f 2>/dev/null || rm -f preview/$f; done
       - name: Fetch the saved X sign-in
         if: github.event_name == 'schedule' || inputs.post_to_x || inputs.check_x || inputs.post_preview
         run: |
@@ -120,7 +128,24 @@ jobs:
           X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
           X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
           X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
-        run: npm run --silent x -- post-card --dir preview --state state/x-token.enc
+        run: |
+          set -o pipefail
+          npm run --silent x -- post-card --dir preview --state state/x-token.enc | tee post.log
+      - name: Clear the held post once it was sent
+        if: inputs.post_preview
+        run: |
+          if grep -q "nothing was sent" post.log; then echo "Nothing was sent, so the held post stays."; exit 0; fi
+          git fetch -q origin previews
+          git cat-file -e origin/previews:latest/held/post.txt 2>/dev/null || exit 0
+          rm -rf held-done && mkdir held-done && cd held-done
+          git init -q -b previews
+          git config user.name "daily-reading"
+          git config user.email "actions@users.noreply.github.com"
+          remote="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          git fetch -q "$remote" previews && git reset -q --hard FETCH_HEAD
+          git rm -q -r latest/held
+          git commit -q -m "Held picture post was sent"
+          git push -q "$remote" HEAD:previews
       - name: Post today's reading to X
         if: steps.mode.outputs.mode == 'text' && (github.event_name == 'schedule' || inputs.post_to_x)
         env:
