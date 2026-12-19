@@ -197,6 +197,7 @@ function signalRows(g) {
   rows[2].short = { value: g.returning.measured ? `${g.returning.wallets}${g.returning.upperBound ? '*' : ''}` : `Day ${Math.min(g.historyDays, L.repeatHistoryDays)}`, of: g.returning.measured ? `wallets, level ${L.repeatWallets}` : `of ${L.repeatHistoryDays} before we state a number` };
   rows[3].short = { value: g.topBuyer.services === 0 ? '—' : `${g.topBuyer.above} of ${g.topBuyer.services}`, of: `big subnets have one wallet above ${pct(L.topBuyerShare)}; level none` };
   rows[4].short = { value: g.agentBuyersSeen ? 'Seen' : 'Not yet', of: 'agents among the largest buyers' };
+  if (!g.returning.measured) rows[2].short.words = 'Too early to measure';
   return rows;
 }
 
@@ -210,7 +211,7 @@ function signalsStrip(feed) {
 <div class="strip"><div class="wrap">
   <div class="striphead"><b>Is Gamma spending turning into outside demand? ${hit} of ${rows.length} levels reached.</b><span>The levels are our own judgment. The author holds TAO. <a href="#signals">All five signals, explained</a></span></div>
   <ol class="cells">
-    ${rows.map((r) => `<li><span class="cname">${esc(r.name)}</span><b>${esc(r.short.value)}</b><small>${esc(r.short.of)}</small>${r.status.share === null ? '<span class="meter none" aria-hidden="true"></span>' : `<span class="meter ${r.status.tone}" aria-hidden="true"><i style="width:${Math.max(2, Math.round(r.status.share * 100))}%"></i></span>`}<span class="state ${r.status.tone}">${esc(r.status.words)}</span></li>`).join('\n    ')}
+    ${rows.map((r) => `<li><span class="cname">${esc(r.name)}</span><b>${esc(r.short.value)}</b><small>${esc(r.short.of)}</small>${r.status.share === null ? '<span class="meter none" aria-hidden="true"></span>' : `<span class="meter ${r.status.tone}" aria-hidden="true"><i style="width:${Math.max(2, Math.round(r.status.share * 100))}%"></i></span>`}<span class="state ${r.status.tone}">${esc(r.short.words ?? r.status.words)}</span></li>`).join('\n    ')}
   </ol>
 </div></div>`;
 }
