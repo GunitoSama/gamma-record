@@ -23,6 +23,16 @@ const day = (ts) => new Date(ts).toISOString().slice(0, 10);
 const badge = (netuid) => `<span class="sn">SN${netuid}</span>${SUBNET_NAMES[netuid] ? esc(SUBNET_NAMES[netuid]) : ''}`;
 const label = (netuid) => (SUBNET_NAMES[netuid] ? `SN${netuid} ${SUBNET_NAMES[netuid]}` : `SN${netuid}`);
 
+// The single largest outside wallet, in words: "$115,287 from one wallet, all at SN53 Engy, most of it between Dec 18 and Dec 19".
+// Shown wherever outside money is shown, so one large payment cannot pass for broad demand. The wallet itself is never named.
+export function topWalletWords(w) {
+  if (!w) return null;
+  const where = w.netuidShare > 0.5 ? `, ${w.netuidShare >= 0.995 ? 'all' : 'mostly'} at ${label(w.netuid)}` : '';
+  const short = (iso) => niceDate(iso).replace(/, \d{4}$/, '');
+  const when = w.mostlyBetween ? `, most of it between ${short(w.mostlyBetween.from)} and ${short(w.mostlyBetween.to)}` : '';
+  return `${usd(w.usd)} from one wallet${where}${when}`;
+}
+
 // Total spent to date at each daily reading.
 export function spendTrend(series) {
   return series.map((snap) => ({ date: day(snap.ts), spentUsd: Math.round(snap.spent.reduce((t, row) => t + gammaToUsd(row.amount), 0)) }));
@@ -56,6 +66,11 @@ export function weeklyFindings(feed, series) {
   if (fresh.length > 0) lines.push(`First spending seen this week on ${fresh.map((s) => label(s.netuid)).join(', ')}.`);
   const quiet = feed.subnets.filter((s) => (before.get(s.netuid) ?? 0) >= 100 && s.spentUsd - (before.get(s.netuid) ?? 0) < 1);
   if (quiet.length > 0) lines.push(`No new spending this week on ${quiet.map((s) => label(s.netuid)).join(', ')}.`);
+  const g = feed.demandSignals;
+  if (g && typeof g.outsideWeekUsd === 'number' && g.outsideTopWalletWeek) {
+    const w = g.outsideTopWalletWeek;
+    lines.push(`Outside money this week: $${g.outsideWeekUsd.toLocaleString('en-US')}, of which ${topWalletWords(w)} (${Math.round(w.share * 100)}%).${w.outsideShareWeekWithout === null || typeof g.outsideShareWeek !== 'number' ? '' : ` Outside share of the week: ${Math.round(g.outsideShareWeek * 100)}%, or ${Math.round(w.outsideShareWeekWithout * 100)}% without that wallet.`}`);
+  }
   return lines;
 }
 
@@ -93,6 +108,8 @@ export function buildFeed(report, series = []) {
         emissionSpentUsd: s.emissionSpentUsd === null || s.emissionSpentUsd === undefined ? null : Math.round(s.emissionSpentUsd),
         emissionShare: s.emissionFundedSpendShare === null || s.emissionFundedSpendShare === undefined ? null : Number(s.emissionFundedSpendShare.toFixed(4)),
         outsidePayers: s.outsidePayers ?? null,
+        outsideTopWalletUsd: s.outsideTopWalletUsd === null || s.outsideTopWalletUsd === undefined ? null : Math.round(s.outsideTopWalletUsd),
+        outsideTopWalletShare: s.outsideTopWalletShare === null || s.outsideTopWalletShare === undefined ? null : Number(s.outsideTopWalletShare.toFixed(4)),
         shareOfAllSpend: report.totals.spentUsd > 0 ? Number((s.spentUsd / report.totals.spentUsd).toFixed(4)) : null,
         payers: s.payers,
         payersUnconfirmed: s.unknownOwnerPayers > 0,
@@ -118,6 +135,10 @@ function feedSignals(g) {
     outsideWeeksUsd: g.outsideWeeksUsd.map((w) => (w === null ? null : Math.round(w))),
     outsideShare: round4(g.outsideShare),
     outsideShareWeek: round4(g.outsideShareWeek),
+    // The single largest outside wallet (never named): its dollars, its share of outside money, the subnet that got most of it,
+    // and the outside share without it. Shown beside the totals only; the signal levels do not use it.
+    outsideTopWallet: g.outsideTopWallet ? { usd: Math.round(g.outsideTopWallet.usd), share: round4(g.outsideTopWallet.share), netuid: g.outsideTopWallet.netuid, netuidShare: round4(g.outsideTopWallet.netuidShare), outsideShareWithout: round4(g.outsideTopWallet.outsideShareWithout), mostlyBetween: g.outsideTopWallet.mostlyBetween } : null,
+    outsideTopWalletWeek: g.outsideTopWalletWeek ? { usd: Math.round(g.outsideTopWalletWeek.usd), share: round4(g.outsideTopWalletWeek.share), netuid: g.outsideTopWalletWeek.netuid, netuidShare: round4(g.outsideTopWalletWeek.netuidShare), outsideShareWeekWithout: round4(g.outsideTopWalletWeek.outsideShareWeekWithout) } : null,
     emissionTopSubnet: g.emissionTopSubnet ? { netuid: g.emissionTopSubnet.netuid, share: round4(g.emissionTopSubnet.share) } : null,
     returning: g.returning,
     topBuyer: { ...g.topBuyer, lowest: round4(g.topBuyer.lowest), highest: round4(g.topBuyer.highest) },
@@ -146,7 +167,7 @@ function signalsPanel(feed) {
       name: 'Outside money per week',
       what: 'Gamma spent in the last 7 days that did not come from another subnet\'s emissions.',
       value: g.outsideWeekUsd === null ? '—' : usd(g.outsideWeekUsd),
-      detail: g.outsideWeekUsd === null ? 'Needs a week of daily readings.' : 'in the last 7 days',
+      detail: g.outsideWeekUsd === null ? 'Needs a week of daily readings.' : `in the last 7 days${g.outsideTopWalletWeek ? `; ${usd(g.outsideTopWalletWeek.usd)} of it (${pct(g.outsideTopWalletWeek.share)}) from one wallet` : ''}`,
       level: `Above ${usd(L.outsideWeekUsd)} a week, ${L.weeksInARow} weeks in a row`,
       status: g.outsideWeekUsd === null ? waiting('Too early to measure') : sustained ? reached : g.outsideWeekUsd >= L.outsideWeekUsd ? { share: 1, tone: 'mid', words: `Above it for ${weeksKnown.findIndex((w) => w < L.outsideWeekUsd) === -1 ? weeksKnown.length : weeksKnown.findIndex((w) => w < L.outsideWeekUsd)} of ${L.weeksInARow} weeks` } : toward(g.outsideWeekUsd / L.outsideWeekUsd),
     },
@@ -154,7 +175,7 @@ function signalsPanel(feed) {
       name: 'Outside share',
       what: 'Outside money as a share of all Gamma spending. The rest is subnets paying each other from their emissions.',
       value: pct(g.outsideShare),
-      detail: `of all Gamma spent so far${g.outsideShareWeek === null ? '' : `; ${pct(g.outsideShareWeek)} in the last 7 days`}.${g.emissionTopSubnet ? ` ${pct(g.emissionTopSubnet.share)} of the emission-funded spending went to ${label(g.emissionTopSubnet.netuid)}.` : ''}`,
+      detail: `of all Gamma spent so far${g.outsideShareWeek === null ? '' : `; ${pct(g.outsideShareWeek)} in the last 7 days`}.${g.outsideTopWallet && g.outsideTopWallet.outsideShareWithout !== null ? ` Without the largest outside wallet: ${pct(g.outsideTopWallet.outsideShareWithout)}.` : ''}${g.emissionTopSubnet ? ` ${pct(g.emissionTopSubnet.share)} of the emission-funded spending went to ${label(g.emissionTopSubnet.netuid)}.` : ''}`,
       level: `Above ${pct(L.outsideShare)}`,
       status: g.outsideShare === null ? waiting('Too early to measure') : g.outsideShare > L.outsideShare ? reached : toward(g.outsideShare / L.outsideShare),
     },
@@ -228,12 +249,15 @@ export function buildLlmsTxt(feed, baseUrl = '') {
     '- emissionSpentUsd / emissionShare: the part spent by owner wallets of other subnets that pay their emissions into this subnet\'s Gamma',
     '- payers: distinct owner wallets that spent',
     '- topWalletShare: share of the spending that came from the single largest wallet (high = one customer dominates)',
+    '- outsideTopWalletUsd / outsideTopWalletShare: outside money from the single largest outside wallet, and its share of the outside money',
+    '- demandSignals.outsideTopWallet: the largest outside wallet across all subnets (never named), its share of outside money, and the outside share without it',
     '- repeatPayerShare: share of payers whose spending rose on two or more separate days (high = customers come back)',
     '- read: a one-line plain summary of the pattern',
     '',
     '## Right now',
     `- Total: $${feed.totals.spentUsd.toLocaleString('en-US')} spent by ${feed.totals.payers} wallets across ${feed.totals.subnetsWithSpend} subnets`,
     ...(feed.totals.outsideSpentUsd === null ? [] : [`- Of that, $${feed.totals.outsideSpentUsd.toLocaleString('en-US')} was outside money and $${feed.totals.emissionSpentUsd.toLocaleString('en-US')} was paid by other subnets from their emissions`]),
+    ...(feed.demandSignals?.outsideTopWallet ? [`- The outside money includes ${topWalletWords(feed.demandSignals.outsideTopWallet)} (${pct(feed.demandSignals.outsideTopWallet.share)} of it). Outside share: ${pct(feed.demandSignals.outsideShare)}, or ${pct(feed.demandSignals.outsideTopWallet.outsideShareWithout)} without that wallet`] : []),
     ...top,
     '',
     '## Limits to state when quoting',
@@ -324,6 +348,7 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .findings li { margin:0 0 14px; max-width:72ch; line-height:1.5; }
   .findings li a { color:var(--ink); }
   .mixkey em { font-style:normal; white-space:nowrap; }
+  .mixnote { margin:-4px 0 14px; font-size:12.5px; line-height:1.4; color:#a3acb6; }
   .note { border:1px solid var(--line); border-left:3px solid var(--accent); background:var(--tint); padding:10px 14px; border-radius:0 10px 10px 0; margin:14px 0; max-width:none; font-size:14.5px; color:var(--soft); }
   .note small { font-size:inherit; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:0 1px 2px rgba(16,24,40,.04); }
@@ -766,7 +791,8 @@ export function buildFactsHtml(feed, hasReceipts) {
   const facts = [
     `Gamma spent on Bittensor subnet services since ${niceDate(feed.countingSince)}: ${usd(t.spentUsd)}, on ${t.subnetsWithSpend} of the ${t.subnetsAcceptingGamma} subnets that accept Gamma.`,
     t.outsideSpentUsd === null || t.outsideSpentUsd === undefined ? null : `Outside money: ${usd(t.outsideSpentUsd)} (${pct(t.spentUsd > 0 ? t.outsideSpentUsd / t.spentUsd : null)}). Paid by other subnets from their emissions: ${usd(t.emissionSpentUsd)}.`,
-    typeof g.outsideWeekUsd === 'number' ? `Outside money in the last 7 days: ${usd(g.outsideWeekUsd)}${typeof g.outsideShareWeek === 'number' ? `, ${pct(g.outsideShareWeek)} of that week's Gamma spending` : ''}.` : null,
+    g.outsideTopWallet ? `That outside money includes ${topWalletWords(g.outsideTopWallet)} (${pct(g.outsideTopWallet.share)} of it). Without that wallet, outside money is ${pct(g.outsideTopWallet.outsideShareWithout)} of all Gamma spending.` : null,
+    typeof g.outsideWeekUsd === 'number' ? `Outside money in the last 7 days: ${usd(g.outsideWeekUsd)}${typeof g.outsideShareWeek === 'number' ? `, ${pct(g.outsideShareWeek)} of that week's Gamma spending` : ''}${g.outsideTopWalletWeek ? `; ${usd(g.outsideTopWalletWeek.usd)} of it (${pct(g.outsideTopWalletWeek.share)}) from one wallet` : ''}.` : null,
     `Paying wallets: ${t.payersUpperBound ? 'at most ' : ''}${t.payers}. A paying wallet is not always one customer.`,
     top ? `Largest subnet by Gamma spending: SN${top.netuid}${top.name ? ` ${top.name}` : ''}, ${usd(top.spentUsd)} (${pct(top.shareOfAllSpend)} of all Gamma spending), of which ${usd(top.outsideSpentUsd)} was outside money.` : null,
     hasReceipts ? PURCHASES_SO_FAR : null,
@@ -842,6 +868,9 @@ ${footer('', hasReceipts)}
 `;
 }
 
+// Dated note on the method page: why the largest outside wallet is shown next to outside money.
+export const TOP_WALLET_NOTE = 'Added December 19, 2026: wherever outside money is shown, we also show how much of it came from the single largest outside wallet, and the outside share without that wallet. We added this after one payment moved the site-wide outside share from 41% to 55% in a single day. The levels in the Gamma demand signals did not change.';
+
 export function buildMethodHtml(hasReceipts, ownExcluded = false, ownWallets = []) {
   return `<!doctype html>
 <html lang="en">
@@ -894,6 +923,7 @@ ${topBar('method', '', hasReceipts)}
     <li>${esc(ownNote(ownExcluded))}</li>${ownWallets.length > 0 ? `
     <li>Our buyer wallet is public, so anyone can check our purchases on the chain: ${ownWallets.map((w) => `<code style="overflow-wrap:anywhere;display:inline-block;margin-top:6px">${esc(w)}</code>`).join(', ')}</li>` : ''}
     <li>${ownWallets.length > 0 ? 'No other wallet addresses are published, only totals.' : 'Wallet addresses are never published, only totals.'}</li>
+    <li>${esc(TOP_WALLET_NOTE)}</li>
   </ul>
   </section>
 
@@ -962,7 +992,8 @@ ${topBar('', '', hasReceipts)}
     <b class="big">${usd(t.spentUsd)}</b>
     ${sparkline(trend)}${t.outsideSpentUsd === null || !(t.spentUsd > 0) ? '' : `
     <div class="mix" aria-hidden="true"><i style="width:${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}%"></i><i style="flex:1"></i></div>
-    <div class="mixkey"><span><b>${usd(t.outsideSpentUsd)}</b>outside money, <em>${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}% of the total</em></span><span><b>${usd(t.emissionSpentUsd)}</b>paid by other subnets from their emissions</span></div>`}
+    <div class="mixkey"><span><b>${usd(t.outsideSpentUsd)}</b>outside money, <em>${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}% of the total</em></span><span><b>${usd(t.emissionSpentUsd)}</b>paid by other subnets from their emissions</span></div>${feed.demandSignals?.outsideTopWallet && feed.demandSignals.outsideTopWallet.outsideShareWithout !== null ? `
+    <p class="mixnote">That ${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}% includes ${esc(topWalletWords(feed.demandSignals.outsideTopWallet))}. Without that wallet, outside money is ${pct(feed.demandSignals.outsideTopWallet.outsideShareWithout)} of the total.</p>` : ''}`}
     <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
   </aside>
 </div></div>
@@ -991,7 +1022,7 @@ ${generalFindings(generalOnly(shown).slice(0, 3), { short: true })}` : `${genera
   <p class="note"><small>${esc(GAMMA_ONLY)}</small></p>
 
   <div class="tiles">
-${t.outsideSpentUsd === null ? `    <div class="tile"><b>${usd(t.spentUsd)}</b><small>spent since ${esc(niceDate(feed.countingSince))}</small></div>` : `    <div class="tile"><b>${usd(t.outsideSpentUsd)}</b><small>outside money spent since ${esc(niceDate(feed.countingSince))}</small></div>
+${t.outsideSpentUsd === null ? `    <div class="tile"><b>${usd(t.spentUsd)}</b><small>spent since ${esc(niceDate(feed.countingSince))}</small></div>` : `    <div class="tile"><b>${usd(t.outsideSpentUsd)}</b><small>outside money spent since ${esc(niceDate(feed.countingSince))}${feed.demandSignals?.outsideTopWallet ? `; ${pct(feed.demandSignals.outsideTopWallet.share)} of it from one wallet` : ''}</small></div>
     <div class="tile"><b>${usd(t.emissionSpentUsd)}</b><small>paid by other subnets from their emissions</small></div>`}
     <div class="tile"><b>${t.payers}${t.payersUpperBound ? '*' : ''}</b><small>paying wallets${t.payersUpperBound ? ', at most' : ''}</small></div>
     <div class="tile"><b>${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}</b><small>Gamma subnets with any spending</small></div>
@@ -1057,6 +1088,7 @@ export function buildSubnetHtml(feed, s, trend, receipts = []) {
   const facts = [
     `${usd(s.spentUsd)} has been spent on ${name} in Gamma since ${niceDate(feed.countingSince)}, which is ${s.spentUsd > 0 && s.shareOfAllSpend < 0.01 ? 'less than 1%' : pct(s.shareOfAllSpend)} of all Gamma spending on Bittensor.`,
     s.emissionShare === null || s.emissionShare === undefined ? null : s.emissionSpentUsd > 0 ? `${usd(s.emissionSpentUsd)} of that (${pct(s.emissionShare)}) was paid by other subnets from their own token emissions. ${usd(s.outsideSpentUsd)} was outside money.` : 'None of it was paid by other subnets from their emissions.',
+    s.outsideSpentUsd > 0 && s.outsideTopWalletShare !== null && s.outsideTopWalletShare !== undefined ? `The largest outside wallet paid ${usd(s.outsideTopWalletUsd)} of the outside money here (${pct(s.outsideTopWalletShare)}).` : null,
     `${s.payers}${s.payersUnconfirmed ? ' or fewer' : ''} wallets have paid.${s.topWalletShare !== null ? ` The largest one accounts for ${pct(s.topWalletShare)} of the spending.` : ''}`,
     s.repeatPayerShare !== null ? `${pct(s.repeatPayerShare)} of paying wallets spent on two or more separate days.` : null,
     began && began > feed.countingSince ? `Spending here started around ${niceDate(began)}, so these patterns rest on a short history.` : null,
