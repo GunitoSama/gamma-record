@@ -4,16 +4,17 @@
     "2026-12-09|The standard btcli cannot buy Gamma",
     "2026-12-09|Which btcli can buy Gamma",
     "2026-12-10|Engy",
-    "2026-12-17|Reliquary"
+    "2026-12-17|Reliquary",
+    "2026-12-19|Atlasbox"
   ],
   "subnetsWithSpend": [
     51,
+    53,
     64,
     24,
     80,
     28,
     75,
-    53,
     117,
     22,
     118,
