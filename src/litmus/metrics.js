@@ -128,15 +128,17 @@ export function demandSignals(snapshot, events = [], series = [], subnets = []) 
     let outside = 0n;
     let emission = 0n;
     const wallets = new Map();
+    const places = new Map(); // `${netuid}|${wallet}` -> outside money that wallet spent at that subnet
     for (const s of reading.spent) {
       const payer = ownerOf(s.netuid, s.hotkey);
       if ((fromEmissions.get(s.netuid) ?? none).has(payer)) emission += s.amount;
       else {
         outside += s.amount;
         wallets.set(payer, (wallets.get(payer) ?? 0n) + s.amount);
+        places.set(`${s.netuid}|${payer}`, (places.get(`${s.netuid}|${payer}`) ?? 0n) + s.amount);
       }
     }
-    return { ts: reading.ts, outside, emission, wallets };
+    return { ts: reading.ts, outside, emission, wallets, places };
   };
   const views = readings.map(view);
   const latest = views.at(-1);
@@ -165,6 +167,74 @@ export function demandSignals(snapshot, events = [], series = [], subnets = []) 
   }
   const week = weeks[0];
   const total = latest.outside + latest.emission;
+
+  // The single largest outside wallet in the last 7 days, read off the same straight line as the weekly totals.
+  // Shown next to the weekly figure so one large payment cannot pass for broad demand. Never names the wallet.
+  const placesAt = (ts) => {
+    if (ts < first.ts) return null;
+    const after = views.findIndex((v) => v.ts >= ts);
+    if (after <= 0) return new Map([...views[Math.max(after, 0)].places].map(([k, v]) => [k, gammaToUsd(v)]));
+    const a = views[after - 1];
+    const b = views[after];
+    const part = (ts - a.ts) / (b.ts - a.ts);
+    const out = new Map();
+    for (const key of new Set([...a.places.keys(), ...b.places.keys()])) {
+      const x = gammaToUsd(a.places.get(key) ?? 0n);
+      out.set(key, x + (gammaToUsd(b.places.get(key) ?? 0n) - x) * part);
+    }
+    return out;
+  };
+  let weekTop = null;
+  if (week) {
+    const end = placesAt(latest.ts);
+    const start = placesAt(latest.ts - 7 * DAY_MS);
+    const byWallet = new Map();
+    for (const [key, value] of end) {
+      const gain = value - (start.get(key) ?? 0);
+      if (gain <= 0) continue;
+      const [netuid, wallet] = [Number(key.slice(0, key.indexOf('|'))), key.slice(key.indexOf('|') + 1)];
+      const w = byWallet.get(wallet) ?? { usd: 0, places: new Map() };
+      w.usd += gain;
+      w.places.set(netuid, (w.places.get(netuid) ?? 0) + gain);
+      byWallet.set(wallet, w);
+    }
+    const top = [...byWallet.values()].sort((x, y) => y.usd - x.usd)[0];
+    if (top && week.outsideUsd > 0) {
+      const usd = Math.min(top.usd, week.outsideUsd);
+      const [netuid, there] = [...top.places].sort((x, y) => y[1] - x[1])[0];
+      const all = week.outsideUsd + week.emissionUsd;
+      weekTop = {
+        usd,
+        share: usd / week.outsideUsd,
+        netuid,
+        netuidShare: there / top.usd,
+        outsideShareWeekWithout: all - usd > 0 ? (week.outsideUsd - usd) / (all - usd) : null,
+      };
+    }
+  }
+
+  // The single largest outside wallet so far, and the outside share with and without it.
+  let top = null;
+  for (const [wallet, amount] of latest.wallets) if (!top || amount > top.amount) top = { wallet, amount };
+  let allTop = null;
+  if (top && latest.outside > 0n) {
+    const placesOfTop = [...latest.places].filter(([key]) => key.slice(key.indexOf('|') + 1) === top.wallet).map(([key, v]) => [Number(key.slice(0, key.indexOf('|'))), v]).sort((x, y) => (y[1] > x[1] ? 1 : y[1] < x[1] ? -1 : 0));
+    // The pair of readings between which most of this wallet's spending appeared.
+    let jump = null;
+    for (let i = 1; i < views.length; i += 1) {
+      const gain = (views[i].wallets.get(top.wallet) ?? 0n) - (views[i - 1].wallets.get(top.wallet) ?? 0n);
+      if (gain > 0n && (!jump || gain > jump.gain)) jump = { gain, from: views[i - 1].ts, to: views[i].ts };
+    }
+    allTop = {
+      usd: gammaToUsd(top.amount),
+      share: share(top.amount, latest.outside),
+      netuid: placesOfTop[0][0],
+      netuidShare: share(placesOfTop[0][1], top.amount),
+      outsideShareWithout: total - top.amount > 0n ? share(latest.outside - top.amount, total - top.amount) : null,
+      // Most of it appeared between these two readings (only when "most" is true: over half).
+      mostlyBetween: jump && jump.gain * 2n > top.amount ? { from: new Date(jump.from).toISOString(), to: new Date(jump.to).toISOString() } : null,
+    };
+  }
 
   // In how many separate weeks did each outside wallet's spending go up? Weeks are counted from the first reading.
   const activeWeeks = new Map();
@@ -195,6 +265,9 @@ export function demandSignals(snapshot, events = [], series = [], subnets = []) 
     outsideWeeksUsd: weeks.map((w) => (w ? w.outsideUsd : null)),
     outsideShare: total > 0n ? share(latest.outside, total) : null,
     outsideShareWeek: week && week.outsideUsd + week.emissionUsd > 0 ? week.outsideUsd / (week.outsideUsd + week.emissionUsd) : null,
+    // How much of the outside money came from the single largest outside wallet. Shown beside the totals; the levels do not use it.
+    outsideTopWallet: allTop,
+    outsideTopWalletWeek: weekTop,
     emissionTopSubnet: emissionTotal > 0 && emissionTop ? { netuid: emissionTop.netuid, share: emissionTop.emissionSpentUsd / emissionTotal } : null,
     returning: {
       measured,
@@ -259,6 +332,8 @@ export function computeMetrics(snapshot, events = [], series = []) {
       emissionSpentUsd: null,
       outsideSpentUsd: null,
       outsidePayers: null,
+      outsideTopWalletUsd: null,
+      outsideTopWalletShare: null,
       repeatPayers: null,
       repeatRate: null,
     };
@@ -310,13 +385,19 @@ export function computeMetrics(snapshot, events = [], series = []) {
       const subsidised = fromEmissions.get(netuid) ?? new Set();
       let emissionSpent = 0n;
       let outsidePayers = 0;
+      let outsideTop = 0n;
       for (const [payer, amount] of byPayer) {
         if (subsidised.has(payer)) emissionSpent += amount;
-        else outsidePayers += 1;
+        else {
+          outsidePayers += 1;
+          if (amount > outsideTop) outsideTop = amount;
+        }
       }
       m.emissionSpentUsd = gammaToUsd(emissionSpent);
       m.outsideSpentUsd = gammaToUsd(spent - emissionSpent);
       m.outsidePayers = outsidePayers;
+      m.outsideTopWalletUsd = gammaToUsd(outsideTop);
+      m.outsideTopWalletShare = share(outsideTop, spent - emissionSpent);
       m.emissionFundedSpendShare = share(emissionSpent, spent);
     }
 
