@@ -878,7 +878,16 @@ def atlas130():
         have = float((receipt["balance_at_service_before"]["body"] or {}).get("remaining_usd") or 0)
     except (TypeError, ValueError, AttributeError):
         pass
-    if have < 25.0:
+    # Gamma already in our deposit here (e.g. minted by an earlier run that could not spend it) is spent first, never minted twice.
+    dep = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", f"buyer/{HOTKEY}")
+    receipt["deposit_before"] = dep
+    try:
+        waiting = float((dep["body"] or {}).get("spendable_gamma") or 0)
+    except (TypeError, ValueError, AttributeError):
+        waiting = 0.0
+    if have < 25.0 and waiting >= 25.0:
+        receipt["spend"] = btcli("gamma", "spend", "--netuid", str(netuid), "--service-hotkey", SERVICE_HOTKEYS[netuid], "--amount-gamma", str(waiting), wallet=True)
+    elif have < 25.0:
         tao, quote = tao_for_usd(netuid, ATLAS_APPROVED_USD)
         receipt["quote"] = quote
         if not tao:
@@ -889,8 +898,10 @@ def atlas130():
         if receipt["mint"]["rc"] != 0:
             save(receipt, "sn130-mint-failed")
             sys.exit("Mint failed.")
-        receipt["deposit_after_mint"] = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", f"buyer/{HOTKEY}")
-        receipt["spend"] = btcli("gamma", "spend", "--netuid", str(netuid), "--service-hotkey", SERVICE_HOTKEYS[netuid], "--amount-gamma", "all", wallet=True)
+        receipt["deposit_after_mint"] = dep2 = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", f"buyer/{HOTKEY}")
+        amount = str((dep2["body"] or {}).get("spendable_gamma") or "") if isinstance(dep2["body"], dict) else ""
+        receipt["spend"] = btcli("gamma", "spend", "--netuid", str(netuid), "--service-hotkey", SERVICE_HOTKEYS[netuid], "--amount-gamma", amount or "25.3", wallet=True)
+    if have < 25.0:
         for wait in (30, 60, 90, 120, 180):
             time.sleep(wait)
             bal = btcli("service", "balance", *svc(netuid), wallet=True)
@@ -939,7 +950,7 @@ def atlas130():
                 receipt["running_after_secs"] = round(time.time() - t0)
                 break
     if ip:
-        check = "nproc; free -m | head -2; df -h / | tail -1; grep PRETTY_NAME /etc/os-release; lscpu | grep -E 'Model name|^CPU\(s\)|Hypervisor'; lsblk -d -o NAME,SIZE,ROTA,TYPE"
+        check = "nproc; free -m | head -2; df -h / | tail -1; grep PRETTY_NAME /etc/os-release; lscpu | grep -E 'Model name|^CPU\\(s\\)|Hypervisor'; lsblk -d -o NAME,SIZE,ROTA,TYPE"
         for attempt in range(20):
             proc = subprocess.run(["ssh", "-i", ATLAS_KEY, "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=/tmp/known_hosts",
                                    "-o", "ConnectTimeout=15", "-o", "BatchMode=yes", f"root@{ip}", check], capture_output=True, text=True, timeout=90)
