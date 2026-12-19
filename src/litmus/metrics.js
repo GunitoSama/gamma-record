@@ -282,6 +282,8 @@ export function demandSignals(snapshot, events = [], series = [], subnets = []) 
     },
     // Whether services that buy on behalf of AI agents are among the largest outside buyers. Judged by hand, not computed.
     agentBuyersSeen: false,
+    // Outside and emission-funded money so far at each reading, for the front-page chart.
+    daily: views.map((v) => ({ ts: v.ts, outsideUsd: gammaToUsd(v.outside), emissionUsd: gammaToUsd(v.emission) })),
   };
 }
 

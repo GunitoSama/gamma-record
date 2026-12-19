@@ -48,6 +48,14 @@ export function spendTrend(series) {
   return series.map((snap) => ({ date: day(snap.ts), spentUsd: Math.round(snap.spent.reduce((t, row) => t + gammaToUsd(row.amount), 0)) }));
 }
 
+// Adds outside money so far to each day of the trend, when the readings record the split.
+// The rest of each day's total was paid by other subnets from their emissions.
+export function withOutside(trend, signals) {
+  if (!signals?.daily?.length) return trend;
+  const byDay = new Map(signals.daily.map((d) => [day(d.ts), Math.round(d.outsideUsd)]));
+  return trend.map((p) => (byDay.has(p.date) ? { ...p, outsideSpentUsd: Math.min(byDay.get(p.date), p.spentUsd) } : p));
+}
+
 // Spent to date on one subnet at each daily reading.
 export function subnetTrend(series, netuid) {
   return series.map((snap) => ({ date: day(snap.ts), spentUsd: Math.round(snap.spent.filter((row) => row.netuid === netuid).reduce((t, row) => t + gammaToUsd(row.amount), 0)) }));
@@ -129,7 +137,7 @@ export function buildFeed(report, series = []) {
         read: s.read.text,
       })),
     demandSignals: feedSignals(report.signals),
-    trend: spendTrend(series),
+    trend: withOutside(spendTrend(series), report.signals),
   };
 }
 
@@ -158,9 +166,7 @@ function feedSignals(g) {
 
 export const SIGNALS_INTRO = 'Five things we watch to see whether Gamma spending is turning into demand from outside customers. Each level is our own judgment, not an industry standard. Subnet Ledger\'s author holds TAO, Bittensor\'s main token.';
 
-function signalsPanel(feed) {
-  const g = feed.demandSignals;
-  if (!g) return '';
+function signalRows(g) {
   const L = g.levels;
   // How far each signal is toward its level: a share from 0 to 1 shown as a bar, and a few plain words.
   // Colour follows the distance only: green once reached, yellow from halfway, orange before that, grey when there is nothing to measure yet.
@@ -214,6 +220,37 @@ function signalsPanel(feed) {
       status: g.agentBuyersSeen ? reached : waiting('Not yet seen'),
     },
   ];
+  // Short forms for the strip at the top of the front page.
+  rows[0].short = { value: g.outsideWeekUsd === null ? '—' : shortUsd(g.outsideWeekUsd), of: `last 7 days, level ${shortUsd(L.outsideWeekUsd)} a week` };
+  // Shown beside the share whenever it is known, so a single large payment cannot carry the number on its own.
+  const without = g.outsideTopWallet?.outsideShareWithout;
+  rows[1].short = { value: pct(g.outsideShare), of: Number.isFinite(without) ? `${pct(without)} without the largest wallet's ${shortUsd(g.outsideTopWallet.usd)}. Level ${pct(L.outsideShare)}` : `of all Gamma spent, level ${pct(L.outsideShare)}` };
+  rows[2].short = { value: g.returning.measured ? `${g.returning.wallets}${g.returning.upperBound ? '*' : ''}` : `Day ${Math.min(g.historyDays, L.repeatHistoryDays)}`, of: g.returning.measured ? `wallets, level ${L.repeatWallets}` : `of ${L.repeatHistoryDays} before we state a number` };
+  rows[3].short = { value: g.topBuyer.services === 0 ? '—' : `${g.topBuyer.above} of ${g.topBuyer.services}`, of: `big subnets have one wallet above ${pct(L.topBuyerShare)}; level none` };
+  rows[4].short = { value: g.agentBuyersSeen ? 'Seen' : 'Not yet', of: 'agents among the largest buyers' };
+  if (!g.returning.measured) rows[2].short.words = 'Too early to measure';
+  return rows;
+}
+
+// The five signals in one row under the page head, linking to the full panel further down.
+function signalsStrip(feed) {
+  const g = feed.demandSignals;
+  if (!g) return '';
+  const rows = signalRows(g);
+  const hit = rows.filter((r) => r.status.tone === 'ok').length;
+  return `
+<div class="strip"><div class="wrap">
+  <div class="striphead"><b>Is Gamma spending turning into outside demand? ${hit} of ${rows.length} levels reached.</b><span>The levels are our own judgment. The author holds TAO. <a href="#signals">All five signals, explained</a></span></div>
+  <ol class="cells">
+    ${rows.map((r) => `<li><span class="cname">${esc(r.name)}</span><b>${esc(r.short.value)}</b><small>${esc(r.short.of)}</small>${r.status.share === null ? '<span class="meter none" aria-hidden="true"></span>' : `<span class="meter ${r.status.tone}" aria-hidden="true"><i style="width:${Math.max(2, Math.round(r.status.share * 100))}%"></i></span>`}<span class="state ${r.status.tone}">${esc(r.short.words ?? r.status.words)}</span></li>`).join('\n    ')}
+  </ol>
+</div></div>`;
+}
+
+function signalsPanel(feed) {
+  const g = feed.demandSignals;
+  if (!g) return '';
+  const rows = signalRows(g);
   return `
   <section>
   <h2 id="signals">Gamma demand signals</h2>
@@ -337,14 +374,34 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .herocard { background:rgba(20,26,33,.55); border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:20px 22px 16px; backdrop-filter: blur(4px); box-shadow:0 20px 50px -20px rgba(0,0,0,.5); }
   .herocard .lab { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#9aa3ad; font-weight:600; }
   .herocard .big { display:block; font-size:44px; font-weight:680; letter-spacing:-.025em; line-height:1.15; font-variant-numeric:tabular-nums; color:#fff; margin:4px 0 10px; }
-  .herocard svg { display:block; width:100%; height:52px; overflow:visible; margin-bottom:14px; }
-  .herocard .sfill { fill:#35c9a5; opacity:.16; } .herocard .sline { fill:none; stroke:#35c9a5; stroke-width:2; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+  .spark { position:relative; height:112px; margin:6px 0 0; border-bottom:1px solid rgba(255,255,255,.22); background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)) 0 0/100% 1px no-repeat, linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)) 0 50%/100% 1px no-repeat; }
+  .spark svg { display:block; width:100%; height:100%; overflow:visible; }
+  .spark .sout { fill:#35c9a5; opacity:.30; } .spark .semit { fill:#8592a1; opacity:.22; }
+  .spark .sline { fill:none; stroke:#35c9a5; stroke-width:1.75; vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round; }
+  .spark .sline2 { fill:none; stroke:#aab4bf; stroke-width:1.5; vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round; }
+  .spark .sdot { position:absolute; right:-4px; width:8px; height:8px; margin-top:-4px; border-radius:50%; background:#eef1f4; }
+  .sgrid { position:absolute; inset:0; pointer-events:none; } .sgrid span { position:absolute; left:0; font-size:11px; color:#7f8995; font-variant-numeric:tabular-nums; transform:translateY(3px); }
+  .sgrid span + span { top:50%; }
+  .saxis { display:flex; justify-content:space-between; font-size:11.5px; color:#7f8995; padding-top:6px; margin-bottom:12px; }
   .mix { display:flex; height:8px; border-radius:99px; overflow:hidden; background:rgba(255,255,255,.1); gap:2px; }
   .mix i { display:block; background:#35c9a5; } .mix i + i { background:#6b7684; }
   .mixkey { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:10px 0 14px; font-size:13px; color:#a3acb6; line-height:1.35; }
   .mixkey b { display:block; color:#eef1f4; font-size:16px; font-variant-numeric:tabular-nums; }
   .mixkey span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:2px; background:#35c9a5; margin-right:6px; }
-  .mixkey span + span::before { background:#6b7684; }
+  .mixkey span + span::before { background:#8592a1; }
+  /* demand signals strip under the page head */
+  .strip { background:var(--band2); color:#eef1f4; border-bottom:1px solid rgba(255,255,255,.06); }
+  .strip .wrap { padding-top:18px; padding-bottom:20px; }
+  .striphead { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 20px; margin-bottom:14px; }
+  .striphead b { font-size:15.5px; font-weight:650; }
+  .striphead span { font-size:13px; color:#9aa3ad; } .striphead a { color:#35c9a5; }
+  .cells { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:1px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.08); border-radius:12px; overflow:hidden; }
+  .cells li { margin:0; max-width:none; background:#202833; padding:13px 15px 12px; display:flex; flex-direction:column; --line:rgba(255,255,255,.1); --ink:#eef1f4; --faint:#7f8995; --accent:#35c9a5; --mid:#e2bf4d; --low:#e2925a; }
+  .cells .cname { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:#9aa3ad; font-weight:600; }
+  .cells b { font-size:22px; font-weight:680; letter-spacing:-.015em; font-variant-numeric:tabular-nums; margin-top:4px; }
+  .cells small { font-size:12.5px; line-height:1.4; color:#a3acb6; margin:2px 0 9px; flex:1; }
+  .cells .meter { margin:0 0 7px; max-width:none; height:5px; }
+  .cells .state { font-size:12.5px; white-space:normal; }
   .herocard .stamp { display:block; padding-top:12px; border-top:1px solid rgba(255,255,255,.08); }
 
   /* sections */
@@ -458,6 +515,8 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   footer .links a { color:#cfd5dc; text-decoration:none; } footer .links a:hover { color:#fff; text-decoration:underline; }
   footer .links b { grid-column:1/-1; font-size:11.5px; letter-spacing:.08em; text-transform:uppercase; color:#7f8995; font-weight:600; margin-bottom:4px; }
 
+  @media (max-width: 1100px) { .cells { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+  @media (max-width: 640px) { .cells { grid-template-columns:1fr 1fr; } .cells li:last-child { grid-column:1/-1; } }
   @media (max-width: 900px) {
     .hero .wrap { grid-template-columns:1fr; gap:32px; padding-top:44px; padding-bottom:40px; }
     h1 { font-size:40px; }
@@ -655,12 +714,25 @@ export function niceTop(value) {
 const shortUsd = (n) => (n >= 1e6 ? `$${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `$${+(n / 1000).toFixed(1)}K` : `$${+n.toFixed(n < 10 ? 2 : 0)}`);
 const shortDate = (iso) => niceDate(iso).split(',')[0];
 
-// The same running total as a small line with no scale, for the top of the front page.
+// The same running total as a small chart for the top of the front page: outside money at the bottom, spending paid
+// by other subnets from their emissions stacked above it. Straight lines join the daily readings; nothing is smoothed.
 function sparkline(trend) {
   if (trend.length < 2) return '';
-  const top = Math.max(1, ...trend.map((p) => p.spentUsd));
-  const pts = trend.map((p, i) => `${+((i / (trend.length - 1)) * 100).toFixed(2)},${+(100 - (p.spentUsd / top) * 94).toFixed(2)}`).join(' ');
-  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon class="sfill" points="0,100 ${pts} 100,100"/><polyline class="sline" points="${pts}"/></svg>`;
+  const top = niceTop(Math.max(1, ...trend.map((p) => p.spentUsd)));
+  const x = (i) => +((i / (trend.length - 1)) * 100).toFixed(2);
+  const y = (v) => +(100 - (v / top) * 100).toFixed(2);
+  const pts = (key) => trend.map((p, i) => `${x(i)},${y(key(p))}`).join(' ');
+  const total = pts((p) => p.spentUsd);
+  const split = trend.every((p) => Number.isFinite(p.outsideSpentUsd));
+  const outside = split ? pts((p) => p.outsideSpentUsd) : '';
+  const back = (line) => line.split(' ').reverse().join(' ');
+  const last = trend.at(-1);
+  return `<div class="spark">
+    <span class="sgrid" aria-hidden="true"><span>${shortUsd(top)}</span><span>${shortUsd(top / 2)}</span></span>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Gamma spent to date, one point per day, from ${esc(niceDate(trend[0].date))} to ${esc(niceDate(last.date))}${split ? ', split into outside money and spending paid from emissions' : ''}">${split ? `<polygon class="semit" points="${total} ${back(outside)}"/><polygon class="sout" points="0,100 ${outside} 100,100"/><polyline class="sline2" points="${total}"/><polyline class="sline" points="${outside}"/>` : `<polygon class="sout" points="0,100 ${total} 100,100"/><polyline class="sline" points="${total}"/>`}</svg>
+    <span class="sdot" style="top:${y(last.spentUsd)}%" aria-hidden="true"></span>
+  </div>
+  <div class="saxis"><span>${esc(shortDate(trend[0].date))}</span><span>${esc(shortDate(last.date))}</span></div>`;
 }
 
 // A line chart of a running total, one point per day, with a money scale on the left and dates underneath.
@@ -995,18 +1067,17 @@ ${topBar('', '', hasReceipts)}
     <span class="eyebrow">Independent · self-funded · updated daily</span>
     <h1>An independent buyer's record of Bittensor</h1>
     <p class="lede">Subnet Ledger buys subnet services at list price with its own funds and publishes what was charged, what was delivered and what failed.</p>
-    <p class="soft">Alongside that, a daily record of who pays for subnet services in Gamma, read from the public chain. No sponsors. No stake in any subnet. <a href="method.html">How this is done</a>.</p>
+    <p class="soft">Alongside that, a daily record of who pays for subnet services in Gamma, read from the public chain. No sponsors. No stake in any subnet; the author holds TAO, Bittensor's main token. <a href="method.html">How this is done</a>.</p>
   </div>
   <aside class="herocard">
     <span class="lab">Gamma spent since ${esc(niceDate(feed.countingSince))}</span>
     <b class="big">${usd(t.spentUsd)}</b>
     ${sparkline(trend)}${t.outsideSpentUsd === null || !(t.spentUsd > 0) ? '' : `
-    <div class="mix" aria-hidden="true"><i style="width:${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}%"></i><i style="flex:1"></i></div>
     <div class="mixkey"><span><b>${usd(t.outsideSpentUsd)}</b>outside money, <em>${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}% of the total</em></span><span><b>${usd(t.emissionSpentUsd)}</b>paid by other subnets from their emissions</span></div>${feed.demandSignals?.outsideTopWallet && feed.demandSignals.outsideTopWallet.outsideShareWithout !== null ? `
     <p class="mixnote">That ${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}% includes ${esc(topWalletWords(feed.demandSignals.outsideTopWallet))}. Without that wallet, outside money is ${pct(feed.demandSignals.outsideTopWallet.outsideShareWithout)} of the total.</p>` : ''}`}
     <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
   </aside>
-</div></div>
+</div></div>${signalsStrip(feed)}
 <main>
 ${hasReceipts ? `
   <section>
@@ -1020,8 +1091,7 @@ ${purchaseOnly(shown).length > 0 ? `
       </tbody>
     </table>
   </div>
-  <p class="more"><a href="purchases.html">All ${purchaseOnly(shown).length} purchase${purchaseOnly(shown).length === 1 ? '' : 's'}, with full details</a></p>
-${generalFindings(generalOnly(shown).slice(0, 3), { short: true })}` : `${generalFindings(generalOnly(shown).slice(0, 3))}
+  <p class="more"><a href="purchases.html">All ${purchaseOnly(shown).length} purchase${purchaseOnly(shown).length === 1 ? '' : 's'}, with full details</a></p>` : `${generalFindings(generalOnly(shown).slice(0, 3))}
   <p class="more"><a href="purchases.html">Purchases</a></p>`}
   </section>
 ` : `
@@ -1074,7 +1144,11 @@ ${small.length > 0 ? `  <p class="more"><small>${small.length} more subnet${smal
   </dl>
   <p><small>The limits of these numbers, and how outside money is told apart from emissions, are on the <a href="method.html">method page</a>.</small></p>
   </section>
-
+${purchaseOnly(shown).length > 0 && generalOnly(shown).length > 0 ? `
+  <section>
+${generalFindings(generalOnly(shown).slice(0, 3), { short: true })}
+  </section>
+` : ''}
   <section>
   <h2>For programs and AI agents</h2>
   <div class="feeds panel">
