@@ -78,18 +78,21 @@ function weekly(feed, today) {
   // When one wallet is a large part of the outside money, the share is never shown without saying so.
   const without = feed.demandSignals?.outsideTopWallet?.outsideShareWithout;
   const caveat = outside !== null && typeof without === 'number' && outside - without >= 0.05 ? without : null;
+  // The same for the week's total: when one wallet is a fifth or more of it, the post says how much.
+  const weekTop = feed.demandSignals?.outsideTopWalletWeek?.usd;
+  const oneWallet = typeof weekTop === 'number' && week > 0 && weekTop / week >= 0.2 ? Math.min(weekTop, week) : null;
   return {
     kind: 'weekly',
     eyebrow: `The week in Gamma · read from the chain · ${longDate(today)}`,
     headline: [`${usd(week)} was spent on Bittensor services with Gamma`, `in the past 7 days.`],
     accent: usd(week),
     tiles: [
-      { heading: `Past 7 days · to ${shortDate(last.date)}`, rows: [['Spent', usd(week)], ['Average per day', usd(week / 7)], ['Running total since ' + shortDate(feed.countingSince), usd(last.spentUsd)]], big: { label: 'Spent this week', value: usd(week), tone: 'good' } },
+      { heading: `Past 7 days · to ${shortDate(last.date)}`, rows: [['Spent', usd(week)], oneWallet !== null ? ['Of that, from the one largest wallet', usd(oneWallet)] : ['Average per day', usd(week / 7)], ['Running total since ' + shortDate(feed.countingSince), usd(last.spentUsd)]], big: { label: 'Spent this week', value: usd(week), tone: 'good' } },
       outside !== null
         ? { heading: 'Where the money came from · all time', rows: [['Outside money', usd(t.outsideSpentUsd)], ['Paid by other subnets from emissions', usd(t.emissionSpentUsd)], caveat !== null ? ['Outside share without the largest wallet', pct(caveat)] : ['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`]], big: { label: 'Outside money share', value: pct(outside), tone: 'plain' } }
         : { heading: 'Overall', rows: [['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`], ['Largest subnet', nameSn(top)], ['Bought but not yet spent', usd(t.unspentUsd)]], big: { label: `${name(top)} share overall`, value: pct(top.shareOfAllSpend), tone: 'plain' } },
     ],
-    text: `${usd(week)} was spent on Bittensor services with Gamma in the past 7 days, about ${usd(week / 7)} a day.${outside !== null ? ` Of everything spent since ${shortDate(feed.countingSince)}, ${pct(outside)} was outside money${caveat !== null ? ` (${pct(caveat)} without the one largest wallet)` : ''}; the rest was paid by other subnets from their own emissions.` : ''}`,
+    text: `${usd(week)} was spent on Bittensor services with Gamma in the past 7 days, ${oneWallet !== null ? `${usd(oneWallet)} of it from one wallet` : `about ${usd(week / 7)} a day`}.${outside !== null ? ` Of everything spent since ${shortDate(feed.countingSince)}, ${pct(outside)} was outside money${caveat !== null ? ` (${pct(caveat)} without the one largest wallet)` : ''}; the rest was paid by other subnets from their own emissions.` : ''}`,
     reply: REPLY_CHAIN,
   };
 }
@@ -125,6 +128,13 @@ function recordDay(feed, today) {
   const last = days.at(-1);
   if (last.spent <= 0 || days.slice(0, -1).some((d) => d.spent >= last.spent)) return null;
   const prevBest = days.slice(0, -1).reduce((a, d) => (d.spent > a.spent ? d : a));
+  // One wallet must not make a record. When most of the largest outside wallet's spending appeared in this day,
+  // the day only counts as a record if it still is one with that wallet's whole total taken out, and the post says so.
+  const top = feed.demandSignals?.outsideTopWallet;
+  const jump = top?.mostlyBetween;
+  const inThisDay = jump && jump.from.slice(0, 10) <= last.date && jump.to.slice(0, 10) >= trend.at(-2).date;
+  const without = inThisDay ? last.spent - top.usd : null;
+  if (without !== null && without <= prevBest.spent) return null;
   const week = trend.length >= 8 ? trend.at(-1).spentUsd - trend.at(-8).spentUsd : null;
   const t = feed.totals;
   return {
@@ -133,10 +143,10 @@ function recordDay(feed, today) {
     headline: [`${usd(last.spent)} was spent on Bittensor services with Gamma in one day,`, `the most since the count began.`],
     accent: usd(last.spent),
     tiles: [
-      { heading: `Past day · to ${shortDate(last.date)}`, rows: [['Spent', usd(last.spent)], ['Previous best · ' + shortDate(prevBest.date), usd(prevBest.spent)], ['Running total since ' + shortDate(feed.countingSince), usd(t.spentUsd)]], big: { label: 'Spent in one day', value: usd(last.spent), tone: 'good' } },
+      { heading: `Past day · to ${shortDate(last.date)}`, rows: [['Spent', usd(last.spent)], without !== null ? ['Without the one largest wallet', usd(without)] : null, ['Previous best · ' + shortDate(prevBest.date), usd(prevBest.spent)], ['Running total since ' + shortDate(feed.countingSince), usd(t.spentUsd)]].filter(Boolean), big: { label: 'Spent in one day', value: usd(last.spent), tone: 'good' } },
       { heading: week !== null ? 'Past 7 days' : 'Across Bittensor', rows: week !== null ? [['Spent', usd(week)], ['Average per day', usd(week / 7)], ['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`]] : [['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`], ['Paying wallets', `${t.payersUpperBound ? 'up to ' : ''}${t.payers}`], ['Bought but not yet spent', usd(t.unspentUsd)]], big: week !== null ? { label: 'Spent in the past 7 days', value: usd(week), tone: 'plain' } : { label: 'Subnets with any sale', value: `${t.subnetsWithSpend}`, tone: 'plain' } },
     ],
-    text: `${usd(last.spent)} was spent on Bittensor services with Gamma in the past day, the most in one day since the count began on ${shortDate(feed.countingSince)}. The previous best was ${usd(prevBest.spent)} on ${shortDate(prevBest.date)}.`,
+    text: `${usd(last.spent)} was spent on Bittensor services with Gamma in the past day, the most in one day since the count began on ${shortDate(feed.countingSince)}. The previous best was ${usd(prevBest.spent)} on ${shortDate(prevBest.date)}.${without !== null ? ` Without the one largest wallet the day was ${usd(without)}.` : ''}`,
     reply: '',
   };
 }
