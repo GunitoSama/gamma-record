@@ -257,7 +257,7 @@ test('a one-off post can carry an image and be a reply', async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-import { composeCard, nextState } from '../src/x/card.js';
+import { composeCard, composeCards, nextState } from '../src/x/card.js';
 import { cardHtml } from '../src/x/render.js';
 import { postCard } from '../src/x/cli.js';
 
@@ -457,4 +457,42 @@ test('the account watch reads only newer posts, marks the ones on our topics and
   assert.equal(calls[1].searchParams.get('start_time'), null);
   assert.match(unlockForReader(readFileSync(`${dir}/watch.enc`, 'utf8'), privateKey), /No new posts/);
   rmSync(dir, { recursive: true, force: true });
+});
+
+test('without a preview, a post that names a team is held and the next post that names none goes out', () => {
+  const monday = new Date(Date.UTC(2026, 11, 14, 6, 20));
+  const tuesday = new Date(Date.UTC(2026, 11, 15, 6, 20));
+  const seen = [51, 80, 24];
+  // A named purchase is held; the general finding behind it goes out.
+  const a = composeCards(richFeed, tuesday, { receipts, state: { subnetsWithSpend: seen } });
+  assert.equal(a.held.receipt, '2026-12-09|Chutes');
+  assert.equal(a.post.receipt, '2026-12-11|Small buys lose more');
+  assert.deepEqual(nextState(richFeed, nextState(richFeed, {}, a.held), a.post).postedReceipts, ['2026-12-09|Chutes', '2026-12-11|Small buys lose more']);
+  // On a Monday the week still goes out when a named purchase is held.
+  const b = composeCards(richFeed, monday, { receipts, state: { postedReceipts: ['2026-12-11|Small buys lose more'], subnetsWithSpend: seen } });
+  assert.equal(b.held.kind, 'purchase');
+  assert.equal(b.post.kind, 'weekly');
+  // A first sale names a team: held, and nothing else goes out on an ordinary day.
+  const done = ['2026-12-11|Small buys lose more', '2026-12-09|Chutes'];
+  const c = composeCards(richFeed, tuesday, { receipts, state: { postedReceipts: done, subnetsWithSpend: [51, 24] } });
+  assert.equal(c.held.kind, 'first-sale');
+  assert.equal(c.post, null);
+  // The week and a finding that names no team are never held.
+  const d = composeCards(richFeed, monday, { receipts, state: { postedReceipts: done, subnetsWithSpend: seen } });
+  assert.equal(d.held, null);
+  assert.equal(d.post.kind, 'weekly');
+  const e = composeCards(richFeed, tuesday, { receipts, state: { postedReceipts: ['2026-12-09|Chutes'], subnetsWithSpend: seen } });
+  assert.equal(e.held, null);
+  assert.equal(e.post.kind, 'purchase');
+});
+
+test('the weekly post never shows the outside share without the largest-wallet caveat when one wallet is a large part of it', () => {
+  const monday = new Date(Date.UTC(2026, 11, 14, 6, 20));
+  const done = { postedReceipts: ['2026-12-11|Small buys lose more', '2026-12-09|Chutes'], subnetsWithSpend: [51, 80, 24] };
+  const skewed = { ...richFeed, demandSignals: { outsideTopWallet: { outsideShareWithout: 0.2 } } };
+  const card = composeCard(skewed, monday, { receipts, state: done });
+  assert.match(card.text, /35% was outside money \(20% without the one largest wallet\)/);
+  assert.ok(card.text.length <= 280);
+  assert.deepEqual(card.tiles[1].rows[2], ['Outside share without the largest wallet', '20%']);
+  assert.doesNotMatch(composeCard(richFeed, monday, { receipts, state: done }).text, /largest wallet/);
 });
