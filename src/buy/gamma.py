@@ -941,7 +941,7 @@ def atlas130():
             status = (b or {}).get("status") if isinstance(b, dict) else None
             ip = None
             if isinstance(b, dict):
-                ip = b.get("ipv4") or b.get("ip") or b.get("ip_address") or b.get("public_ip") or b.get("host")
+                ip = b.get("ssh_host") or b.get("ipv4") or b.get("ip") or b.get("ip_address") or b.get("public_ip") or b.get("host")
             receipt.setdefault("status_checks", []).append({"after_secs": round(time.time() - t0), "status": status, "ip": ip})
             receipt["server_last"] = got
             if status in ("cancelled", "closed", "failed", "error"):
@@ -967,6 +967,38 @@ def atlas130():
     print(receipt.get("ssh_check", receipt.get("ssh_last_error", "")))
 
 
+def atlas130check():
+    """Read our Atlasbox server and log in once (no purchase). Records CPUs, memory, disk and OS against the listing."""
+    netuid = 130
+    receipt = {"kind": "server check (no purchase)", "service": "Atlasbox", "netuid": netuid, "at": now()}
+    listed = btcli("service", "call", *svc(netuid), "list-servers", wallet=True)
+    receipt["servers"] = listed
+    b = listed.get("body") if isinstance(listed.get("body"), dict) else {}
+    items = b.get("body", []) if isinstance(b, dict) else []
+    srv = items[0] if isinstance(items, list) and items else {}
+    receipt["server"] = srv
+    host, port, user = srv.get("ssh_host"), srv.get("ssh_port") or 22, srv.get("ssh_user") or "root"
+    if not host or not os.path.exists(ATLAS_KEY):
+        receipt["stopped"] = "no ssh host yet" if not host else "ssh key missing from the wallet"
+        save(receipt, "sn130-check")
+        return
+    check = ("nproc; free -m | head -2; df -h / | tail -1; grep PRETTY_NAME /etc/os-release; "
+             "lscpu | grep -E 'Model name|^CPU[(]s[)]|Hypervisor|Virtualization'; lsblk -d -o NAME,SIZE,ROTA,TYPE; uptime -s; "
+             "curl -s -m 20 -o /dev/null -w 'download %{speed_download} B/s\\n' https://speed.hetzner.de/100MB.bin || true")
+    for attempt in range(6):
+        t = time.time()
+        proc = subprocess.run(["ssh", "-i", ATLAS_KEY, "-p", str(port), "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=/tmp/known_hosts",
+                               "-o", "ConnectTimeout=20", "-o", "BatchMode=yes", f"{user}@{host}", check], capture_output=True, text=True, timeout=120)
+        receipt.setdefault("ssh_attempts", []).append({"at": now(), "rc": proc.returncode, "secs": round(time.time() - t, 1), "stderr": proc.stderr[-400:]})
+        if proc.returncode == 0:
+            receipt["ssh_check"] = proc.stdout[-3000:]
+            break
+        time.sleep(20)
+    receipt["balance"] = btcli("service", "balance", *svc(netuid), wallet=True)
+    save(receipt, "sn130-check")
+    print(receipt.get("ssh_check") or json.dumps(receipt["ssh_attempts"])[-800:])
+
+
 def ensure_hotkey():
     if HOTKEY == "spend":
         return
@@ -986,6 +1018,9 @@ if __name__ == "__main__":
         HOTKEY = sys.argv.pop(1)[3:]
         WALLET[3] = HOTKEY
         ensure_hotkey()
+    if len(sys.argv) == 2 and sys.argv[1] == "atlas130check":
+        atlas130check()
+        sys.exit(0)
     if len(sys.argv) == 2 and sys.argv[1] == "atlas130":
         atlas130()
         sys.exit(0)
