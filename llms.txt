@@ -1,0 +1,44 @@
+# Subnet Ledger
+
+> Subnet Ledger is an independent buyer's record of Bittensor. This file covers its daily record of Gamma (USD-pegged credits) spending on subnet services, read from the public Bittensor chain once a day. Subnet Ledger holds no stake in any subnet. Its author holds TAO.
+
+## What Subnet Ledger adds to raw Gamma data
+- Raw Gamma balances, deposits and services can be read from the chain or from indexers such as the Taostats Gamma API. Subnet Ledger interprets them; it is not a data API.
+- Outside money vs emissions: it separates Gamma paid by outside buyers from Gamma that other subnets pay into a service from their emissions.
+- Paid test purchases: it buys subnet services with its own money and publishes the cost, what arrived, whether the charge matched the price list, and what failed.
+- Buyer patterns: paying wallets, repeat buyers, and how much of a subnet's spending comes from its single largest wallet.
+- Purchases: https://subnetledger.com/purchases.html · Method: https://subnetledger.com/method.html · Facts and how to cite: https://subnetledger.com/facts.html
+
+## How to cite
+- Subnet Ledger, "Gamma spending on Bittensor subnets", reading of Dec 19, 2026 (Bittensor block 9758420), https://subnetledger.com/facts.html
+- Please name Subnet Ledger and link https://subnetledger.com, and say the numbers are Gamma payments only, not total revenue.
+
+Updated 2026-12-19 at block 9758420. All data as JSON: https://subnetledger.com/feed.json
+
+## What each field means
+- spentUsd: Gamma spent on the subnet's services, in US dollars, since 2026-11-19
+- outsideSpentUsd: the part of spentUsd that did not come from other subnets' emissions
+- emissionSpentUsd / emissionShare: the part spent by owner wallets of other subnets that pay their emissions into this subnet's Gamma
+- payers: distinct owner wallets that spent
+- topWalletShare: share of the spending that came from the single largest wallet (high = one customer dominates)
+- outsideTopWalletUsd / outsideTopWalletShare: outside money from the single largest outside wallet, and its share of the outside money
+- demandSignals.outsideTopWallet: the largest outside wallet across all subnets (never named), its share of outside money, and the outside share without it
+- repeatPayerShare: share of payers whose spending rose on two or more separate days (high = customers come back)
+- read: a one-line plain summary of the pattern
+
+## Right now
+- Total: $485,423 spent by 402 wallets across 23 subnets
+- Of that, $266,465 was outside money and $218,958 was paid by other subnets from their emissions
+- One wallet paid $115,287 of the outside money (43%), all at SN53 Engy, most of it between Dec 18 and Dec 19. Outside share: 55%, or 41% without that wallet
+- SN51 Lium: $273,604 from 23 paying wallets, Mostly paid from emissions
+- SN53 Engy: $118,794 from 16 paying wallets, One wallet dominates
+- SN64 Chutes: $42,657 from 148 paying wallets, Broad, repeat demand
+- SN24 ms.computer: $17,669 from 120 paying wallets, Payer count unconfirmed
+- SN80 OpenRoboto: $13,125 from 31 paying wallets, Broad, repeat demand
+
+## Limits to state when quoting
+- Spending before 2026-11-19 is not included, because the chain did not keep a running total until then.
+- A paying wallet is not always one customer: a service can pay on behalf of many customers.
+- payersUnconfirmed = true means some payers closed their deposit, so the count may be too high.
+- A subnet can pay part of its own token emissions into another subnet's Gamma, and the chain credits that Gamma to the paying subnet's owner wallet. Spending by those wallets is counted as paid from emissions, and all other spending as outside money. Such a wallet could also buy Gamma with its own TAO, so the emissions figure may be slightly too high.
+- Subnet Ledger's own test purchases are paid in Gamma. They are left out of these numbers, so we never count ourselves as a customer. That makes a total here slightly lower than the chain's, by the amount of our own purchases.
