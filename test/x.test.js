@@ -496,3 +496,30 @@ test('the weekly post never shows the outside share without the largest-wallet c
   assert.deepEqual(card.tiles[1].rows[2], ['Outside share without the largest wallet', '20%']);
   assert.doesNotMatch(composeCard(richFeed, monday, { receipts, state: done }).text, /largest wallet/);
 });
+
+test('one wallet cannot make a record day, and a week it dominates says how much came from it', () => {
+  const tuesday = new Date(Date.UTC(2026, 11, 15, 6, 20));
+  const monday = new Date(Date.UTC(2026, 11, 14, 6, 20));
+  const done = { postedReceipts: ['2026-12-11|Small buys lose more', '2026-12-09|Chutes'], subnetsWithSpend: [51, 80, 24] };
+  const trend = richFeed.trend.map((d, i) => (i === 9 ? { ...d, spentUsd: d.spentUsd + 120000 } : d)); // last day: $125,000, earlier days $5,000
+  const jump = { from: '2026-12-09T06:17:00.000Z', to: '2026-12-10T06:17:00.000Z' };
+  // Without the wallet's $121,000 the day is $4,000: not a record, so nothing is posted.
+  const skewed = { ...richFeed, trend, demandSignals: { outsideTopWallet: { usd: 121000, outsideShareWithout: 0.2, mostlyBetween: jump }, outsideTopWalletWeek: { usd: 121000 } } };
+  assert.equal(composeCard(skewed, tuesday, { receipts, state: done }), null);
+  // Still a record without it ($125,000 - $50,000): posted, with the figure without the wallet.
+  const still = composeCard({ ...skewed, demandSignals: { outsideTopWallet: { usd: 50000, mostlyBetween: jump } } }, tuesday, { receipts, state: done });
+  assert.equal(still.kind, 'record-day');
+  assert.match(still.text, /Without the one largest wallet the day was \$75,000\./);
+  assert.deepEqual(still.tiles[0].rows[1], ['Without the one largest wallet', '$75,000']);
+  assert.ok(still.text.length <= 280);
+  // The wallet's spending came on an earlier day: the record stands as before.
+  const earlier = composeCard({ ...skewed, demandSignals: { outsideTopWallet: { usd: 121000, mostlyBetween: { from: '2026-12-03T06:17:00.000Z', to: '2026-12-04T06:17:00.000Z' } } } }, tuesday, { receipts, state: done });
+  assert.equal(earlier.kind, 'record-day');
+  assert.doesNotMatch(earlier.text, /largest wallet/);
+  // The week: $155,000, of which $121,000 from one wallet.
+  const week = composeCard(skewed, monday, { receipts, state: done });
+  assert.equal(week.kind, 'weekly');
+  assert.match(week.text, /^\$155,000 was spent on Bittensor services with Gamma in the past 7 days, \$121,000 of it from one wallet\./);
+  assert.deepEqual(week.tiles[0].rows[1], ['Of that, from the one largest wallet', '$121,000']);
+  assert.ok(week.text.length <= 280, `${week.text.length} characters`);
+});
