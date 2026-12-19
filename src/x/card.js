@@ -75,6 +75,9 @@ function weekly(feed, today) {
   const t = feed.totals;
   const top = feed.subnets[0];
   const outside = t.outsideSpentUsd !== null && t.outsideSpentUsd !== undefined ? t.outsideSpentUsd / t.spentUsd : null;
+  // When one wallet is a large part of the outside money, the share is never shown without saying so.
+  const without = feed.demandSignals?.outsideTopWallet?.outsideShareWithout;
+  const caveat = outside !== null && typeof without === 'number' && outside - without >= 0.05 ? without : null;
   return {
     kind: 'weekly',
     eyebrow: `The week in Gamma · read from the chain · ${longDate(today)}`,
@@ -83,10 +86,10 @@ function weekly(feed, today) {
     tiles: [
       { heading: `Past 7 days · to ${shortDate(last.date)}`, rows: [['Spent', usd(week)], ['Average per day', usd(week / 7)], ['Running total since ' + shortDate(feed.countingSince), usd(last.spentUsd)]], big: { label: 'Spent this week', value: usd(week), tone: 'good' } },
       outside !== null
-        ? { heading: 'Where the money came from · all time', rows: [['Outside money', usd(t.outsideSpentUsd)], ['Paid by other subnets from emissions', usd(t.emissionSpentUsd)], ['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`]], big: { label: 'Outside money share', value: pct(outside), tone: 'plain' } }
+        ? { heading: 'Where the money came from · all time', rows: [['Outside money', usd(t.outsideSpentUsd)], ['Paid by other subnets from emissions', usd(t.emissionSpentUsd)], caveat !== null ? ['Outside share without the largest wallet', pct(caveat)] : ['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`]], big: { label: 'Outside money share', value: pct(outside), tone: 'plain' } }
         : { heading: 'Overall', rows: [['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`], ['Largest subnet', nameSn(top)], ['Bought but not yet spent', usd(t.unspentUsd)]], big: { label: `${name(top)} share overall`, value: pct(top.shareOfAllSpend), tone: 'plain' } },
     ],
-    text: `${usd(week)} was spent on Bittensor services with Gamma in the past 7 days, about ${usd(week / 7)} a day.${outside !== null ? ` Of everything spent since ${shortDate(feed.countingSince)}, ${pct(outside)} was outside money; the rest was paid by other subnets from their own emissions.` : ''}`,
+    text: `${usd(week)} was spent on Bittensor services with Gamma in the past 7 days, about ${usd(week / 7)} a day.${outside !== null ? ` Of everything spent since ${shortDate(feed.countingSince)}, ${pct(outside)} was outside money${caveat !== null ? ` (${pct(caveat)} without the one largest wallet)` : ''}; the rest was paid by other subnets from their own emissions.` : ''}`,
     reply: REPLY_CHAIN,
   };
 }

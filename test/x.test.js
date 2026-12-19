@@ -485,3 +485,14 @@ test('without a preview, a post that names a team is held and the next post that
   assert.equal(e.held, null);
   assert.equal(e.post.kind, 'purchase');
 });
+
+test('the weekly post never shows the outside share without the largest-wallet caveat when one wallet is a large part of it', () => {
+  const monday = new Date(Date.UTC(2026, 11, 14, 6, 20));
+  const done = { postedReceipts: ['2026-12-11|Small buys lose more', '2026-12-09|Chutes'], subnetsWithSpend: [51, 80, 24] };
+  const skewed = { ...richFeed, demandSignals: { outsideTopWallet: { outsideShareWithout: 0.2 } } };
+  const card = composeCard(skewed, monday, { receipts, state: done });
+  assert.match(card.text, /35% was outside money \(20% without the one largest wallet\)/);
+  assert.ok(card.text.length <= 280);
+  assert.deepEqual(card.tiles[1].rows[2], ['Outside share without the largest wallet', '20%']);
+  assert.doesNotMatch(composeCard(richFeed, monday, { receipts, state: done }).text, /largest wallet/);
+});
