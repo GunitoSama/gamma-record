@@ -641,3 +641,55 @@ test('the top card says what share of the total is outside money', () => {
   const site = buildSite(computeMetrics(snap), [snap]);
   assert.match(site['index.html'], /outside money, <em>25% of the total<\/em>/);
 });
+
+test('outside money is shown with its single largest wallet, and the share without it', () => {
+  // Nine daily readings. One emission-funded wallet on SN51, small outside wallets, then one large outside payment on SN53.
+  const reading = (i) => {
+    const big = i === 8 ? 600n * USD : 0n;
+    const deposits = [
+      { netuid: 51, hotkey: 'hkOwner3', coldkey: 'ownerOf3', balance: 0n },
+      { netuid: 64, hotkey: 'hkA', coldkey: 'a', balance: 0n },
+      { netuid: 64, hotkey: 'hkB', coldkey: 'b', balance: 0n },
+      { netuid: 53, hotkey: 'hkBig', coldkey: 'bigPayer', balance: 0n },
+    ];
+    const spent = [
+      { netuid: 51, service: 's', hotkey: 'hkOwner3', amount: BigInt(100 * (i + 1)) * USD },
+      { netuid: 64, service: 's', hotkey: 'hkA', amount: BigInt(30 * (i + 1)) * USD },
+      { netuid: 64, service: 's', hotkey: 'hkB', amount: BigInt(20 * (i + 1)) * USD },
+      ...(big > 0n ? [{ netuid: 53, service: 's', hotkey: 'hkBig', amount: big }] : []),
+    ];
+    return { block: 7200 * (i + 1), hash: '0x', ts: Date.UTC(2026, 11, 11 + i, 11), enabled: [51, 53, 64], deposits, spent, routes: [{ source: 3, target: 51, coldkey: 'ownerOf3' }] };
+  };
+  const series = Array.from({ length: 9 }, (_, i) => reading(i));
+  const report = computeMetrics(series.at(-1), [], series);
+  const w = report.signals.outsideTopWallet;
+  // Outside: 270 + 180 + 600 = 1,050; emissions 900; total 1,950.
+  assert.equal(w.usd, 600);
+  assert.equal(w.netuid, 53);
+  assert.equal(w.netuidShare, 1);
+  assert.ok(Math.abs(w.share - 600 / 1050) < 0.001);
+  assert.ok(Math.abs(w.outsideShareWithout - 450 / 1350) < 0.001);
+  assert.equal(w.mostlyBetween.to.slice(0, 10), '2026-12-19');
+  // The same wallet leads the week, and the week's share is shown without it too.
+  assert.equal(Math.round(report.signals.outsideTopWalletWeek.usd), 600);
+  assert.ok(report.signals.outsideTopWalletWeek.outsideShareWeekWithout < report.signals.outsideShareWeek);
+  // Per subnet: the largest outside wallet's part of that subnet's outside money.
+  const sn64 = report.subnets.find((s) => s.netuid === 64);
+  assert.equal(sn64.outsideTopWalletUsd, 270);
+  assert.ok(Math.abs(sn64.outsideTopWalletShare - 0.6) < 0.001);
+  // The signal levels are untouched.
+  assert.equal(report.signals.outsideShare > 0.5, true);
+
+  const site = buildSite(report, series);
+  const feed = JSON.parse(site['feed.json']);
+  assert.equal(feed.demandSignals.outsideTopWallet.usd, 600);
+  assert.equal(feed.subnets.find((s) => s.netuid === 64).outsideTopWalletShare, 0.6);
+  assert.match(site['index.html'], /That 54% includes \$600 from one wallet, all at SN53[^.]*, most of it between Dec 18 and Dec 19\. Without that wallet, outside money is 33% of the total\./);
+  assert.match(site['index.html'], /57% of it from one wallet/);
+  assert.match(site['index.html'], /Without the largest outside wallet: 33%/);
+  assert.match(site['method.html'], /Added December 19, 2026/);
+  assert.match(site['sn/64.html'], /The largest outside wallet paid \$270 of the outside money here \(60%\)/);
+  assert.ok(feed.thisWeek.some((line) => /Outside money this week: \$[0-9,]+\. One wallet paid \$600 of it/.test(line)));
+  assert.doesNotMatch(site['index.html'], /bigPayer|hkBig/);
+  assert.doesNotMatch(site['feed.json'], /bigPayer|hkBig/);
+});
