@@ -1,0 +1,27 @@
+# TEMPORARY: builds the site from the saved readings without publishing it. Removed before merge.
+name: Preview build (temporary)
+on:
+  push:
+    paths: ['.github/workflows/preview-top-wallet.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: readings-none
+          restore-keys: readings-
+      - run: npm run litmus -- page --out site --url "https://subnetledger.com"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-site
+          path: site
