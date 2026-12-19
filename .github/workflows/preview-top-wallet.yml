@@ -1,4 +1,4 @@
-# TEMPORARY (run 2): builds the site from the saved readings without publishing it. Removed before merge.
+# TEMPORARY (run 3): builds the site from the saved readings without publishing it. Removed before merge.
 name: Preview build (temporary)
 on:
   push:

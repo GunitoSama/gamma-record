@@ -689,7 +689,7 @@ test('outside money is shown with its single largest wallet, and the share witho
   assert.match(site['index.html'], /Without the largest outside wallet: 33%/);
   assert.match(site['method.html'], /Added December 19, 2026/);
   assert.match(site['sn/64.html'], /The largest outside wallet paid \$270 of the outside money here \(60%\)/);
-  assert.ok(feed.thisWeek.some((line) => /Outside money this week: .*from one wallet/.test(line)));
+  assert.ok(feed.thisWeek.some((line) => /Outside money this week: \$[0-9,]+\. One wallet paid \$600 of it/.test(line)));
   assert.doesNotMatch(site['index.html'], /bigPayer|hkBig/);
   assert.doesNotMatch(site['feed.json'], /bigPayer|hkBig/);
 });
