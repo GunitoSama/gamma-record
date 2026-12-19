@@ -34,7 +34,7 @@ SERVICES = {
     4: "Targon", 85: "Vidaio", 64: "Chutes", 22: "Desearch", 90: "KubeTEE", 110: "Green Compute", 75: "Hippius", 51: "Lium",
     19: "Blockmachine", 24: "ms.computer", 25: "BringYour", 28: "saygm", 34: "Yugos", 53: "Engy",
     58: "Robotensor", 76: "Ormas", 80: "OpenRoboto", 81: "Reliqua", 91: "Cascade", 94: "Cathedral",
-    103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils",
+    103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils", 130: "Atlasbox",
 }
 
 # Service hotkeys as published on chain (SubtensorModule.Services, runtime 499, read Dec 9 2026).
@@ -52,6 +52,7 @@ SERVICE_HOTKEYS = {
     117: "5G9K4zDrdcAE8F1MaaZNxLGXuhMApR5ENZGTs2wAEhiptHEf", 118: "5HEouuDaDASnWdqDwYtwQATS5z916W9DyDAtK6WyB2jPRReb",
     127: "5EKrpcqVNWfVfmKiq8v3LRrgb3E3ENBwYzmAziDhMK58gtb5",
     85: "5FR392L6eKrTGwUjQurpxw89YUe7LzKANktDwRKLYYSgwxhb",
+    130: "5GvNpzMt4J2MLbNveocrwvj3KLM6zNf6R2DxAVwXhMkjqjE1",
 }
 
 
@@ -838,6 +839,123 @@ def topup4(floor_usd=1.0, usd=2.5):
         print(f"Targon credits {credits}: no top-up needed.")
 
 
+ATLAS_APPROVED_USD = 25.7  # one Atlasbox S server ($25/month, charged in full at order): Anthony said yes Dec 19 2026 (decision card)
+ATLAS_KEY = os.path.expanduser("~/.bittensor/wallets/buyer/atlasbox_ed25519")  # kept inside the encrypted wallet
+
+
+def atlas130():
+    """Atlasbox (SN130): buy enough Gamma for one S server, order it with an SSH key, wait until it runs,
+    log in once and record CPUs, memory, disk and OS against the listing. One order only, ever, from this command."""
+    netuid = 130
+    receipt = {"kind": "gamma purchase + server order", "service": "Atlasbox", "netuid": netuid, "started": now(),
+               "approved_usd": ATLAS_APPROVED_USD, "buyer_coldkey": coldkey_address()}
+    shown = btcli("service", "show", *svc(netuid), "--schemas")
+    ops = (shown["body"] or {}).get("operations") or [] if isinstance(shown["body"], dict) else []
+    receipt["listing_ops"] = [(o.get("operation"), o.get("method"), o.get("path"), o.get("auth"), o.get("required")) for o in ops]
+    find = lambda method, word, need_req=None: next((o["operation"] for o in ops if o.get("method") == method and word in (o.get("path") or o.get("operation") or "")
+                                                     and (need_req is None or bool(o.get("required")) == need_req)), None)
+    op_plans, op_create, op_get, op_list = find("GET", "plans"), find("POST", "server"), find("GET", "server", True), find("GET", "server", False)
+    receipt["ops_chosen"] = {"plans": op_plans, "create": op_create, "get": op_get, "list": op_list}
+    if op_plans:
+        receipt["plans"] = btcli("service", "call", *svc(netuid), op_plans, wallet=True)
+    if op_list:
+        receipt["servers_before"] = btcli("service", "call", *svc(netuid), op_list, wallet=True)
+        body = (receipt["servers_before"].get("body") or {})
+        inner = body.get("body", body) if isinstance(body, dict) else body
+        items = inner if isinstance(inner, list) else (inner or {}).get("items") or (inner or {}).get("servers") or [] if isinstance(inner, dict) else []
+        if items:
+            receipt["stopped"] = "we already have a server here; not ordering a second"
+            save(receipt, "sn130-stopped")
+            sys.exit("Already ordered. Nothing bought.")
+    if not op_create:
+        receipt["stopped"] = "no create-server operation found in the listing"
+        save(receipt, "sn130-stopped")
+        sys.exit("No create operation. Nothing bought.")
+    receipt["wallet_before"] = btcli("wallet", "balance", wallet=True)
+    receipt["balance_at_service_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
+    have = 0.0
+    try:
+        have = float((receipt["balance_at_service_before"]["body"] or {}).get("remaining_usd") or 0)
+    except (TypeError, ValueError, AttributeError):
+        pass
+    if have < 25.0:
+        tao, quote = tao_for_usd(netuid, ATLAS_APPROVED_USD)
+        receipt["quote"] = quote
+        if not tao:
+            save(receipt, "sn130-stopped")
+            sys.exit("No mint quote. Nothing bought.")
+        receipt["amount_tao"] = tao
+        receipt["mint"] = btcli("gamma", "mint", "--netuid", str(netuid), "--hotkey", f"buyer/{HOTKEY}", "--amount-tao", str(tao), wallet=True)
+        if receipt["mint"]["rc"] != 0:
+            save(receipt, "sn130-mint-failed")
+            sys.exit("Mint failed.")
+        receipt["deposit_after_mint"] = btcli("gamma", "show", "--netuid", str(netuid), "--hotkey", f"buyer/{HOTKEY}")
+        receipt["spend"] = btcli("gamma", "spend", "--netuid", str(netuid), "--service-hotkey", SERVICE_HOTKEYS[netuid], "--amount-gamma", "all", wallet=True)
+        for wait in (30, 60, 90, 120, 180):
+            time.sleep(wait)
+            bal = btcli("service", "balance", *svc(netuid), wallet=True)
+            receipt.setdefault("credit_checks", []).append({"after_secs": wait, "at": now(), **bal})
+            try:
+                have = float((bal["body"] or {}).get("remaining_usd") or 0)
+            except (TypeError, ValueError, AttributeError):
+                have = 0.0
+            if have >= 25.0:
+                break
+    receipt["credit_usd"] = have
+    if have < 25.0:
+        receipt["stopped"] = f"credit {have} is below the $25 plan price; server not ordered"
+        save(receipt, "sn130-stopped")
+        sys.exit("Credit too low; not ordered.")
+    if not os.path.exists(ATLAS_KEY):
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "subnetledger-atlasbox", "-f", ATLAS_KEY], check=True)
+    with open(ATLAS_KEY + ".pub") as f:
+        pub = f.read().strip()
+    receipt["ordered_at"] = now()
+    t0 = time.time()
+    made = btcli("service", "call", *svc(netuid), op_create, "--inputs", json.dumps({"plan": "s", "ssh_public_key": pub}), wallet=True)
+    receipt["order"] = made
+    body = made.get("body") if isinstance(made.get("body"), dict) else {}
+    inner = body.get("body", body) if isinstance(body, dict) else {}
+    sid = (inner or {}).get("id") or (inner or {}).get("server_id") if isinstance(inner, dict) else None
+    receipt["server_id"] = sid
+    receipt["balance_after_order"] = btcli("service", "balance", *svc(netuid), wallet=True)
+    ip = None
+    if sid and op_get:
+        key = next(iter(o["required"] for o in ops if o["operation"] == op_get))[0]
+        for _ in range(80):  # up to ~40 minutes
+            time.sleep(30)
+            got = btcli("service", "call", *svc(netuid), op_get, "--inputs", json.dumps({key: sid}), wallet=True)
+            b = got.get("body") if isinstance(got.get("body"), dict) else {}
+            b = b.get("body", b) if isinstance(b, dict) else {}
+            status = (b or {}).get("status") if isinstance(b, dict) else None
+            ip = None
+            if isinstance(b, dict):
+                ip = b.get("ipv4") or b.get("ip") or b.get("ip_address") or b.get("public_ip") or b.get("host")
+            receipt.setdefault("status_checks", []).append({"after_secs": round(time.time() - t0), "status": status, "ip": ip})
+            receipt["server_last"] = got
+            if status in ("cancelled", "closed", "failed", "error"):
+                break
+            if ip and status in ("running", "active", "ready", "online"):
+                receipt["running_after_secs"] = round(time.time() - t0)
+                break
+    if ip:
+        check = "nproc; free -m | head -2; df -h / | tail -1; grep PRETTY_NAME /etc/os-release; lscpu | grep -E 'Model name|^CPU\(s\)|Hypervisor'; lsblk -d -o NAME,SIZE,ROTA,TYPE"
+        for attempt in range(20):
+            proc = subprocess.run(["ssh", "-i", ATLAS_KEY, "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=/tmp/known_hosts",
+                                   "-o", "ConnectTimeout=15", "-o", "BatchMode=yes", f"root@{ip}", check], capture_output=True, text=True, timeout=90)
+            if proc.returncode == 0:
+                receipt["ssh_ok_after_secs"] = round(time.time() - t0)
+                receipt["ssh_check"] = proc.stdout[-3000:]
+                break
+            receipt["ssh_last_error"] = proc.stderr[-500:]
+            time.sleep(30)
+    receipt["wallet_after"] = btcli("wallet", "balance", wallet=True)
+    receipt["finished"] = now()
+    save(receipt, "sn130")
+    print(json.dumps({k: receipt.get(k) for k in ("server_id", "running_after_secs", "ssh_ok_after_secs", "credit_usd")}, default=str))
+    print(receipt.get("ssh_check", receipt.get("ssh_last_error", "")))
+
+
 def ensure_hotkey():
     if HOTKEY == "spend":
         return
@@ -857,6 +975,9 @@ if __name__ == "__main__":
         HOTKEY = sys.argv.pop(1)[3:]
         WALLET[3] = HOTKEY
         ensure_hotkey()
+    if len(sys.argv) == 2 and sys.argv[1] == "atlas130":
+        atlas130()
+        sys.exit(0)
     if len(sys.argv) == 2 and sys.argv[1] == "topup4":
         topup4()
         sys.exit(0)
