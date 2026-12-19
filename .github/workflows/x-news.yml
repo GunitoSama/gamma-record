@@ -54,7 +54,8 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add x-token.enc
           git commit -q -m "Saved sign-in (locked)"
-          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" state
+          # GitHub sometimes refuses or drops a push for a moment. Try up to four times before giving up, so a renewed sign-in is not lost.
+          for wait in 0 5 15 30; do sleep "$wait"; git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" state && exit 0; done; exit 1
       - name: Save the locked digest
         run: |
           [ -f news-out/digest.enc ] || exit 0
