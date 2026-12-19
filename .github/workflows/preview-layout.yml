@@ -1,0 +1,29 @@
+name: Preview layout (temporary)
+on:
+  push:
+    branches: [claude/preview-layout-src]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: readings-none
+          restore-keys: readings-
+      - run: npm run litmus -- page --out site --url "https://subnetledger.com"
+      - name: Push the built page to a preview branch (never gh-pages)
+        run: |
+          cd site
+          git init -q -b preview-layout
+          git add -A
+          git -c user.name=preview -c user.email=preview@users.noreply.github.com commit -q -m "Layout preview"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:preview-layout
