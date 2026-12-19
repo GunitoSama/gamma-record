@@ -1,0 +1,757 @@
+{
+  "name": "Subnet Ledger",
+  "description": "Gamma spending on Bittensor subnet services: amount spent, number of paying wallets, concentration and repeat buyers per subnet. Read directly from the public chain.",
+  "updated": "2026-12-19T11:01:24.000Z",
+  "block": 9756136,
+  "countingSince": "2026-11-19",
+  "caveats": [
+    "Spending before 2026-11-19 is not included, because the chain did not keep a running total until then.",
+    "A paying wallet is not always one customer: a service can pay on behalf of many customers.",
+    "payersUnconfirmed = true means some payers closed their deposit, so the count may be too high.",
+    "A subnet can pay part of its own token emissions into another subnet's Gamma, and the chain credits that Gamma to the paying subnet's owner wallet. Spending by those wallets is counted as paid from emissions, and all other spending as outside money. Such a wallet could also buy Gamma with its own TAO, so the emissions figure may be slightly too high.",
+    "Subnet Ledger's own test purchases are paid in Gamma. They are left out of these numbers, so we never count ourselves as a customer. That makes a total here slightly lower than the chain's, by the amount of our own purchases."
+  ],
+  "totals": {
+    "spentUsd": 484013,
+    "outsideSpentUsd": 265357,
+    "emissionSpentUsd": 218656,
+    "payers": 403,
+    "payersUpperBound": true,
+    "subnetsWithSpend": 23,
+    "subnetsAcceptingGamma": 30,
+    "unspentUsd": 81944,
+    "walletsHoldingGamma": 361
+  },
+  "subnets": [
+    {
+      "netuid": 51,
+      "name": "Lium",
+      "spentUsd": 273449,
+      "outsideSpentUsd": 65117,
+      "emissionSpentUsd": 208332,
+      "emissionShare": 0.7618,
+      "outsidePayers": 15,
+      "outsideTopWalletUsd": 60521,
+      "outsideTopWalletShare": 0.9294,
+      "shareOfAllSpend": 0.565,
+      "payers": 23,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.4267,
+      "repeatPayerShare": 0.4348,
+      "unspentUsd": 6267,
+      "read": "Mostly paid from emissions"
+    },
+    {
+      "netuid": 53,
+      "name": "Engy",
+      "spentUsd": 118721,
+      "outsideSpentUsd": 115656,
+      "emissionSpentUsd": 3065,
+      "emissionShare": 0.0258,
+      "outsidePayers": 14,
+      "outsideTopWalletUsd": 115287,
+      "outsideTopWalletShare": 0.9968,
+      "shareOfAllSpend": 0.2453,
+      "payers": 16,
+      "payersUnconfirmed": true,
+      "topWalletShare": 0.971,
+      "repeatPayerShare": 0.5625,
+      "unspentUsd": 589,
+      "read": "One wallet dominates"
+    },
+    {
+      "netuid": 64,
+      "name": "Chutes",
+      "spentUsd": 42016,
+      "outsideSpentUsd": 39515,
+      "emissionSpentUsd": 2501,
+      "emissionShare": 0.0595,
+      "outsidePayers": 147,
+      "outsideTopWalletUsd": 3169,
+      "outsideTopWalletShare": 0.0802,
+      "shareOfAllSpend": 0.0868,
+      "payers": 148,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.0754,
+      "repeatPayerShare": 0.4865,
+      "unspentUsd": 413,
+      "read": "Broad, repeat demand"
+    },
+    {
+      "netuid": 24,
+      "name": "ms.computer",
+      "spentUsd": 17203,
+      "outsideSpentUsd": 17203,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 121,
+      "outsideTopWalletUsd": 4728,
+      "outsideTopWalletShare": 0.2748,
+      "shareOfAllSpend": 0.0355,
+      "payers": 121,
+      "payersUnconfirmed": true,
+      "topWalletShare": 0.2748,
+      "repeatPayerShare": 0.8512,
+      "unspentUsd": 86,
+      "read": "Payer count unconfirmed"
+    },
+    {
+      "netuid": 80,
+      "name": "OpenRoboto",
+      "spentUsd": 13125,
+      "outsideSpentUsd": 13125,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 31,
+      "outsideTopWalletUsd": 1800,
+      "outsideTopWalletShare": 0.1371,
+      "shareOfAllSpend": 0.0271,
+      "payers": 31,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.1371,
+      "repeatPayerShare": 0.5806,
+      "unspentUsd": 10812,
+      "read": "Broad, repeat demand"
+    },
+    {
+      "netuid": 28,
+      "name": "SayGM",
+      "spentUsd": 10788,
+      "outsideSpentUsd": 6332,
+      "emissionSpentUsd": 4457,
+      "emissionShare": 0.4131,
+      "outsidePayers": 9,
+      "outsideTopWalletUsd": 5001,
+      "outsideTopWalletShare": 0.7897,
+      "shareOfAllSpend": 0.0223,
+      "payers": 12,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.4635,
+      "repeatPayerShare": 0.3333,
+      "unspentUsd": 2532,
+      "read": "Mixed"
+    },
+    {
+      "netuid": 75,
+      "name": "Hippius",
+      "spentUsd": 5182,
+      "outsideSpentUsd": 5182,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 51,
+      "outsideTopWalletUsd": 2618,
+      "outsideTopWalletShare": 0.5052,
+      "shareOfAllSpend": 0.0107,
+      "payers": 51,
+      "payersUnconfirmed": true,
+      "topWalletShare": 0.5052,
+      "repeatPayerShare": 0.1373,
+      "unspentUsd": 8610,
+      "read": "Payer count unconfirmed"
+    },
+    {
+      "netuid": 117,
+      "name": "everyframe",
+      "spentUsd": 2931,
+      "outsideSpentUsd": 2931,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 11,
+      "outsideTopWalletUsd": 1416,
+      "outsideTopWalletShare": 0.4832,
+      "shareOfAllSpend": 0.0061,
+      "payers": 11,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.4832,
+      "repeatPayerShare": 0.5455,
+      "unspentUsd": 3256,
+      "read": "Few payers, most return"
+    },
+    {
+      "netuid": 22,
+      "name": "Desearch",
+      "spentUsd": 311,
+      "outsideSpentUsd": 11,
+      "emissionSpentUsd": 300,
+      "emissionShare": 0.9642,
+      "outsidePayers": 2,
+      "outsideTopWalletUsd": 10,
+      "outsideTopWalletShare": 0.8984,
+      "shareOfAllSpend": 0.0006,
+      "payers": 3,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.9642,
+      "repeatPayerShare": 0,
+      "unspentUsd": 60,
+      "read": "Mostly paid from emissions"
+    },
+    {
+      "netuid": 118,
+      "name": "Ditto",
+      "spentUsd": 106,
+      "outsideSpentUsd": 106,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 8,
+      "outsideTopWalletUsd": 88,
+      "outsideTopWalletShare": 0.8271,
+      "shareOfAllSpend": 0.0002,
+      "payers": 8,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.8271,
+      "repeatPayerShare": 0.25,
+      "unspentUsd": 0,
+      "read": "One wallet dominates"
+    },
+    {
+      "netuid": 127,
+      "name": "Zils",
+      "spentUsd": 65,
+      "outsideSpentUsd": 65,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 3,
+      "outsideTopWalletUsd": 40,
+      "outsideTopWalletShare": 0.6202,
+      "shareOfAllSpend": 0.0001,
+      "payers": 3,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.6202,
+      "repeatPayerShare": 1,
+      "unspentUsd": 0,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 90,
+      "name": "KubeTEE",
+      "spentUsd": 48,
+      "outsideSpentUsd": 48,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 7,
+      "outsideTopWalletUsd": 13,
+      "outsideTopWalletShare": 0.2651,
+      "shareOfAllSpend": 0.0001,
+      "payers": 7,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.2651,
+      "repeatPayerShare": 0.4286,
+      "unspentUsd": 11,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 58,
+      "name": null,
+      "spentUsd": 25,
+      "outsideSpentUsd": 25,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 1,
+      "outsideTopWalletUsd": 25,
+      "outsideTopWalletShare": 1,
+      "shareOfAllSpend": 0.0001,
+      "payers": 1,
+      "payersUnconfirmed": false,
+      "topWalletShare": 1,
+      "repeatPayerShare": 0,
+      "unspentUsd": 1785,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 94,
+      "name": "Cathedral",
+      "spentUsd": 17,
+      "outsideSpentUsd": 17,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 7,
+      "outsideTopWalletUsd": 10,
+      "outsideTopWalletShare": 0.5613,
+      "shareOfAllSpend": 0,
+      "payers": 7,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.5613,
+      "repeatPayerShare": 0.5714,
+      "unspentUsd": 5,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 4,
+      "name": "Targon",
+      "spentUsd": 9,
+      "outsideSpentUsd": 9,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 4,
+      "outsideTopWalletUsd": 5,
+      "outsideTopWalletShare": 0.5556,
+      "shareOfAllSpend": 0,
+      "payers": 4,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.5556,
+      "repeatPayerShare": 0.5,
+      "unspentUsd": 6,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 19,
+      "name": "Blockmachine",
+      "spentUsd": 5,
+      "outsideSpentUsd": 5,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 4,
+      "outsideTopWalletUsd": 2,
+      "outsideTopWalletShare": 0.3249,
+      "shareOfAllSpend": 0,
+      "payers": 4,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.3249,
+      "repeatPayerShare": 0,
+      "unspentUsd": 1,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 81,
+      "name": null,
+      "spentUsd": 3,
+      "outsideSpentUsd": 3,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 1,
+      "outsideTopWalletUsd": 3,
+      "outsideTopWalletShare": 1,
+      "shareOfAllSpend": 0,
+      "payers": 1,
+      "payersUnconfirmed": false,
+      "topWalletShare": 1,
+      "repeatPayerShare": 1,
+      "unspentUsd": 0,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 76,
+      "name": null,
+      "spentUsd": 2,
+      "outsideSpentUsd": 2,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 2,
+      "outsideTopWalletUsd": 1,
+      "outsideTopWalletShare": 0.565,
+      "shareOfAllSpend": 0,
+      "payers": 2,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.565,
+      "repeatPayerShare": 0.5,
+      "unspentUsd": 2,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 91,
+      "name": null,
+      "spentUsd": 1,
+      "outsideSpentUsd": 1,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 2,
+      "outsideTopWalletUsd": 1,
+      "outsideTopWalletShare": 0.6953,
+      "shareOfAllSpend": 0,
+      "payers": 2,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.6953,
+      "repeatPayerShare": 0.5,
+      "unspentUsd": 3,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 34,
+      "name": "Yugos",
+      "spentUsd": 1,
+      "outsideSpentUsd": 1,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 2,
+      "outsideTopWalletUsd": 1,
+      "outsideTopWalletShare": 0.7917,
+      "shareOfAllSpend": 0,
+      "payers": 2,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.7917,
+      "repeatPayerShare": 0,
+      "unspentUsd": 0,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 85,
+      "name": null,
+      "spentUsd": 1,
+      "outsideSpentUsd": 1,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 1,
+      "outsideTopWalletUsd": 1,
+      "outsideTopWalletShare": 1,
+      "shareOfAllSpend": 0,
+      "payers": 1,
+      "payersUnconfirmed": false,
+      "topWalletShare": 1,
+      "repeatPayerShare": 0,
+      "unspentUsd": 0,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 110,
+      "name": "Green Compute",
+      "spentUsd": 1,
+      "outsideSpentUsd": 1,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 2,
+      "outsideTopWalletUsd": 1,
+      "outsideTopWalletShare": 0.7529,
+      "shareOfAllSpend": 0,
+      "payers": 2,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0.7529,
+      "repeatPayerShare": 0,
+      "unspentUsd": 0,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 105,
+      "name": null,
+      "spentUsd": 0,
+      "outsideSpentUsd": 0,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 1,
+      "outsideTopWalletUsd": 0,
+      "outsideTopWalletShare": 1,
+      "shareOfAllSpend": 0,
+      "payers": 1,
+      "payersUnconfirmed": false,
+      "topWalletShare": 1,
+      "repeatPayerShare": 0,
+      "unspentUsd": 33,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 112,
+      "name": null,
+      "spentUsd": 0,
+      "outsideSpentUsd": 0,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 0,
+      "outsideTopWalletUsd": 0,
+      "outsideTopWalletShare": 0,
+      "shareOfAllSpend": 0,
+      "payers": 0,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0,
+      "repeatPayerShare": null,
+      "unspentUsd": 11903,
+      "read": "Too early to tell"
+    },
+    {
+      "netuid": 135,
+      "name": null,
+      "spentUsd": 0,
+      "outsideSpentUsd": 0,
+      "emissionSpentUsd": 0,
+      "emissionShare": 0,
+      "outsidePayers": 0,
+      "outsideTopWalletUsd": 0,
+      "outsideTopWalletShare": 0,
+      "shareOfAllSpend": 0,
+      "payers": 0,
+      "payersUnconfirmed": false,
+      "topWalletShare": 0,
+      "repeatPayerShare": null,
+      "unspentUsd": 35571,
+      "read": "Too early to tell"
+    }
+  ],
+  "demandSignals": {
+    "note": "Levels are Subnet Ledger's own judgment, not a standard.",
+    "levels": {
+      "outsideWeekUsd": 250000,
+      "weeksInARow": 4,
+      "outsideShare": 0.5,
+      "repeatWeeks": 4,
+      "repeatWallets": 200,
+      "repeatHistoryDays": 56,
+      "topBuyerShare": 0.2,
+      "mainServiceUsd": 1000
+    },
+    "historyDays": 41,
+    "outsideWeekUsd": 158327,
+    "outsideWeeksUsd": [
+      158327,
+      57468,
+      25170,
+      24389
+    ],
+    "outsideShare": 0.5482,
+    "outsideShareWeek": 0.772,
+    "outsideTopWallet": {
+      "usd": 115287,
+      "share": 0.4344,
+      "netuid": 53,
+      "netuidShare": 1,
+      "outsideShareWithout": 0.4069,
+      "mostlyBetween": {
+        "from": "2026-12-18T07:16:48.000Z",
+        "to": "2026-12-19T11:01:24.000Z"
+      }
+    },
+    "outsideTopWalletWeek": {
+      "usd": 115287,
+      "share": 0.7282,
+      "netuid": 53,
+      "netuidShare": 1,
+      "outsideShareWeekWithout": 0.4793
+    },
+    "emissionTopSubnet": {
+      "netuid": 51,
+      "share": 0.9528
+    },
+    "returning": {
+      "measured": false,
+      "wallets": null,
+      "upperBound": false
+    },
+    "topBuyer": {
+      "services": 8,
+      "above": 6,
+      "lowest": 0.0754,
+      "highest": 0.971
+    },
+    "agentBuyersSeen": false
+  },
+  "trend": [
+    {
+      "date": "2026-11-08",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-09",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-10",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-11",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-12",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-13",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-14",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-15",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-16",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-17",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-18",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-19",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-20",
+      "spentUsd": 0,
+      "outsideSpentUsd": 0
+    },
+    {
+      "date": "2026-11-21",
+      "spentUsd": 2,
+      "outsideSpentUsd": 2
+    },
+    {
+      "date": "2026-11-22",
+      "spentUsd": 2,
+      "outsideSpentUsd": 2
+    },
+    {
+      "date": "2026-11-23",
+      "spentUsd": 12,
+      "outsideSpentUsd": 10
+    },
+    {
+      "date": "2026-11-24",
+      "spentUsd": 19622,
+      "outsideSpentUsd": 3989
+    },
+    {
+      "date": "2026-11-25",
+      "spentUsd": 27354,
+      "outsideSpentUsd": 4788
+    },
+    {
+      "date": "2026-11-26",
+      "spentUsd": 29857,
+      "outsideSpentUsd": 5436
+    },
+    {
+      "date": "2026-11-27",
+      "spentUsd": 55422,
+      "outsideSpentUsd": 14164
+    },
+    {
+      "date": "2026-11-28",
+      "spentUsd": 70224,
+      "outsideSpentUsd": 24357
+    },
+    {
+      "date": "2026-11-29",
+      "spentUsd": 74115,
+      "outsideSpentUsd": 24614
+    },
+    {
+      "date": "2026-11-30",
+      "spentUsd": 78159,
+      "outsideSpentUsd": 24949
+    },
+    {
+      "date": "2026-12-01",
+      "spentUsd": 95220,
+      "outsideSpentUsd": 38324
+    },
+    {
+      "date": "2026-12-02",
+      "spentUsd": 130514,
+      "outsideSpentUsd": 42091
+    },
+    {
+      "date": "2026-12-03",
+      "spentUsd": 135547,
+      "outsideSpentUsd": 42882
+    },
+    {
+      "date": "2026-12-04",
+      "spentUsd": 140898,
+      "outsideSpentUsd": 44228
+    },
+    {
+      "date": "2026-12-05",
+      "spentUsd": 149911,
+      "outsideSpentUsd": 47818
+    },
+    {
+      "date": "2026-12-06",
+      "spentUsd": 166199,
+      "outsideSpentUsd": 60920
+    },
+    {
+      "date": "2026-12-07",
+      "spentUsd": 172836,
+      "outsideSpentUsd": 64109
+    },
+    {
+      "date": "2026-12-08",
+      "spentUsd": 181216,
+      "outsideSpentUsd": 69122
+    },
+    {
+      "date": "2026-12-09",
+      "spentUsd": 206806,
+      "outsideSpentUsd": 91269
+    },
+    {
+      "date": "2026-12-10",
+      "spentUsd": 216027,
+      "outsideSpentUsd": 96715
+    },
+    {
+      "date": "2026-12-11",
+      "spentUsd": 224783,
+      "outsideSpentUsd": 102273
+    },
+    {
+      "date": "2026-12-12",
+      "spentUsd": 277190,
+      "outsideSpentUsd": 106245
+    },
+    {
+      "date": "2026-12-13",
+      "spentUsd": 290365,
+      "outsideSpentUsd": 112182
+    },
+    {
+      "date": "2026-12-14",
+      "spentUsd": 307459,
+      "outsideSpentUsd": 119636
+    },
+    {
+      "date": "2026-12-15",
+      "spentUsd": 326692,
+      "outsideSpentUsd": 127464
+    },
+    {
+      "date": "2026-12-16",
+      "spentUsd": 342447,
+      "outsideSpentUsd": 136564
+    },
+    {
+      "date": "2026-12-17",
+      "spentUsd": 351183,
+      "outsideSpentUsd": 142052
+    },
+    {
+      "date": "2026-12-18",
+      "spentUsd": 358127,
+      "outsideSpentUsd": 145569
+    },
+    {
+      "date": "2026-12-19",
+      "spentUsd": 484013,
+      "outsideSpentUsd": 265357
+    }
+  ],
+  "thisWeek": [
+    "$206,823 was spent in the last 7 days, bringing the total to $484,013.",
+    "SN53 Engy took in the most: $116,282, or 56% of the week's spending.",
+    "Next: SN51 Lium +$55,578, SN64 Chutes +$19,834, SN24 ms.computer +$8,263.",
+    "First spending seen this week on SN85, SN110 Green Compute.",
+    "Outside money this week: $158,327, of which $115,287 from one wallet, all at SN53 Engy (73%). Outside share of the week: 77%, or 48% without that wallet."
+  ],
+  "ownPurchasesExcluded": true,
+  "ownBuyerWallets": [
+    "5HRQFyvoHdFE6kwAqC6ZQrHtcUgpqc1R4Rgzt9nfigBzoETK"
+  ]
+}
