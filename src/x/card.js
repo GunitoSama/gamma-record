@@ -81,18 +81,21 @@ function weekly(feed, today) {
   // The same for the week's total: when one wallet is a fifth or more of it, the post says how much.
   const weekTop = feed.demandSignals?.outsideTopWalletWeek?.usd;
   const oneWallet = typeof weekTop === 'number' && week > 0 && weekTop / week >= 0.2 ? Math.min(weekTop, week) : null;
+  // A payment that a subnet's team told us was its own buyback is called that. The team is not named in a post that goes out on its own.
+  const weekBuyback = Boolean(feed.demandSignals?.outsideTopWalletWeek?.buyback);
+  const allBuyback = Boolean(feed.demandSignals?.outsideTopWallet?.buyback);
   return {
     kind: 'weekly',
     eyebrow: `The week in Gamma · read from the chain · ${longDate(today)}`,
     headline: [`${usd(week)} was spent on Bittensor services with Gamma`, `in the past 7 days.`],
     accent: usd(week),
     tiles: [
-      { heading: `Past 7 days · to ${shortDate(last.date)}`, rows: [['Spent', usd(week)], oneWallet !== null ? ['Of that, from the one largest wallet', usd(oneWallet)] : ['Average per day', usd(week / 7)], ['Running total since ' + shortDate(feed.countingSince), usd(last.spentUsd)]], big: { label: 'Spent this week', value: usd(week), tone: 'good' } },
+      { heading: `Past 7 days · to ${shortDate(last.date)}`, rows: [['Spent', usd(week)], oneWallet !== null ? [weekBuyback ? "Of that, one subnet's own buyback" : 'Of that, from the one largest wallet', usd(oneWallet)] : ['Average per day', usd(week / 7)], ['Running total since ' + shortDate(feed.countingSince), usd(last.spentUsd)]], big: { label: 'Spent this week', value: usd(week), tone: 'good' } },
       outside !== null
-        ? { heading: 'Where the money came from · all time', rows: [['Outside money', usd(t.outsideSpentUsd)], ['Paid by other subnets from emissions', usd(t.emissionSpentUsd)], caveat !== null ? ['Outside share without the largest wallet', pct(caveat)] : ['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`]], big: { label: 'Outside money share', value: pct(outside), tone: 'plain' } }
+        ? { heading: 'Where the money came from · all time', rows: [['Outside money', usd(t.outsideSpentUsd)], ['Paid by other subnets from emissions', usd(t.emissionSpentUsd)], caveat !== null ? [allBuyback ? 'Outside share without that buyback' : 'Outside share without the largest wallet', pct(caveat)] : ['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`]], big: { label: 'Outside money share', value: pct(outside), tone: 'plain' } }
         : { heading: 'Overall', rows: [['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`], ['Largest subnet', nameSn(top)], ['Bought but not yet spent', usd(t.unspentUsd)]], big: { label: `${name(top)} share overall`, value: pct(top.shareOfAllSpend), tone: 'plain' } },
     ],
-    text: `${usd(week)} was spent on Bittensor services with Gamma in the past 7 days, ${oneWallet !== null ? `${usd(oneWallet)} of it from one wallet` : `about ${usd(week / 7)} a day`}.${outside !== null ? ` Of everything spent since ${shortDate(feed.countingSince)}, ${pct(outside)} was outside money${caveat !== null ? ` (${pct(caveat)} without the one largest wallet)` : ''}; the rest was paid by other subnets from their own emissions.` : ''}`,
+    text: `${usd(week)} was spent on Bittensor services with Gamma in the past 7 days, ${oneWallet !== null ? `${usd(oneWallet)} of it ${weekBuyback ? "one subnet's own buyback" : 'from one wallet'}` : `about ${usd(week / 7)} a day`}.${outside !== null ? ` Of everything spent since ${shortDate(feed.countingSince)}, ${pct(outside)} was outside money${caveat !== null ? ` (${pct(caveat)} without ${allBuyback ? (weekBuyback && oneWallet !== null ? 'that buyback' : "one subnet's own buyback") : 'the one largest wallet'})` : ''}; the rest was paid by other subnets from their own emissions.` : ''}`,
     reply: REPLY_CHAIN,
   };
 }
@@ -143,10 +146,10 @@ function recordDay(feed, today) {
     headline: [`${usd(last.spent)} was spent on Bittensor services with Gamma in one day,`, `the most since the count began.`],
     accent: usd(last.spent),
     tiles: [
-      { heading: `Past day · to ${shortDate(last.date)}`, rows: [['Spent', usd(last.spent)], without !== null ? ['Without the one largest wallet', usd(without)] : null, ['Previous best · ' + shortDate(prevBest.date), usd(prevBest.spent)], ['Running total since ' + shortDate(feed.countingSince), usd(t.spentUsd)]].filter(Boolean), big: { label: 'Spent in one day', value: usd(last.spent), tone: 'good' } },
+      { heading: `Past day · to ${shortDate(last.date)}`, rows: [['Spent', usd(last.spent)], without !== null ? [top.buyback ? "Without one subnet's own buyback" : 'Without the one largest wallet', usd(without)] : null, ['Previous best · ' + shortDate(prevBest.date), usd(prevBest.spent)], ['Running total since ' + shortDate(feed.countingSince), usd(t.spentUsd)]].filter(Boolean), big: { label: 'Spent in one day', value: usd(last.spent), tone: 'good' } },
       { heading: week !== null ? 'Past 7 days' : 'Across Bittensor', rows: week !== null ? [['Spent', usd(week)], ['Average per day', usd(week / 7)], ['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`]] : [['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`], ['Paying wallets', `${t.payersUpperBound ? 'up to ' : ''}${t.payers}`], ['Bought but not yet spent', usd(t.unspentUsd)]], big: week !== null ? { label: 'Spent in the past 7 days', value: usd(week), tone: 'plain' } : { label: 'Subnets with any sale', value: `${t.subnetsWithSpend}`, tone: 'plain' } },
     ],
-    text: `${usd(last.spent)} was spent on Bittensor services with Gamma in the past day, the most in one day since the count began on ${shortDate(feed.countingSince)}. The previous best was ${usd(prevBest.spent)} on ${shortDate(prevBest.date)}.${without !== null ? ` Without the one largest wallet the day was ${usd(without)}.` : ''}`,
+    text: `${usd(last.spent)} was spent on Bittensor services with Gamma in the past day, the most in one day since the count began on ${shortDate(feed.countingSince)}. The previous best was ${usd(prevBest.spent)} on ${shortDate(prevBest.date)}.${without !== null ? ` Without ${top.buyback ? "one subnet's own buyback" : 'the one largest wallet'} the day was ${usd(without)}.` : ''}`,
     reply: '',
   };
 }
