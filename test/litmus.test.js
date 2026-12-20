@@ -640,6 +640,20 @@ test('the top card says what share of the total is outside money', () => {
     spent: [{ netuid: 51, service: 's', hotkey: 'eHot', amount: 300n * USD }, { netuid: 51, service: 's', hotkey: 'aHot', amount: 100n * USD }], routes: [{ source: 3, target: 51, coldkey: 'ownerOf3' }] };
   const site = buildSite(computeMetrics(snap), [snap]);
   assert.match(site['index.html'], /<div class="out"><dt>Outside money<\/dt><dd>\$[0-9,]+<\/dd><dd class="p">25% of the total<\/dd>/);
+  // The share bar above the parts carries the same split, and the Gamma record sits in the band under the page head.
+  assert.match(site['index.html'], /<div class="sharebar" aria-hidden="true"><i class="out" style="width:25\.0%"><\/i><i class="emi" style="width:75\.0%"><\/i><\/div>/);
+  assert.match(site['index.html'], /<div class="strip"><div class="wrap">\s*<div class="gamma">/);
+});
+
+test('the page head says who we are in four cells, with real counts', () => {
+  const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [51, 64], deposits: [{ netuid: 51, hotkey: 'aHot', coldkey: 'A', balance: 0n }],
+    spent: [{ netuid: 51, service: 's', hotkey: 'aHot', amount: 100n * USD }], routes: [] };
+  const html = buildSite(computeMetrics(snap), [snap])['index.html'];
+  assert.match(html, /<ul class="cells who">/);
+  assert.match(html, /<span class="cname">We buy<\/span><b>\d+ services<\/b>/);
+  assert.match(html, /<span class="cname">We publish<\/span><b>\d+ write-ups?<\/b>/);
+  assert.match(html, /<span class="cname">We read the chain<\/span><b>2 subnets<\/b>/);
+  assert.match(html, /<span class="cname">Independent<\/span><b>No sponsors<\/b><small>No stake in any subnet; the author holds TAO, Bittensor's main token\. <a href="method\.html">How this is done<\/a>\.<\/small>/);
 });
 
 test('outside money is shown with its single largest wallet, and the share without it', () => {
@@ -753,7 +767,7 @@ test("a team's own buyback is its own group: not outside money, not emissions", 
   assert.equal(feed.demandSignals.buybackUsd, 600);
   assert.match(site['index.html'], /<dt>Outside money<\/dt><dd>\$500<\/dd><dd class="p">25% of the total<\/dd><dd class="one">/);
   assert.match(site['index.html'], /<div class="emi"><dt>Other subnets, from their emissions<\/dt><dd>\$900<\/dd><dd class="p">45% of the total<\/dd><\/div>/);
-  assert.match(site['index.html'], /<div class="own"><dt>SN53 Engy buying its own service<\/dt><dd>\$600<\/dd><dd class="p">30% of the total<\/dd><\/div>/);
+  assert.match(site['index.html'], /<div class="own"><dt>SN53 Engy buying its own service<\/dt><dd>\$600<\/dd><dd class="p">30% of the total<\/dd><dd class="one">Confirmed by Engy, Dec 19, 2026\. <a href="method\.html#buyback">How we know<\/a><\/dd><\/div>/);
   assert.match(site['index.html'], /class="sown"/);
   assert.match(site['sn/53.html'], /\$600 of the spending was Engy's own buyback/);
   assert.match(site['facts.html'], /A team's own buyback, counted apart from both: \$600 \(SN53 Engy, by the team's own statement\)/);
