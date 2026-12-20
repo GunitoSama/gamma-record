@@ -48,6 +48,20 @@ const hasBuyback = (x) => typeof x?.buybackSpentUsd === 'number' && x.buybackSpe
 // "SN53 Engy" or "SN53 Engy and SN64 Chutes": the teams whose buybacks are counted.
 const buybackTeams = (feed) => (feed.teamBuybacks ?? []).map((b) => label(b.netuid)).join(' and ');
 
+// The three parts of the total, one row each under the front-page chart: outside money, emissions, and a team's own buyback.
+// The largest single outside wallet sits as one short line under outside money, so that number is never shown without it.
+function mixRows(feed) {
+  const t = feed.totals;
+  const part = (n) => `${Math.round((n / t.spentUsd) * 100)}%`;
+  const w = feed.demandSignals?.outsideTopWallet;
+  const row = (cls, name, amount, sub = '') => `<div class="${cls}"><dt>${name}</dt><dd>${usd(amount)}</dd><dd class="p">${part(amount)}</dd>${sub}</div>`;
+  return `<dl class="parts">
+      ${row('out', 'Outside money', t.outsideSpentUsd, w && w.outsideShareWithout !== null ? `<dd class="one">Largest single wallet: ${usd(w.usd)}. Without it, ${pct(w.outsideShareWithout)} of the total.</dd>` : '')}
+      ${row('emi', 'Other subnets, from their emissions', t.emissionSpentUsd)}${hasBuyback(t) ? `
+      ${row('own', `${esc(buybackTeams(feed) || 'A subnet team')} buying its own service`, t.buybackSpentUsd)}` : ''}
+    </dl>`;
+}
+
 // Total spent to date at each daily reading.
 export function spendTrend(series) {
   return series.map((snap) => ({ date: day(snap.ts), spentUsd: Math.round(snap.spent.reduce((t, row) => t + gammaToUsd(row.amount), 0)) }));
@@ -414,14 +428,15 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .sgrid { position:absolute; inset:0; pointer-events:none; } .sgrid span { position:absolute; left:0; font-size:11px; color:#7f8995; font-variant-numeric:tabular-nums; transform:translateY(3px); }
   .sgrid span + span { top:50%; }
   .saxis { display:flex; justify-content:space-between; font-size:11.5px; color:#7f8995; padding-top:6px; margin-bottom:12px; }
-  .mix { display:flex; height:8px; border-radius:99px; overflow:hidden; background:rgba(255,255,255,.1); gap:2px; }
-  .mix i { display:block; background:#35c9a5; } .mix i + i { background:#6b7684; }
-  .mixkey { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:10px 0 14px; font-size:13px; color:#a3acb6; line-height:1.35; }
-  .mixkey b { display:block; color:#eef1f4; font-size:16px; font-variant-numeric:tabular-nums; }
-  .mixkey span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:2px; background:#35c9a5; margin-right:6px; }
-  .mixkey span + span::before { background:#8592a1; }
-  .mixkey span.own { grid-column:1 / -1; } .mixkey span.own::before { background:#7aa7d6; }
-  .mixkey span.own b { display:inline; margin-right:6px; }
+  .parts { margin:12px 0 14px; font-size:13.5px; color:#c3cad2; }
+  .parts div { display:grid; grid-template-columns:1fr auto 44px; gap:0 14px; align-items:baseline; padding:7px 0; border-top:1px solid rgba(255,255,255,.07); }
+  .parts div:first-child { border-top:0; padding-top:0; }
+  .parts dt { position:relative; padding-left:16px; }
+  .parts dt::before { content:""; position:absolute; left:0; top:.5em; width:8px; height:8px; border-radius:2px; background:#35c9a5; }
+  .parts .emi dt::before { background:#8592a1; } .parts .own dt::before { background:#7aa7d6; }
+  .parts dd { margin:0; color:#eef1f4; font-weight:600; font-variant-numeric:tabular-nums; text-align:right; }
+  .parts dd.p { color:#a3acb6; font-weight:400; }
+  .parts dd.one { grid-column:1 / -1; margin:2px 0 0 16px; font-size:12px; font-weight:400; color:#8f99a4; text-align:left; }
   /* demand signals strip under the page head */
   .strip { background:var(--band2); color:#eef1f4; border-bottom:1px solid rgba(255,255,255,.06); }
   .strip .wrap { padding-top:18px; padding-bottom:20px; }
@@ -447,8 +462,6 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .findings { padding-left:1.1em; }
   .findings li { margin:0 0 14px; max-width:72ch; line-height:1.5; }
   .findings li a { color:var(--ink); }
-  .mixkey em { font-style:normal; white-space:nowrap; }
-  .mixnote { margin:-4px 0 14px; font-size:12.5px; line-height:1.4; color:#a3acb6; }
   .note { border:1px solid var(--line); border-left:3px solid var(--accent); background:var(--tint); padding:10px 14px; border-radius:0 10px 10px 0; margin:14px 0; max-width:none; font-size:14.5px; color:var(--soft); }
   .note small { font-size:inherit; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:0 1px 2px rgba(16,24,40,.04); }
@@ -1137,8 +1150,7 @@ ${topBar('', '', hasReceipts)}
     <span class="lab">Gamma spent since ${esc(niceDate(feed.countingSince))}</span>
     <b class="big">${usd(t.spentUsd)}</b>
     ${sparkline(trend)}${t.outsideSpentUsd === null || !(t.spentUsd > 0) ? '' : `
-    <div class="mixkey"><span><b>${usd(t.outsideSpentUsd)}</b>outside money, <em>${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}% of the total</em></span><span><b>${usd(t.emissionSpentUsd)}</b>paid by other subnets from their emissions</span>${hasBuyback(t) ? `<span class="own"><b>${usd(t.buybackSpentUsd)}</b>${esc(buybackTeams(feed) || 'a subnet team')} buying its own service. Not counted as outside money.</span>` : ''}</div>${feed.demandSignals?.outsideTopWallet && feed.demandSignals.outsideTopWallet.outsideShareWithout !== null ? `
-    <p class="mixnote">That ${Math.round((t.outsideSpentUsd / t.spentUsd) * 100)}% includes ${esc(topWalletWords(feed.demandSignals.outsideTopWallet))}. Without that wallet, outside money is ${pct(feed.demandSignals.outsideTopWallet.outsideShareWithout)} of the total.</p>` : ''}`}
+    ${mixRows(feed)}`}
     <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
   </aside>
 </div></div>${signalsStrip(feed)}
