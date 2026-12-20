@@ -34,14 +34,16 @@ export function renderWatch({ posts, users, ranAt, topics = DEFAULT_TOPICS, acco
     const handle = u ? u.username : p.author_id;
     const hit = topicsIn(p.text, topics);
     const m = p.public_metrics ?? {};
-    lines.push(`- ${p.created_at?.slice(0, 16).replace('T', ' ')} · @${handle} · https://x.com/${handle}/status/${p.id} · ${hit.length ? `FITS (${hit.join(', ')})` : 'skip'} · ${m.like_count ?? 0} likes, ${m.reply_count ?? 0} replies${repliesOpen(p) ? '' : ' · REPLIES LIMITED'}`);
+    const target = p.in_reply_to_user_id ? byId.get(p.in_reply_to_user_id) : null;
+    const replyTo = p.in_reply_to_user_id ? ` · reply to ${target ? `@${target.username} (${target.public_metrics?.followers_count ?? '?'} followers)` : 'someone'}` : '';
+    lines.push(`- ${p.created_at?.slice(0, 16).replace('T', ' ')} · @${handle} · https://x.com/${handle}/status/${p.id}${replyTo} · ${hit.length ? `FITS (${hit.join(', ')})` : 'skip'} · ${m.like_count ?? 0} likes, ${m.reply_count ?? 0} replies${repliesOpen(p) ? '' : ' · REPLIES LIMITED'}`);
     lines.push(`  ${(p.text ?? '').replace(/\s+/g, ' ').trim()}`);
   }
   lines.push('');
   return lines.join('\n');
 }
 
-export async function watchAccounts({ accounts = [], conversation = null, topics = DEFAULT_TOPICS, env, statePath, publicKeyPem, outPath, maxPosts = 20, capUsd = 0.2, now = new Date(), fetchImpl = fetch, log = console.log }) {
+export async function watchAccounts({ accounts = [], conversation = null, query = null, topics = DEFAULT_TOPICS, env, statePath, publicKeyPem, outPath, maxPosts = 20, capUsd = 0.2, now = new Date(), fetchImpl = fetch, log = console.log }) {
   const creds = { clientId: env.X_CLIENT_ID, clientSecret: env.X_CLIENT_SECRET, fetchImpl };
   if (!creds.clientId || !creds.clientSecret) {
     log('Watching X is not set up (no keys), so nothing was read.');
@@ -62,15 +64,16 @@ export async function watchAccounts({ accounts = [], conversation = null, topics
   state = { ...state, refreshToken: tokens.refreshToken ?? refreshToken, seededFrom };
   save(state);
 
-  const key = conversation ? `thread:${conversation}` : accounts.map((a) => a.replace(/^@/, '').toLowerCase()).sort().join(',');
+  // A raw query (one-off, for example `from:someone is:reply`) reads the last 7 days each time and keeps no since_id.
+  const key = query ? `query:${query}` : conversation ? `thread:${conversation}` : accounts.map((a) => a.replace(/^@/, '').toLowerCase()).sort().join(',');
   const sinceIds = { ...(state.watchSinceIds ?? {}) };
   // First run: only the last few hours, so the first alert is about something fresh.
-  const startTime = new Date(now.getTime() - (conversation ? 72 : 6) * 3_600_000).toISOString();
+  const startTime = new Date(now.getTime() - (query ? 7 * 24 : conversation ? 72 : 6) * 3_600_000).toISOString();
   const perRun = Math.min(maxPosts, Math.max(10, Math.floor(capUsd / PRICE.post)));
-  const found = await searchRecent(conversation ? threadQuery(conversation) : watchQuery(accounts), tokens.accessToken, { sinceId: sinceIds[key], startTime, maxResults: perRun, fetchImpl });
+  const found = await searchRecent(query ?? (conversation ? threadQuery(conversation) : watchQuery(accounts)), tokens.accessToken, { sinceId: query ? undefined : sinceIds[key], startTime, maxResults: perRun, withReplyTargets: Boolean(query), fetchImpl });
   if (found.newestId) sinceIds[key] = found.newestId;
   const spent = found.posts.length * PRICE.post + found.users.length * PRICE.user;
-  const digest = renderWatch({ posts: found.posts, users: found.users, ranAt: now, topics, accounts: conversation ? [`thread ${conversation}`] : accounts });
+  const digest = renderWatch({ posts: found.posts, users: found.users, ranAt: now, topics, accounts: query ? [`query ${query}`] : conversation ? [`thread ${conversation}`] : accounts });
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, lockForReader(digest, publicKeyPem));
   save({ ...state, watchSinceIds: sinceIds, watchRuns: (state.watchRuns ?? 0) + 1 });
