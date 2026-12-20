@@ -66,7 +66,10 @@ jobs:
           git commit -q -m "Reading of $(date -u +%Y-%m-%d)"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages
       # Tells Bing (which also feeds ChatGPT search and Copilot) which pages changed. Never fails the run.
+      # Only on the scheduled morning run: the numbers change on every build, so pinging on each manual
+      # re-run would send the same pages many times a day, which search engines treat as spam.
       - name: Tell search engines which pages changed (IndexNow)
+        if: github.event_name == 'schedule'
         continue-on-error: true
         run: |
           sleep 90 # give GitHub Pages time to publish before the search engines come to read
