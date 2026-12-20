@@ -48,18 +48,32 @@ const hasBuyback = (x) => typeof x?.buybackSpentUsd === 'number' && x.buybackSpe
 // "SN53 Engy" or "SN53 Engy and SN64 Chutes": the teams whose buybacks are counted.
 const buybackTeams = (feed) => (feed.teamBuybacks ?? []).map((b) => label(b.netuid)).join(' and ');
 
-// The three parts of the total, side by side under the front-page total and chart: outside money, emissions, and a team's own buyback.
+// The three parts of the total, listed under the front-page total beside the chart, with a bar showing their shares: outside money, emissions, and a team's own buyback.
 // The largest single outside wallet sits as one short line under outside money, so that number is never shown without it.
 function mixRows(feed) {
   const t = feed.totals;
   const part = (n) => `${Math.round((n / t.spentUsd) * 100)}%`;
   const w = feed.demandSignals?.outsideTopWallet;
   const row = (cls, name, amount, sub = '') => `<div class="${cls}"><dt>${name}</dt><dd>${usd(amount)}</dd><dd class="p">${part(amount)} of the total</dd>${sub}</div>`;
-  return `<dl class="parts">
+  const seg = (cls, amount) => `<i class="${cls}" style="width:${((amount / t.spentUsd) * 100).toFixed(1)}%"></i>`;
+  return `<div class="sharebar" aria-hidden="true">${seg('out', t.outsideSpentUsd)}${seg('emi', t.emissionSpentUsd)}${hasBuyback(t) ? seg('own', t.buybackSpentUsd) : ''}</div>
+    <dl class="parts">
       ${row('out', 'Outside money', t.outsideSpentUsd, w && w.outsideShareWithout !== null ? `<dd class="one">Largest single wallet: ${usd(w.usd)}. Without it, ${pct(w.outsideShareWithout)} of the total.</dd>` : '')}
       ${row('emi', 'Other subnets, from their emissions', t.emissionSpentUsd)}${hasBuyback(t) ? `
       ${row('own', `${esc(buybackTeams(feed) || 'A subnet team')} buying its own service`, t.buybackSpentUsd)}` : ''}
     </dl>`;
+}
+
+// "This is who we are", as four cells in the page head. The counts are real: services paid (kept by hand in BOUGHT),
+// write-ups published on the Purchases page, and subnets that accept Gamma in the latest reading.
+function whoCells(feed, published) {
+  const cell = (name, value, text) => `<li><span class="cname">${name}</span><b>${value}</b><small>${text}</small></li>`;
+  return `<ul class="cells who">
+    ${cell('We buy', `${BOUGHT.paid} services`, `paid at list price with our own funds; ${BOUGHT.hourly} checked about once an hour`)}
+    ${cell('We publish', `${published} ${published === 1 ? 'write-up' : 'write-ups'}`, 'what was charged, what was delivered and what failed')}
+    ${cell('We read the chain', `${feed.totals.subnetsAcceptingGamma} subnets`, 'that accept Gamma: who pays for their services, read every day')}
+    ${cell('Independent', 'No sponsors', `No stake in any subnet; the author holds TAO, Bittensor's main token. <a href="method.html">How this is done</a>.`)}
+  </ul>`;
 }
 
 // Total spent to date at each daily reading.
@@ -277,13 +291,15 @@ function signalRows(g) {
 }
 
 // The five signals in one row under the page head, linking to the full panel further down.
-function signalsStrip(feed) {
+// The dark band under the page head. It opens with the Gamma record (total, its parts and the chart, passed in as `lead`) and, when there are signals, ends with the five of them.
+function signalsStrip(feed, lead = '') {
   const g = feed.demandSignals;
-  if (!g) return '';
+  if (!g) return lead ? `
+<div class="strip"><div class="wrap">${lead}</div></div>` : '';
   const rows = signalRows(g);
   const hit = rows.filter((r) => r.status.tone === 'ok').length;
   return `
-<div class="strip"><div class="wrap">
+<div class="strip"><div class="wrap">${lead}
   <div class="striphead"><b>Is Gamma spending turning into outside demand? ${hit} of ${rows.length} levels reached.</b><span>The levels are our own judgment. The author holds TAO. <a href="#signals">All five signals, explained</a></span></div>
   <ol class="cells">
     ${rows.map((r) => `<li><span class="cname">${esc(r.name)}</span><b>${esc(r.short.value)}</b><small>${esc(r.short.of)}</small>${r.status.share === null ? '<span class="meter none" aria-hidden="true"></span>' : `<span class="meter ${r.status.tone}" aria-hidden="true"><i style="width:${Math.max(2, Math.round(r.status.share * 100))}%"></i></span>`}<span class="state ${r.status.tone}">${esc(r.short.words ?? r.status.words)}</span></li>`).join('\n    ')}
@@ -416,20 +432,26 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .stamp { font-family:var(--mono); font-size:12px; color:#8c96a2; letter-spacing:.01em; }
   .stamp::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#35c9a5; margin-right:8px; box-shadow:0 0 0 3px rgba(53,201,165,.18); vertical-align:1px; }
 
-  /* front page head: one column. Text, then the total beside an open chart, then the parts of the total in a row. */
-  /* Kept compact so the demand signals strip below still shows on a laptop's first screen. */
-  .hero.open .wrap { display:block; padding-top:26px; padding-bottom:0; }
+  /* front page head: who we are, as four cells. The Gamma record opens the band below it. */
+  .hero.open .wrap { display:block; padding-top:26px; padding-bottom:22px; }
   .hero.open .eyebrow { margin-bottom:8px; }
-  .hero.open h1 { font-size:40px; margin-bottom:10px; }
-  .hero.open .lede { font-size:16px; max-width:none; margin-bottom:6px; text-wrap:pretty; } .hero.open .soft { font-size:14.5px; max-width:none; margin:0; }
-  .ledger { display:grid; grid-template-columns:auto minmax(0,1fr); gap:36px; align-items:end; margin-top:16px; }
-  .ledger .lab { display:block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#9aa3ad; font-weight:600; }
-  .ledger .big { display:block; font-size:44px; font-weight:680; letter-spacing:-.03em; line-height:1.05; font-variant-numeric:tabular-nums; color:#fff; margin-top:4px; }
-  .ledger .stamp { display:block; margin-top:8px; }
-  .ledger .spark { height:96px; margin:0; } .ledger .saxis { margin-bottom:0; }
+  .hero.open h1 { font-size:40px; margin-bottom:14px; }
+  .cells.who { grid-template-columns:repeat(3, minmax(0,1fr)) minmax(0,1.35fr); }
+  .cells.who li { background:rgba(24,30,38,.6); padding:11px 15px 10px; }
+  .cells.who b { font-size:19px; } .cells.who small { margin-bottom:0; } .cells.who a { color:#35c9a5; }
+  /* the Gamma record: total, share bar and the parts on the left, the chart on the right */
+  .gamma { display:grid; grid-template-columns:minmax(0,460px) minmax(0,1fr); gap:44px; align-items:stretch; margin-bottom:20px; }
+  .gamma .tot { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; }
+  .gamma .lab { display:block; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:#9aa3ad; font-weight:600; }
+  .gamma .big { display:block; font-size:38px; font-weight:680; letter-spacing:-.025em; line-height:1.15; font-variant-numeric:tabular-nums; color:#fff; margin-top:2px; }
+  .gamma .stamp { text-align:right; line-height:1.5; padding-bottom:5px; font-size:11.5px; } .gamma .stamp::before { display:none; } .gamma .stamp i { display:none; font-style:normal; }
+  .gamma .plotted { display:flex; flex-direction:column; }
+  .gamma .spark { flex:1; min-height:150px; height:auto; margin:4px 0 0; } .gamma .spark svg { position:absolute; inset:0; } .gamma .saxis { margin-bottom:0; }
+  .sharebar { display:flex; gap:3px; height:8px; margin:10px 0 4px; }
+  .sharebar i { display:block; border-radius:3px; background:#35c9a5; } .sharebar .emi { background:#8e9bab; } .sharebar .own { background:#6fa8e8; }
   .spark { position:relative; height:112px; margin:6px 0 0; border-bottom:1px solid rgba(255,255,255,.22); background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)) 0 0/100% 1px no-repeat, linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)) 0 50%/100% 1px no-repeat; }
   .spark svg { display:block; width:100%; height:100%; overflow:visible; }
-  .spark .sout { fill:#35c9a5; opacity:.30; } .spark .semit { fill:#8592a1; opacity:.22; } .spark .sown { fill:#7aa7d6; opacity:.45; }
+  .spark .sout { fill:#35c9a5; opacity:.32; } .spark .semit { fill:#8e9bab; opacity:.26; } .spark .sown { fill:#6fa8e8; opacity:.8; }
   .spark .sline { fill:none; stroke:#35c9a5; stroke-width:2.25; vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round; }
   .spark .sline2 { fill:none; stroke:#8e99a5; stroke-width:1.25; vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round; }
   .spark .sdot { position:absolute; right:-4px; width:8px; height:8px; margin-top:-4px; border-radius:50%; background:#eef1f4; }
@@ -438,18 +460,19 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .sgrid { position:absolute; inset:0; pointer-events:none; } .sgrid span { position:absolute; left:0; font-size:11px; color:#7f8995; font-variant-numeric:tabular-nums; transform:translateY(3px); }
   .sgrid span + span { top:50%; }
   .saxis { display:flex; justify-content:space-between; font-size:11.5px; color:#7f8995; padding-top:6px; margin-bottom:12px; }
-  .parts { display:grid; grid-template-columns:minmax(0,1.3fr); grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; margin:12px 0 0; border-top:1px solid rgba(255,255,255,.1); }
-  .parts div { padding:11px 22px 13px 0; }
-  .parts div + div { padding-left:22px; border-left:1px solid rgba(255,255,255,.08); }
-  .parts dt { font-size:13px; color:#a3acb6; }
-  .parts dt::before { content:""; display:inline-block; width:8px; height:8px; border-radius:2px; background:#35c9a5; margin-right:8px; }
-  .parts .emi dt::before { background:#8592a1; } .parts .own dt::before { background:#7aa7d6; }
-  .parts dd { display:inline-block; margin:2px 10px 0 0; font-size:21px; font-weight:650; color:#fff; font-variant-numeric:tabular-nums; }
-  .parts dd.p { margin-right:0; font-size:14px; font-weight:400; color:#a3acb6; }
-  .parts dd.one { display:block; margin:2px 0 0; font-size:12.5px; font-weight:400; color:#8f99a4; text-wrap:balance; }
+  .parts { margin:0; font-size:13.5px; color:#d3d9df; }
+  .parts div { display:grid; grid-template-columns:1fr auto auto; gap:0 14px; align-items:baseline; padding:7px 0 7px 12px; border-top:1px solid rgba(255,255,255,.08); position:relative; }
+  .parts div:first-child { border-top:0; }
+  .parts div::before { content:""; position:absolute; left:0; top:8px; bottom:8px; width:4px; border-radius:2px; background:#35c9a5; }
+  .parts .emi::before { background:#8e9bab; } .parts .own::before { background:#6fa8e8; }
+  .parts dd { margin:0; color:#eef1f4; font-weight:650; font-variant-numeric:tabular-nums; text-align:right; }
+  .parts dd.p { color:#a3acb6; font-weight:400; min-width:104px; }
+  .parts .out dt { color:#fff; font-weight:600; } .parts .out dd, .parts .out dd.p { color:#35c9a5; } .parts .out dd.p { font-weight:600; }
+  .parts .own dd { color:#9cc3f0; } .parts .own dd.p { color:#8fb3de; }
+  .parts dd.one { grid-column:1 / -1; text-align:left; font-size:12px; font-weight:400; color:#8f99a4 !important; margin:1px 0 0; }
   /* demand signals strip under the page head */
   .strip { background:var(--band2); color:#eef1f4; border-bottom:1px solid rgba(255,255,255,.06); }
-  .strip .wrap { padding-top:18px; padding-bottom:20px; }
+  .strip .wrap { padding-top:20px; padding-bottom:20px; }
   .striphead { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 20px; margin-bottom:14px; }
   .striphead b { font-size:15.5px; font-weight:650; }
   .striphead span { font-size:13px; color:#9aa3ad; } .striphead a { color:#35c9a5; }
@@ -575,9 +598,8 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   @media (max-width: 900px) {
     .hero .wrap { grid-template-columns:1fr; gap:32px; padding-top:44px; padding-bottom:40px; }
     h1 { font-size:40px; } .hero.open h1 { font-size:34px; }
-    .ledger { grid-template-columns:1fr; gap:14px; margin-top:18px; } .ledger .big { font-size:40px; }
-    .parts { grid-auto-flow:row; grid-template-columns:1fr; margin-top:12px; }
-    .parts div, .parts div + div { padding:12px 0 14px; border-left:0; } .parts div + div { border-top:1px solid rgba(255,255,255,.08); }
+    .cells.who { grid-template-columns:1fr 1fr; } .cells.who li:last-child { grid-column:auto; }
+    .gamma { grid-template-columns:1fr; gap:16px; } .gamma .spark { min-height:130px; }
     .duo { grid-template-columns:1fr; }
     footer .wrap { grid-template-columns:1fr; gap:28px; }
   }
@@ -595,9 +617,10 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   @media (max-width: 640px) {
     h1, .hero.plain h1 { font-size:32px; } .hero.open h1 { font-size:28px; }
     .lede { font-size:17px; }
-    .hero .wrap { padding-top:32px; padding-bottom:32px; } .hero.open .wrap { padding-top:22px; padding-bottom:4px; }
-    .hero.open .lede { line-height:1.5; } .hero.open .soft { font-size:14px; }
-    .ledger .big { font-size:36px; } .ledger .spark { height:96px; }
+    .hero .wrap { padding-top:32px; padding-bottom:32px; } .hero.open .wrap { padding-top:22px; padding-bottom:20px; }
+    .gamma .big { font-size:34px; } .parts dd.p { min-width:0; }
+    .gamma .tot { display:block; } .gamma .stamp { display:block; text-align:left; padding:4px 0 0; } .gamma .stamp br { display:none; } .gamma .stamp i { display:inline; }
+    .parts div { grid-template-columns:1fr auto; } .parts dt { grid-column:1 / -1; } .parts dd { text-align:left; } .parts dd.p { text-align:right; }
     section, .sec { margin-top:40px; }
     .tiles { grid-template-columns: 1fr 1fr; }
     .tile { padding:14px 14px 13px; }
@@ -1155,18 +1178,15 @@ ${topBar('', '', hasReceipts)}
 <div class="hero open"><div class="wrap">
   <span class="eyebrow">Independent · self-funded · updated daily</span>
   <h1>An independent buyer's record of Bittensor</h1>
-  <p class="lede">Subnet Ledger buys subnet services at list price with its own funds and publishes what was charged, what was delivered and what failed.</p>
-  <p class="soft">Alongside that, a daily record of who pays for subnet services in Gamma, read from the public chain. No sponsors. No stake in any subnet; the author holds TAO, Bittensor's main token. <a href="method.html">How this is done</a>.</p>
-  <div class="ledger">
+  ${whoCells(feed, shown.length)}
+</div></div>${signalsStrip(feed, `
+  <div class="gamma">
     <div class="sum">
-      <span class="lab">Gamma spent since ${esc(niceDate(feed.countingSince))}</span>
-      <b class="big">${usd(t.spentUsd)}</b>
-      <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
+      <div class="tot"><span><span class="lab">Gamma spent since ${esc(niceDate(feed.countingSince))}</span><b class="big">${usd(t.spentUsd)}</b></span><span class="stamp">Updated ${esc(niceTime(feed.updated))}<i> · </i><br>block ${feed.block}</span></div>${t.outsideSpentUsd === null || !(t.spentUsd > 0) ? '' : `
+    ${mixRows(feed)}`}
     </div>
     <div class="plotted">${sparkline(trend)}</div>
-  </div>${t.outsideSpentUsd === null || !(t.spentUsd > 0) ? '' : `
-  ${mixRows(feed)}`}
-</div></div>${signalsStrip(feed)}
+  </div>`)}
 <main>
 ${hasReceipts ? `
   <section>
