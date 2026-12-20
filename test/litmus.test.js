@@ -694,16 +694,73 @@ test('outside money is shown with its single largest wallet, and the share witho
   assert.doesNotMatch(site['feed.json'], /bigPayer|hkBig/);
 });
 
-test('a payment the team told us was its own buyback is labelled as one, and smaller wallets at that subnet are not', async () => {
-  const { buybackOf, topWalletWords, topWalletSentence, buildMethodHtml, ENGY_BUYBACK_NOTE } = await import('../src/litmus/page.js');
-  const big = { usd: 115287, share: 0.43, netuid: 53, netuidShare: 1, outsideShareWithout: 0.41, mostlyBetween: null };
-  assert.equal(buybackOf(big).saidOn, '2026-12-20');
-  assert.equal(buybackOf({ ...big, usd: 600 }), null);
-  assert.equal(buybackOf({ ...big, netuid: 51 }), null);
-  assert.equal(buybackOf({ ...big, netuidShare: 0.6 }), null);
-  assert.equal(topWalletWords(big), '$115,287 that SN53 Engy told us was its own buyback, not a customer payment');
-  assert.match(topWalletSentence(big, 'the outside money'), /^\$115,287 of the outside money \(43%\) was SN53 Engy's own buyback, not a customer payment, the team told us\.$/);
-  assert.match(topWalletWords({ ...big, netuid: 51 }), /from one wallet, all at SN51 Lium/);
-  assert.match(buildMethodHtml(true, true, []), /Added December 20, 2026: the largest outside wallet/);
-  assert.match(ENGY_BUYBACK_NOTE, /still inside the "outside money" totals/);
+test("a team's own buyback is its own group: not outside money, not emissions", async () => {
+  const { BUYBACK_NOTE } = await import('../src/litmus/page.js');
+  // Same nine readings as above, with the SN53 payment declared as the team's own buyback.
+  const reading = (i) => {
+    const big = i === 8 ? 600n * USD : 0n;
+    const deposits = [
+      { netuid: 51, hotkey: 'hkOwner3', coldkey: 'ownerOf3', balance: 0n },
+      { netuid: 64, hotkey: 'hkA', coldkey: 'a', balance: 0n },
+      { netuid: 64, hotkey: 'hkB', coldkey: 'b', balance: 0n },
+      { netuid: 53, hotkey: 'hkBig', coldkey: 'bigPayer', balance: 0n },
+      { netuid: 53, hotkey: 'hkSmall', coldkey: 'smallPayer', balance: 0n },
+    ];
+    const spent = [
+      { netuid: 51, service: 's', hotkey: 'hkOwner3', amount: BigInt(100 * (i + 1)) * USD },
+      { netuid: 64, service: 's', hotkey: 'hkA', amount: BigInt(30 * (i + 1)) * USD },
+      { netuid: 64, service: 's', hotkey: 'hkB', amount: BigInt(20 * (i + 1)) * USD },
+      { netuid: 53, service: 's', hotkey: 'hkSmall', amount: 50n * USD },
+      ...(big > 0n ? [{ netuid: 53, service: 's', hotkey: 'hkBig', amount: big }] : []),
+    ];
+    return { block: 7200 * (i + 1), hash: '0x', ts: Date.UTC(2026, 11, 11 + i, 11), enabled: [51, 53, 64], deposits, spent, routes: [{ source: 3, target: 51, coldkey: 'ownerOf3' }] };
+  };
+  const series = Array.from({ length: 9 }, (_, i) => reading(i));
+  const buybacks = [{ netuid: 53, minUsd: 500, saidOn: '2026-12-20', basis: 'team statement' }];
+  const report = computeMetrics(series.at(-1), [], series, { buybacks });
+  // Outside 270 + 180 + 50 = 500; emissions 900; buyback 600; total 2,000.
+  assert.equal(report.totals.spentUsd, 2000);
+  assert.equal(report.totals.outsideSpentUsd, 500);
+  assert.equal(report.totals.emissionSpentUsd, 900);
+  assert.equal(report.totals.buybackSpentUsd, 600);
+  const sn53 = report.subnets.find((s) => s.netuid === 53);
+  assert.equal(sn53.buybackSpentUsd, 600);
+  assert.equal(sn53.outsideSpentUsd, 50);
+  assert.equal(sn53.outsidePayers, 1);
+  assert.equal(sn53.outsideTopWalletUsd, 50);
+  assert.equal(report.subnets.find((s) => s.netuid === 64).buybackSpentUsd, 0);
+  // The signals: the share is of all spending, and the largest outside wallet is no longer the team's.
+  assert.equal(report.signals.outsideShare, 0.25);
+  assert.equal(report.signals.buybackUsd, 600);
+  assert.equal(Math.round(report.signals.buybackWeekUsd), 600);
+  assert.equal(report.signals.outsideTopWallet.usd, 270);
+  assert.equal(report.signals.outsideTopWallet.netuid, 64);
+  assert.equal(report.signals.daily.at(-1).buybackUsd, 600);
+  assert.equal(report.signals.daily.at(-2).buybackUsd, 0);
+  // Below the size in the list, nothing moves; and the default list leaves this small payment alone.
+  assert.equal(computeMetrics(series.at(-1), [], series, { buybacks: [{ netuid: 53, minUsd: 1000 }] }).totals.buybackSpentUsd, 0);
+  assert.equal(computeMetrics(series.at(-1), [], series).totals.outsideSpentUsd, 1100);
+  // An emission-funded wallet is never taken for a buyback.
+  assert.equal(computeMetrics(series.at(-1), [], series, { buybacks: [{ netuid: 51, minUsd: 100 }] }).totals.buybackSpentUsd, 0);
+
+  const site = buildSite(report, series);
+  const feed = JSON.parse(site['feed.json']);
+  assert.equal(feed.totals.buybackSpentUsd, 600);
+  assert.equal(feed.totals.outsideSpentUsd + feed.totals.emissionSpentUsd + feed.totals.buybackSpentUsd, feed.totals.spentUsd);
+  assert.equal(feed.subnets.find((s) => s.netuid === 53).buybackSpentUsd, 600);
+  assert.deepEqual(feed.trend.at(-1), { date: '2026-12-19', spentUsd: 2000, outsideSpentUsd: 500, buybackSpentUsd: 600 });
+  assert.equal(feed.trend.at(-2).buybackSpentUsd, undefined);
+  assert.equal(feed.demandSignals.buybackUsd, 600);
+  assert.match(site['index.html'], /<b>\$500<\/b>outside money, <em>25% of the total<\/em>/);
+  assert.match(site['index.html'], /<span class="own"><b>\$600<\/b>SN53 Engy buying its own service\. Not counted as outside money\.<\/span>/);
+  assert.match(site['index.html'], /class="sown"/);
+  assert.match(site['sn/53.html'], /\$600 of the spending was Engy's own buyback/);
+  assert.match(site['facts.html'], /A team's own buyback, counted apart from both: \$600 \(SN53 Engy, by the team's own statement\)/);
+  assert.match(site['llms.txt'], /\$600 was a team's own buyback \(SN53 Engy\)/);
+  assert.match(site['method.html'], /Changed December 20, 2026: a subnet team buying its own service/);
+  assert.match(BUYBACK_NOTE, /only when the team itself tells us, or when the chain proves it/);
+  assert.ok(feed.thisWeek.some((line) => /\$600 of this week's spending was SN53 Engy buying its own service/.test(line)));
+  // Without a buyback nothing about it shows.
+  const plain = buildSite(computeMetrics(series.at(-1), [], series), series);
+  assert.doesNotMatch(plain['index.html'], /class="own"|class="sown"/);
 });

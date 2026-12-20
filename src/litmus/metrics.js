@@ -51,6 +51,31 @@ function emissionWallets(snapshot, series) {
   return wallets;
 }
 
+// Payments that are a subnet team buying its own service (a buyback). They are counted as their own group, apart from
+// outside money and from emission-funded spending. A payment is listed here only when the team itself has told us, or
+// when the chain proves it, and each entry has a dated note on the method page. Matched by subnet and size, not by
+// address, because this site does not publish other people's wallet addresses: the entry stands for the largest
+// wallet at that subnet that is not emission-funded, once it has spent at least minUsd there. All of that wallet's
+// spending at that subnet is then counted as the team's own, in every reading.
+export const TEAM_BUYBACKS = [{ netuid: 53, minUsd: 100000, saidOn: '2026-12-20', basis: 'team statement' }];
+
+// Which wallet each entry stands for, judged on the latest reading. Returns Map(netuid -> Set of wallets).
+function buybackWallets(snapshot, ownerOf, fromEmissions, list) {
+  const out = new Map();
+  for (const entry of list ?? []) {
+    const subsidised = fromEmissions?.get(entry.netuid) ?? new Set();
+    const byPayer = new Map();
+    for (const s of snapshot.spent) {
+      if (s.netuid !== entry.netuid) continue;
+      const payer = ownerOf(s.netuid, s.hotkey);
+      if (!subsidised.has(payer)) byPayer.set(payer, (byPayer.get(payer) ?? 0n) + s.amount);
+    }
+    const top = [...byPayer].sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0))[0];
+    if (top && gammaToUsd(top[1]) >= entry.minUsd) out.set(entry.netuid, new Set([top[0]]));
+  }
+  return out;
+}
+
 // The one-line verdict shown next to each subnet. Thresholds are judgment calls, kept in one place.
 export function readLabel(m) {
   if (m.spentUsd < 100) return { text: 'Too early to tell', tone: 'neutral' };
@@ -117,28 +142,31 @@ const DAY_MS = 86400000;
 // Five signals of whether Gamma spending is turning into demand from outside customers.
 // Everything is worked out from the daily readings. Returns null when the readings do not record
 // which spending came from other subnets' emissions, because the signals rest on that split.
-export function demandSignals(snapshot, events = [], series = [], subnets = []) {
+export function demandSignals(snapshot, events = [], series = [], subnets = [], { buybacks = TEAM_BUYBACKS } = {}) {
   const fromEmissions = emissionWallets(snapshot, series);
   if (!fromEmissions) return null;
   const ownerOf = ownerLookup(snapshot, events, series);
+  const teamOwn = buybackWallets(snapshot, ownerOf, fromEmissions, buybacks);
   const readings = (series.length > 0 && series.at(-1).block === snapshot.block ? series : [...series, snapshot]).filter((r) => Number.isFinite(r.ts));
   const none = new Set();
-  // For one reading: outside money so far, emission-funded money so far, and each outside wallet's total.
+  // For one reading: outside money so far, emission-funded money so far, teams' own buybacks so far, and each outside wallet's total.
   const view = (reading) => {
     let outside = 0n;
     let emission = 0n;
+    let buyback = 0n;
     const wallets = new Map();
     const places = new Map(); // `${netuid}|${wallet}` -> outside money that wallet spent at that subnet
     for (const s of reading.spent) {
       const payer = ownerOf(s.netuid, s.hotkey);
       if ((fromEmissions.get(s.netuid) ?? none).has(payer)) emission += s.amount;
+      else if ((teamOwn.get(s.netuid) ?? none).has(payer)) buyback += s.amount;
       else {
         outside += s.amount;
         wallets.set(payer, (wallets.get(payer) ?? 0n) + s.amount);
         places.set(`${s.netuid}|${payer}`, (places.get(`${s.netuid}|${payer}`) ?? 0n) + s.amount);
       }
     }
-    return { ts: reading.ts, outside, emission, wallets, places };
+    return { ts: reading.ts, outside, emission, buyback, wallets, places };
   };
   const views = readings.map(view);
   const latest = views.at(-1);
@@ -151,22 +179,22 @@ export function demandSignals(snapshot, events = [], series = [], subnets = []) 
   const at = (ts) => {
     if (ts < first.ts) return null;
     const after = views.findIndex((v) => v.ts >= ts);
-    if (after <= 0) return { outsideUsd: gammaToUsd(views[Math.max(after, 0)].outside), emissionUsd: gammaToUsd(views[Math.max(after, 0)].emission) };
+    if (after <= 0) return { outsideUsd: gammaToUsd(views[Math.max(after, 0)].outside), emissionUsd: gammaToUsd(views[Math.max(after, 0)].emission), buybackUsd: gammaToUsd(views[Math.max(after, 0)].buyback) };
     const a = views[after - 1];
     const b = views[after];
     const part = (ts - a.ts) / (b.ts - a.ts);
     const mix = (x, y) => gammaToUsd(x) + (gammaToUsd(y) - gammaToUsd(x)) * part;
-    return { outsideUsd: mix(a.outside, b.outside), emissionUsd: mix(a.emission, b.emission) };
+    return { outsideUsd: mix(a.outside, b.outside), emissionUsd: mix(a.emission, b.emission), buybackUsd: mix(a.buyback, b.buyback) };
   };
   // Outside and emission-funded money in each of the last four 7-day stretches, newest first. null = the readings do not go that far back.
   const weeks = [];
   for (let k = 0; k < SIGNAL_LEVELS.weeksInARow; k += 1) {
     const end = at(latest.ts - k * 7 * DAY_MS);
     const start = at(latest.ts - (k + 1) * 7 * DAY_MS);
-    weeks.push(end && start ? { outsideUsd: end.outsideUsd - start.outsideUsd, emissionUsd: end.emissionUsd - start.emissionUsd } : null);
+    weeks.push(end && start ? { outsideUsd: end.outsideUsd - start.outsideUsd, emissionUsd: end.emissionUsd - start.emissionUsd, buybackUsd: end.buybackUsd - start.buybackUsd } : null);
   }
   const week = weeks[0];
-  const total = latest.outside + latest.emission;
+  const total = latest.outside + latest.emission + latest.buyback;
 
   // The single largest outside wallet in the last 7 days, read off the same straight line as the weekly totals.
   // Shown next to the weekly figure so one large payment cannot pass for broad demand. Never names the wallet.
@@ -202,7 +230,7 @@ export function demandSignals(snapshot, events = [], series = [], subnets = []) 
     if (top && week.outsideUsd > 0) {
       const usd = Math.min(top.usd, week.outsideUsd);
       const [netuid, there] = [...top.places].sort((x, y) => y[1] - x[1])[0];
-      const all = week.outsideUsd + week.emissionUsd;
+      const all = week.outsideUsd + week.emissionUsd + week.buybackUsd;
       weekTop = {
         usd,
         share: usd / week.outsideUsd,
@@ -264,7 +292,10 @@ export function demandSignals(snapshot, events = [], series = [], subnets = []) 
     outsideWeekUsd: week ? week.outsideUsd : null,
     outsideWeeksUsd: weeks.map((w) => (w ? w.outsideUsd : null)),
     outsideShare: total > 0n ? share(latest.outside, total) : null,
-    outsideShareWeek: week && week.outsideUsd + week.emissionUsd > 0 ? week.outsideUsd / (week.outsideUsd + week.emissionUsd) : null,
+    outsideShareWeek: week && week.outsideUsd + week.emissionUsd + week.buybackUsd > 0 ? week.outsideUsd / (week.outsideUsd + week.emissionUsd + week.buybackUsd) : null,
+    // Teams buying their own service: so far, and in the last 7 days. Not outside money and not emission-funded.
+    buybackUsd: gammaToUsd(latest.buyback),
+    buybackWeekUsd: week ? week.buybackUsd : null,
     // How much of the outside money came from the single largest outside wallet. Shown beside the totals; the levels do not use it.
     outsideTopWallet: allTop,
     outsideTopWalletWeek: weekTop,
@@ -283,19 +314,20 @@ export function demandSignals(snapshot, events = [], series = [], subnets = []) 
     // Whether services that buy on behalf of AI agents are among the largest outside buyers. Judged by hand, not computed.
     agentBuyersSeen: false,
     // Outside and emission-funded money so far at each reading, for the front-page chart.
-    daily: views.map((v) => ({ ts: v.ts, outsideUsd: gammaToUsd(v.outside), emissionUsd: gammaToUsd(v.emission) })),
+    daily: views.map((v) => ({ ts: v.ts, outsideUsd: gammaToUsd(v.outside), emissionUsd: gammaToUsd(v.emission), buybackUsd: gammaToUsd(v.buyback) })),
   };
 }
 
 // snapshot: the latest reading. events: full history if it was ever loaded (optional).
 // series: all saved readings, oldest first, about a day apart (optional).
-export function computeMetrics(snapshot, events = [], series = []) {
+export function computeMetrics(snapshot, events = [], series = [], { buybacks = TEAM_BUYBACKS } = {}) {
   const ownerOf = ownerLookup(snapshot, events, series);
   const hasEvents = events.length > 0;
   const hasSeries = series.length >= 3;
   const hasHistory = hasEvents || hasSeries;
   const seriesDays = hasSeries ? activeDaysFromSeries(series, ownerOf) : null;
   const fromEmissions = emissionWallets(snapshot, series);
+  const teamOwn = buybackWallets(snapshot, ownerOf, fromEmissions, fromEmissions ? buybacks : []);
   const netuids = new Set([...snapshot.enabled, ...snapshot.deposits.map((d) => d.netuid), ...snapshot.spent.map((s) => s.netuid), ...events.map((e) => e.netuid)]);
 
   const subnets = [];
@@ -330,6 +362,7 @@ export function computeMetrics(snapshot, events = [], series = []) {
       emissionMintedShare: null,
       emissionFundedSpendShare: null,
       emissionSpentUsd: null,
+      buybackSpentUsd: null,
       outsideSpentUsd: null,
       outsidePayers: null,
       outsideTopWalletUsd: null,
@@ -380,24 +413,28 @@ export function computeMetrics(snapshot, events = [], series = []) {
       m.repeatRate = byPayer.size > 0 ? repeat / byPayer.size : null;
     }
 
-    // Split the spending: wallets of other subnets paying from their emissions, and everyone else.
+    // Split the spending: wallets of other subnets paying from their emissions, the team's own buybacks, and everyone else.
     if (fromEmissions) {
       const subsidised = fromEmissions.get(netuid) ?? new Set();
+      const own = teamOwn.get(netuid) ?? new Set();
       let emissionSpent = 0n;
+      let buybackSpent = 0n;
       let outsidePayers = 0;
       let outsideTop = 0n;
       for (const [payer, amount] of byPayer) {
         if (subsidised.has(payer)) emissionSpent += amount;
+        else if (own.has(payer)) buybackSpent += amount;
         else {
           outsidePayers += 1;
           if (amount > outsideTop) outsideTop = amount;
         }
       }
       m.emissionSpentUsd = gammaToUsd(emissionSpent);
-      m.outsideSpentUsd = gammaToUsd(spent - emissionSpent);
+      m.buybackSpentUsd = gammaToUsd(buybackSpent);
+      m.outsideSpentUsd = gammaToUsd(spent - emissionSpent - buybackSpent);
       m.outsidePayers = outsidePayers;
       m.outsideTopWalletUsd = gammaToUsd(outsideTop);
-      m.outsideTopWalletShare = share(outsideTop, spent - emissionSpent);
+      m.outsideTopWalletShare = share(outsideTop, spent - emissionSpent - buybackSpent);
       m.emissionFundedSpendShare = share(emissionSpent, spent);
     }
 
@@ -418,12 +455,13 @@ export function computeMetrics(snapshot, events = [], series = []) {
       subnetsWithSpend: subnets.filter((s) => s.spentUsd > 0).length,
       spentUsd: subnets.reduce((t, s) => t + s.spentUsd, 0),
       emissionSpentUsd: fromEmissions ? subnets.reduce((t, s) => t + s.emissionSpentUsd, 0) : null,
+      buybackSpentUsd: fromEmissions ? subnets.reduce((t, s) => t + s.buybackSpentUsd, 0) : null,
       outsideSpentUsd: fromEmissions ? subnets.reduce((t, s) => t + s.outsideSpentUsd, 0) : null,
       outstandingUsd: subnets.reduce((t, s) => t + s.outstandingUsd, 0),
       payers: allPayers.size,
       holders: new Set(snapshot.deposits.map((d) => d.coldkey)).size,
     },
-    signals: demandSignals(snapshot, events, series, subnets),
+    signals: demandSignals(snapshot, events, series, subnets, { buybacks }),
     subnets,
   };
 }
@@ -435,7 +473,7 @@ export function formatReport(report) {
   const t = report.totals;
   const lines = [
     `Subnet Ledger · block ${report.block} · ${new Date(report.ts).toISOString().slice(0, 16).replace('T', ' ')} UTC`,
-    ...(t.outsideSpentUsd === null ? [] : [`Outside money ${usd(t.outsideSpentUsd)} · paid by other subnets from their emissions ${usd(t.emissionSpentUsd)}`]),
+    ...(t.outsideSpentUsd === null ? [] : [`Outside money ${usd(t.outsideSpentUsd)} · paid by other subnets from their emissions ${usd(t.emissionSpentUsd)}${t.buybackSpentUsd > 0 ? ` · teams' own buybacks ${usd(t.buybackSpentUsd)}` : ''}`]),
     `Spent ${usd(t.spentUsd)} by ${t.payers} payers on ${t.subnetsWithSpend} subnets · ${t.subnetsEnabled} subnets accept Gamma · ${usd(t.outstandingUsd)} unspent in ${t.holders} wallets`,
     report.hasHistory ? `"Came back" = paid on two or more separate days, from ${report.hasEvents ? 'the full history' : `${report.readings} daily readings`}.` : '(History not loaded yet, so "came back" shows —. Run: npm run litmus -- history)',
     '',
