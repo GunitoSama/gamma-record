@@ -415,7 +415,8 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .top nav { display:flex; gap:26px; font-size:14.5px; height:100%; }
   .top nav a { color:#b4bcc6; text-decoration:none; white-space:nowrap; display:flex; align-items:center; border-bottom:2px solid transparent; border-top:2px solid transparent; }
   .top nav a:hover { color:#fff; }
-  .top nav a[aria-current] { color:#fff; border-bottom-color:#35c9a5; }
+  .top nav a[aria-current] { color:#35c9a5; font-weight:600; border-bottom-color:#35c9a5; }
+  .top nav a[aria-current]:hover { color:#35c9a5; }
 
   /* page head */
   .hero { color:#eef1f4; background:
