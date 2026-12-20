@@ -57,7 +57,7 @@ function emissionWallets(snapshot, series) {
 // address, because this site does not publish other people's wallet addresses: the entry stands for the largest
 // wallet at that subnet that is not emission-funded, once it has spent at least minUsd there. All of that wallet's
 // spending at that subnet is then counted as the team's own, in every reading.
-export const TEAM_BUYBACKS = [{ netuid: 53, minUsd: 100000, saidOn: '2026-12-20', basis: 'team statement' }];
+export const TEAM_BUYBACKS = [{ netuid: 53, minUsd: 100000, saidOn: '2026-12-19', basis: 'team statement' }];
 
 // Which wallet each entry stands for, judged on the latest reading. Returns Map(netuid -> Set of wallets).
 function buybackWallets(snapshot, ownerOf, fromEmissions, list) {
