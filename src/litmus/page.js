@@ -417,14 +417,16 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .stamp::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#35c9a5; margin-right:8px; box-shadow:0 0 0 3px rgba(53,201,165,.18); vertical-align:1px; }
 
   /* front page head: one column. Text, then the total beside an open chart, then the parts of the total in a row. */
-  .hero.open .wrap { display:block; padding-top:44px; padding-bottom:0; }
-  .hero.open h1 { font-size:54px; }
-  .hero.open .lede { max-width:74ch; } .hero.open .soft { max-width:92ch; }
-  .ledger { display:grid; grid-template-columns:auto minmax(0,1fr); gap:40px; align-items:end; margin-top:30px; }
+  /* Kept compact so the demand signals strip below still shows on a laptop's first screen. */
+  .hero.open .wrap { display:block; padding-top:26px; padding-bottom:0; }
+  .hero.open .eyebrow { margin-bottom:8px; }
+  .hero.open h1 { font-size:40px; margin-bottom:10px; }
+  .hero.open .lede { font-size:16px; max-width:none; margin-bottom:6px; text-wrap:pretty; } .hero.open .soft { font-size:14.5px; max-width:none; margin:0; }
+  .ledger { display:grid; grid-template-columns:auto minmax(0,1fr); gap:36px; align-items:end; margin-top:16px; }
   .ledger .lab { display:block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#9aa3ad; font-weight:600; }
-  .ledger .big { display:block; font-size:60px; font-weight:680; letter-spacing:-.03em; line-height:1.05; font-variant-numeric:tabular-nums; color:#fff; margin-top:6px; }
-  .ledger .stamp { display:block; margin-top:10px; }
-  .ledger .spark { height:150px; margin:0; } .ledger .saxis { margin-bottom:0; }
+  .ledger .big { display:block; font-size:44px; font-weight:680; letter-spacing:-.03em; line-height:1.05; font-variant-numeric:tabular-nums; color:#fff; margin-top:4px; }
+  .ledger .stamp { display:block; margin-top:8px; }
+  .ledger .spark { height:96px; margin:0; } .ledger .saxis { margin-bottom:0; }
   .spark { position:relative; height:112px; margin:6px 0 0; border-bottom:1px solid rgba(255,255,255,.22); background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)) 0 0/100% 1px no-repeat, linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)) 0 50%/100% 1px no-repeat; }
   .spark svg { display:block; width:100%; height:100%; overflow:visible; }
   .spark .sout { fill:#35c9a5; opacity:.30; } .spark .semit { fill:#8592a1; opacity:.22; } .spark .sown { fill:#7aa7d6; opacity:.45; }
@@ -436,15 +438,15 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .sgrid { position:absolute; inset:0; pointer-events:none; } .sgrid span { position:absolute; left:0; font-size:11px; color:#7f8995; font-variant-numeric:tabular-nums; transform:translateY(3px); }
   .sgrid span + span { top:50%; }
   .saxis { display:flex; justify-content:space-between; font-size:11.5px; color:#7f8995; padding-top:6px; margin-bottom:12px; }
-  .parts { display:grid; grid-template-columns:repeat(auto-fit, minmax(0,1fr)); grid-auto-flow:column; margin:22px 0 0; border-top:1px solid rgba(255,255,255,.1); }
-  .parts div { padding:16px 22px 20px 0; }
+  .parts { display:grid; grid-template-columns:minmax(0,1.3fr); grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; margin:12px 0 0; border-top:1px solid rgba(255,255,255,.1); }
+  .parts div { padding:11px 22px 13px 0; }
   .parts div + div { padding-left:22px; border-left:1px solid rgba(255,255,255,.08); }
   .parts dt { font-size:13px; color:#a3acb6; }
   .parts dt::before { content:""; display:inline-block; width:8px; height:8px; border-radius:2px; background:#35c9a5; margin-right:8px; }
   .parts .emi dt::before { background:#8592a1; } .parts .own dt::before { background:#7aa7d6; }
-  .parts dd { display:inline-block; margin:4px 10px 0 0; font-size:24px; font-weight:650; color:#fff; font-variant-numeric:tabular-nums; }
+  .parts dd { display:inline-block; margin:2px 10px 0 0; font-size:21px; font-weight:650; color:#fff; font-variant-numeric:tabular-nums; }
   .parts dd.p { margin-right:0; font-size:14px; font-weight:400; color:#a3acb6; }
-  .parts dd.one { display:block; margin:4px 0 0; font-size:12.5px; font-weight:400; color:#8f99a4; text-wrap:balance; }
+  .parts dd.one { display:block; margin:2px 0 0; font-size:12.5px; font-weight:400; color:#8f99a4; text-wrap:balance; }
   /* demand signals strip under the page head */
   .strip { background:var(--band2); color:#eef1f4; border-bottom:1px solid rgba(255,255,255,.06); }
   .strip .wrap { padding-top:18px; padding-bottom:20px; }
@@ -572,9 +574,9 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   @media (max-width: 640px) { .cells { grid-template-columns:1fr 1fr; } .cells li:last-child { grid-column:1/-1; } }
   @media (max-width: 900px) {
     .hero .wrap { grid-template-columns:1fr; gap:32px; padding-top:44px; padding-bottom:40px; }
-    h1, .hero.open h1 { font-size:40px; }
-    .ledger { grid-template-columns:1fr; gap:18px; margin-top:24px; } .ledger .big { font-size:48px; }
-    .parts { grid-auto-flow:row; grid-template-columns:1fr; margin-top:18px; }
+    h1 { font-size:40px; } .hero.open h1 { font-size:34px; }
+    .ledger { grid-template-columns:1fr; gap:14px; margin-top:18px; } .ledger .big { font-size:40px; }
+    .parts { grid-auto-flow:row; grid-template-columns:1fr; margin-top:12px; }
     .parts div, .parts div + div { padding:12px 0 14px; border-left:0; } .parts div + div { border-top:1px solid rgba(255,255,255,.08); }
     .duo { grid-template-columns:1fr; }
     footer .wrap { grid-template-columns:1fr; gap:28px; }
@@ -591,10 +593,11 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
     .top nav { width:100%; height:38px; gap:20px; margin-left:0; }
   }
   @media (max-width: 640px) {
-    h1, .hero.plain h1, .hero.open h1 { font-size:32px; }
+    h1, .hero.plain h1 { font-size:32px; } .hero.open h1 { font-size:28px; }
     .lede { font-size:17px; }
-    .hero .wrap { padding-top:32px; padding-bottom:32px; } .hero.open .wrap { padding-bottom:6px; }
-    .ledger .big { font-size:40px; } .ledger .spark { height:120px; }
+    .hero .wrap { padding-top:32px; padding-bottom:32px; } .hero.open .wrap { padding-top:22px; padding-bottom:4px; }
+    .hero.open .lede { line-height:1.5; } .hero.open .soft { font-size:14px; }
+    .ledger .big { font-size:36px; } .ledger .spark { height:96px; }
     section, .sec { margin-top:40px; }
     .tiles { grid-template-columns: 1fr 1fr; }
     .tile { padding:14px 14px 13px; }
