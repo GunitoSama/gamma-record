@@ -415,7 +415,8 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .top nav { display:flex; gap:26px; font-size:14.5px; height:100%; }
   .top nav a { color:#b4bcc6; text-decoration:none; white-space:nowrap; display:flex; align-items:center; border-bottom:2px solid transparent; border-top:2px solid transparent; }
   .top nav a:hover { color:#fff; }
-  .top nav a[aria-current] { color:#fff; border-bottom-color:#35c9a5; }
+  .top nav a[aria-current] { color:#35c9a5; font-weight:600; border-bottom-color:#35c9a5; }
+  .top nav a[aria-current]:hover { color:#35c9a5; }
 
   /* page head */
   .hero { color:#eef1f4; background:
@@ -491,9 +492,20 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .cells .state { font-size:12.5px; white-space:normal; }
 
   /* jump links under the front page's top block */
-  .onpage { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 20px; margin:18px 0 0; padding:0 0 12px; border-bottom:1px solid var(--line); font-size:14px; }
-  .onpage b { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); font-weight:600; margin-right:2px; }
-  .onpage a { color:var(--soft); text-decoration:none; } .onpage a:hover { color:var(--accent); text-decoration:underline; }
+  .onpage { display:flex; align-items:center; gap:14px; margin:18px 0 0; font-size:13.5px; }
+  .onpage b { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); font-weight:600; white-space:nowrap; }
+  .onpage .jumps { display:flex; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .onpage a { display:flex; align-items:center; justify-content:center; gap:7px; min-height:38px; padding:0 16px; background:var(--panel); color:var(--ink); font-weight:500; text-decoration:none; white-space:nowrap; cursor:pointer; transition:background .12s, color .12s; }
+  .onpage a svg { width:10px; height:10px; flex:none; color:var(--faint); transition:transform .12s, color .12s; }
+  .onpage a .short { display:none; }
+  .onpage a:hover, .onpage a:focus-visible { background:linear-gradient(var(--tint),var(--tint)), var(--panel); color:var(--accent); } .onpage a:hover svg, .onpage a:focus-visible svg { color:var(--accent); transform:translateY(2px); }
+  .onpage a:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  @media (max-width: 760px) {
+    .onpage b { display:none; }
+    .onpage .jumps { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); width:100%; }
+    .onpage a { padding:0 6px; font-size:13px; gap:5px; min-height:40px; }
+    .onpage a .long { display:none; } .onpage a .short { display:inline; }
+  }
 
   /* sections */
   section, .sec { margin-top:52px; }
@@ -1158,7 +1170,10 @@ ${footer('', hasReceipts)}
 // The jump links under the front page's top block.
 function onPage(links) {
   const list = links.filter(Boolean);
-  return list.length < 2 ? '' : `  <nav class="onpage" aria-label="On this page"><b>On this page</b>${list.map(([id, text]) => `<a href="#${id}">${text}</a>`).join('')}</nav>`;
+  const arrow = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v7.5M1.5 5.2 5 8.7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // A third entry is a shorter label for phones, where the links sit three to a row.
+  const label = (text, short) => (short ? `<span class="long">${text}</span><span class="short" aria-hidden="true">${short}</span>` : text);
+  return list.length < 2 ? '' : `  <nav class="onpage" aria-label="Jump to a section of this page"><b>Jump to</b><div class="jumps">${list.map(([id, text, short]) => `<a href="#${id}">${label(text, short)}${arrow}</a>`).join('')}</div></nav>`;
 }
 
 // The Gamma spending page: every chain number in full. The front page shows the short version and links here.
@@ -1268,7 +1283,7 @@ ${topBar('', '', hasReceipts)}
 ${onPage([
   purchaseOnly(shown).length > 0 ? ['purchases', 'Purchases'] : null,
   generalOnly(shown).length > 0 ? ['tips', 'Buying tips'] : null,
-  hasReceipts && TEAM_ANSWERS.length > 0 ? ['teams', 'What teams told us'] : null,
+  hasReceipts && TEAM_ANSWERS.length > 0 ? ['teams', 'What teams told us', 'Team replies'] : null,
   (feed.thisWeek ?? []).length > 0 ? ['week', 'This week'] : null,
   ['subnets', 'By subnet'],
   ['feed', 'Data feed'],
