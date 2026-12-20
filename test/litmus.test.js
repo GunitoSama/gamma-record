@@ -639,7 +639,7 @@ test('the top card says what share of the total is outside money', () => {
   const snap = { block: 100, hash: '0x1', ts: Date.UTC(2026, 11, 8), enabled: [51], deposits: [{ netuid: 51, hotkey: 'eHot', coldkey: 'ownerOf3', balance: 0n }, { netuid: 51, hotkey: 'aHot', coldkey: 'A', balance: 0n }],
     spent: [{ netuid: 51, service: 's', hotkey: 'eHot', amount: 300n * USD }, { netuid: 51, service: 's', hotkey: 'aHot', amount: 100n * USD }], routes: [{ source: 3, target: 51, coldkey: 'ownerOf3' }] };
   const site = buildSite(computeMetrics(snap), [snap]);
-  assert.match(site['index.html'], /<div class="out"><dt>Outside money<\/dt><dd>\$[0-9,]+<\/dd><dd class="p">25%<\/dd>/);
+  assert.match(site['index.html'], /<div class="out"><dt>Outside money<\/dt><dd>\$[0-9,]+<\/dd><dd class="p">25% of the total<\/dd>/);
 });
 
 test('outside money is shown with its single largest wallet, and the share without it', () => {
@@ -684,7 +684,7 @@ test('outside money is shown with its single largest wallet, and the share witho
   const feed = JSON.parse(site['feed.json']);
   assert.equal(feed.demandSignals.outsideTopWallet.usd, 600);
   assert.equal(feed.subnets.find((s) => s.netuid === 64).outsideTopWalletShare, 0.6);
-  assert.match(site['index.html'], /<dt>Outside money<\/dt><dd>\$1,050<\/dd><dd class="p">54%<\/dd><dd class="one">Largest single wallet: \$600\. Without it, 33% of the total\.<\/dd>/);
+  assert.match(site['index.html'], /<dt>Outside money<\/dt><dd>\$1,050<\/dd><dd class="p">54% of the total<\/dd><dd class="one">Largest single wallet: \$600\. Without it, 33% of the total\.<\/dd>/);
   assert.match(site['index.html'], /57% of it from one wallet/);
   assert.match(site['index.html'], /Without the largest outside wallet: 33%/);
   assert.match(site['method.html'], /Added December 19, 2026/);
@@ -751,9 +751,9 @@ test("a team's own buyback is its own group: not outside money, not emissions", 
   assert.deepEqual(feed.trend.at(-1), { date: '2026-12-19', spentUsd: 2000, outsideSpentUsd: 500, buybackSpentUsd: 600 });
   assert.equal(feed.trend.at(-2).buybackSpentUsd, undefined);
   assert.equal(feed.demandSignals.buybackUsd, 600);
-  assert.match(site['index.html'], /<dt>Outside money<\/dt><dd>\$500<\/dd><dd class="p">25%<\/dd><dd class="one">/);
-  assert.match(site['index.html'], /<div class="emi"><dt>Other subnets, from their emissions<\/dt><dd>\$900<\/dd><dd class="p">45%<\/dd><\/div>/);
-  assert.match(site['index.html'], /<div class="own"><dt>SN53 Engy buying its own service<\/dt><dd>\$600<\/dd><dd class="p">30%<\/dd><\/div>/);
+  assert.match(site['index.html'], /<dt>Outside money<\/dt><dd>\$500<\/dd><dd class="p">25% of the total<\/dd><dd class="one">/);
+  assert.match(site['index.html'], /<div class="emi"><dt>Other subnets, from their emissions<\/dt><dd>\$900<\/dd><dd class="p">45% of the total<\/dd><\/div>/);
+  assert.match(site['index.html'], /<div class="own"><dt>SN53 Engy buying its own service<\/dt><dd>\$600<\/dd><dd class="p">30% of the total<\/dd><\/div>/);
   assert.match(site['index.html'], /class="sown"/);
   assert.match(site['sn/53.html'], /\$600 of the spending was Engy's own buyback/);
   assert.match(site['facts.html'], /A team's own buyback, counted apart from both: \$600 \(SN53 Engy, by the team's own statement\)/);
