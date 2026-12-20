@@ -497,14 +497,13 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .onpage .jumps { display:flex; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
   .onpage a { display:flex; align-items:center; justify-content:center; gap:7px; min-height:38px; padding:0 16px; background:var(--panel); color:var(--ink); font-weight:500; text-decoration:none; white-space:nowrap; cursor:pointer; transition:background .12s, color .12s; }
   .onpage a svg { width:10px; height:10px; flex:none; color:var(--faint); transition:transform .12s, color .12s; }
-  .onpage a .short { display:none; }
   .onpage a:hover, .onpage a:focus-visible { background:linear-gradient(var(--tint),var(--tint)), var(--panel); color:var(--accent); } .onpage a:hover svg, .onpage a:focus-visible svg { color:var(--accent); transform:translateY(2px); }
   .onpage a:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
   @media (max-width: 760px) {
     .onpage b { display:none; }
     .onpage .jumps { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); width:100%; }
     .onpage a { padding:0 6px; font-size:13px; gap:5px; min-height:40px; }
-    .onpage a .long { display:none; } .onpage a .short { display:inline; }
+    .onpage a .long { font-size:0; } .onpage a .long::after { content:attr(data-short); font-size:13px; }
   }
 
   /* sections */
@@ -1171,8 +1170,9 @@ ${footer('', hasReceipts)}
 function onPage(links) {
   const list = links.filter(Boolean);
   const arrow = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v7.5M1.5 5.2 5 8.7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  // A third entry is a shorter label for phones, where the links sit three to a row.
-  const label = (text, short) => (short ? `<span class="long">${text}</span><span class="short" aria-hidden="true">${short}</span>` : text);
+  // A third entry is a shorter label for phones, where the links sit three to a row. It is drawn by the
+  // styles, not written into the page text, so search engines and screen readers get only the full name.
+  const label = (text, short) => (short ? `<span class="long" data-short="${short}">${text}</span>` : text);
   return list.length < 2 ? '' : `  <nav class="onpage" aria-label="Jump to a section of this page"><b>Jump to</b><div class="jumps">${list.map(([id, text, short]) => `<a href="#${id}">${label(text, short)}${arrow}</a>`).join('')}</div></nav>`;
 }
 
