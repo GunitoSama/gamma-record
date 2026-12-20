@@ -306,7 +306,7 @@ function signalsStrip(feed, lead = '') {
   const hit = rows.filter((r) => r.status.tone === 'ok').length;
   return `
 <div class="strip"><div class="wrap">${lead}
-  <div class="striphead"><b>Is Gamma spending turning into outside demand? ${hit} of ${rows.length} levels reached.</b><span>The levels are our own judgment. The author holds TAO. <a href="#signals">All five signals, explained</a></span></div>
+  <div class="striphead"><b>Is Gamma spending turning into outside demand? ${hit} of ${rows.length} levels reached.</b><span>The levels are our own judgment. The author holds TAO. <a href="spending.html#signals">All five signals, explained</a></span></div>
   <ol class="cells">
     ${rows.map((r) => `<li><span class="cname">${esc(r.name)}</span><b>${esc(r.short.value)}</b><small>${esc(r.short.of)}</small>${r.status.share === null ? '<span class="meter none" aria-hidden="true"></span>' : `<span class="meter ${r.status.tone}" aria-hidden="true"><i style="width:${Math.max(2, Math.round(r.status.share * 100))}%"></i></span>`}<span class="state ${r.status.tone}">${esc(r.short.words ?? r.status.words)}</span></li>`).join('\n    ')}
   </ol>
@@ -348,7 +348,7 @@ export function buildLlmsTxt(feed, baseUrl = '') {
     '- Outside money vs emissions: it separates Gamma paid by outside buyers from Gamma that other subnets pay into a service from their emissions.',
     '- Paid test purchases: it buys subnet services with its own money and publishes the cost, what arrived, whether the charge matched the price list, and what failed.',
     '- Buyer patterns: paying wallets, repeat buyers, and how much of a subnet\'s spending comes from its single largest wallet.',
-    `- Purchases: ${baseUrl}/purchases.html · Method: ${baseUrl}/method.html · Facts and how to cite: ${baseUrl}/facts.html`,
+    `- Purchases: ${baseUrl}/purchases.html · Gamma spending in full: ${baseUrl}/spending.html · Method: ${baseUrl}/method.html · Facts and how to cite: ${baseUrl}/facts.html`,
     '',
     '## How to cite',
     `- ${citation(feed)}`,
@@ -489,6 +489,11 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .cells small { font-size:12.5px; line-height:1.4; color:#a3acb6; margin:2px 0 9px; flex:1; }
   .cells .meter { margin:0 0 7px; max-width:none; height:5px; }
   .cells .state { font-size:12.5px; white-space:normal; }
+
+  /* jump links under the front page's top block */
+  .onpage { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 20px; margin:18px 0 0; padding:0 0 12px; border-bottom:1px solid var(--line); font-size:14px; }
+  .onpage b { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); font-weight:600; margin-right:2px; }
+  .onpage a { color:var(--soft); text-decoration:none; } .onpage a:hover { color:var(--accent); text-decoration:underline; }
 
   /* sections */
   section, .sec { margin-top:52px; }
@@ -667,7 +672,7 @@ const MARK = `<svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" he
 function topBar(active, root, hasReceipts) {
   const links = [
     hasReceipts ? ['purchases', 'purchases.html', 'Purchases'] : null,
-    ['spending', 'index.html#spending', 'Gamma spending'],
+    ['spending', 'spending.html', 'Gamma spending'],
     ['method', 'method.html', 'Method'],
   ].filter(Boolean);
   return `<header class="top"><div class="wrap">
@@ -755,7 +760,7 @@ const footer = (root, hasReceipts = false) => `<footer><div class="wrap">
     <p>Subnet Ledger is independent: it holds no stake in any subnet, takes no payment or sponsorship from them, and pays for every test purchase with its own money. Its author holds TAO, Bittensor's main token. <a href="${root}method.html">How this is done</a>.</p>
     <p>See a number that looks wrong, or run one of these subnets? Email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>, and it will be checked and corrected in public.</p>
   </div>
-  <nav class="links"><b>On this site</b>${hasReceipts ? `<a href="${root}purchases.html">Purchases</a>` : ''}<a href="${root}index.html#spending">Gamma spending</a><a href="${root}method.html">Method</a><a href="${root}facts.html">Facts and how to cite</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
+  <nav class="links"><b>On this site</b>${hasReceipts ? `<a href="${root}purchases.html">Purchases</a>` : ''}<a href="${root}spending.html">Gamma spending</a><a href="${root}method.html">Method</a><a href="${root}facts.html">Facts and how to cite</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
 </div></footer>`;
 
 const READS = [
@@ -889,7 +894,7 @@ export const TEAM_ANSWERS = [
 export function teamAnswers(list = TEAM_ANSWERS, root = '') {
   if (!Array.isArray(list) || list.length === 0) return '';
   return `
-  <h2>What teams told us</h2>
+  <h2 id="teams">What teams told us</h2>
   <p class="note"><small>When something in our numbers or purchases looks odd, we ask the team before we write about it. Their answers go here, with what we changed.</small></p>
   <ul class="findings">${list.map((a) => `
     <li><b>${esc(a.team)}</b> <small>· ${esc(niceDate(a.date))}</small><br>${esc(a.asked)} ${esc(a.answer)} ${esc(a.changed)}${a.link ? ` <a href="${root}${esc(a.link)}">Details</a>.` : ''}</li>`).join('')}
@@ -899,7 +904,7 @@ export function teamAnswers(list = TEAM_ANSWERS, root = '') {
 function generalFindings(list, { short = false } = {}) {
   if (list.length === 0) return '';
   return `
-  <h2>What we learned about buying Gamma</h2>
+  <h2 id="tips">What we learned about buying Gamma</h2>
   <ul class="findings">${list.map((r) => (short ? `
     <li><a href="purchases.html"><b>${esc(r.service)}</b></a> <small>· ${esc(niceDate(r.date))}</small><br>${esc(takeaway(r) ?? r.finding ?? '')}</li>` : `
     <li><b>${esc(r.service)}</b> <small>· ${esc(niceDate(r.date))}</small><br>${esc(r.finding ?? '')}</li>`)).join('')}
@@ -1150,6 +1155,72 @@ ${footer('', hasReceipts)}
 `;
 }
 
+// The jump links under the front page's top block.
+function onPage(links) {
+  const list = links.filter(Boolean);
+  return list.length < 2 ? '' : `  <nav class="onpage" aria-label="On this page"><b>On this page</b>${list.map(([id, text]) => `<a href="#${id}">${text}</a>`).join('')}</nav>`;
+}
+
+// The Gamma spending page: every chain number in full. The front page shows the short version and links here.
+export function buildSpendingHtml(feed, hasReceipts) {
+  const trend = trimTrend(feed.trend);
+  const t = feed.totals;
+  const description = `Gamma spending on Bittensor subnets, read from the public chain every day: ${usd(t.spentUsd)} since ${niceDate(feed.countingSince)}${t.outsideSpentUsd === null ? '' : `, ${usd(t.outsideSpentUsd)} of it outside money`}. The five demand signals and their levels, explained.`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamma spending · Subnet Ledger</title>
+<meta name="description" content="${esc(description)}">
+${social('Subnet Ledger: Gamma spending', description, 'spending.html')}
+${STYLE}
+</head>
+<body>
+${topBar('spending', '', hasReceipts)}
+<div class="hero plain"><div class="wrap">
+  <span class="eyebrow">Read from the public chain · updated daily</span>
+  <h1>Gamma spending</h1>
+  <p class="lede">Who pays for Bittensor subnet services in Gamma, and how much of it is outside money.</p>
+  <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
+</div></div>
+<main>
+  <section>
+  <p class="note"><small>${esc(GAMMA_ONLY)}</small></p>
+
+  <div class="tiles">
+${t.outsideSpentUsd === null ? `    <div class="tile"><b>${usd(t.spentUsd)}</b><small>spent since ${esc(niceDate(feed.countingSince))}</small></div>` : `    <div class="tile"><b>${usd(t.outsideSpentUsd)}</b><small>outside money spent since ${esc(niceDate(feed.countingSince))}${feed.demandSignals?.outsideTopWallet ? `; ${pct(feed.demandSignals.outsideTopWallet.share)} of it from one wallet` : ''}</small></div>
+    <div class="tile"><b>${usd(t.emissionSpentUsd)}</b><small>paid by other subnets from their emissions${hasBuyback(t) ? `; another ${usd(t.buybackSpentUsd)} was a team's own buyback` : ''}</small></div>`}
+    <div class="tile"><b>${t.payers}${t.payersUpperBound ? '*' : ''}</b><small>paying wallets${t.payersUpperBound ? ', at most' : ''}</small></div>
+    <div class="tile"><b>${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}</b><small>Gamma subnets with any spending</small></div>
+    <div class="tile"><b>${usd(t.unspentUsd)}</b><small>bought but not yet spent</small></div>
+  </div>
+  </section>
+${signalsPanel(feed)}
+${trend.length > 1 ? `
+  <section>
+  <h2>Total Gamma spent to date</h2>
+  ${trendChart(trend, 'Total Gamma spent to date')}
+  </section>` : ''}
+${(feed.thisWeek ?? []).length > 0 ? `
+  <section>
+  <h2>This week</h2>
+  <ul class="week panel">
+    ${feed.thisWeek.map((line) => `<li>${esc(line)}</li>`).join('\n    ')}
+  </ul>
+  </section>` : ''}
+
+  <section>
+  <h2>By subnet</h2>
+  <p>The table of every subnet, with its own page, is on the <a href="index.html#subnets">front page</a>. All numbers as data: <a href="feed.json">feed.json</a>. How outside money is told apart from emissions: <a href="method.html">method page</a>.</p>
+  </section>
+</main>
+${footer('', hasReceipts)}
+</body>
+</html>
+`;
+}
+
 export function buildHtml(feed, receipts = []) {
   const shown = publishedReceipts(receipts);
   const hasReceipts = shown.length > 0;
@@ -1194,10 +1265,18 @@ ${topBar('', '', hasReceipts)}
     <div class="plotted">${sparkline(trend)}</div>
   </div>`)}
 <main>
+${onPage([
+  purchaseOnly(shown).length > 0 ? ['purchases', 'Purchases'] : null,
+  generalOnly(shown).length > 0 ? ['tips', 'Buying tips'] : null,
+  hasReceipts && TEAM_ANSWERS.length > 0 ? ['teams', 'What teams told us'] : null,
+  (feed.thisWeek ?? []).length > 0 ? ['week', 'This week'] : null,
+  ['subnets', 'By subnet'],
+  ['feed', 'Data feed'],
+])}
 ${hasReceipts ? `
   <section>
 ${purchaseOnly(shown).length > 0 ? `
-  <h2>Latest purchases</h2>
+  <h2 id="purchases">Latest purchases</h2>
   <p class="soft">${esc(PURCHASES_SHORT)}</p>
   <div class="scroll">
     <table>
@@ -1208,40 +1287,23 @@ ${purchaseOnly(shown).length > 0 ? `
   </div>
   <p class="more"><a href="purchases.html">All ${purchaseOnly(shown).length} purchase${purchaseOnly(shown).length === 1 ? '' : 's'}, with full details</a></p>` : `${generalFindings(generalOnly(shown).slice(0, 3))}
   <p class="more"><a href="purchases.html">Purchases</a></p>`}
+${purchaseOnly(shown).length > 0 ? generalFindings(generalOnly(shown).slice(0, 3), { short: true }) : ''}
 ${teamAnswers()}
   </section>
 ` : `
   <p class="note" style="margin-top:32px"><small>${esc(FIRST_ROUND)}</small></p>
 `}
-  <section>
-  <div class="sechead"><h2 id="spending">Gamma spending</h2><span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span></div>
-  <p class="note"><small>${esc(GAMMA_ONLY)}</small></p>
-
-  <div class="tiles">
-${t.outsideSpentUsd === null ? `    <div class="tile"><b>${usd(t.spentUsd)}</b><small>spent since ${esc(niceDate(feed.countingSince))}</small></div>` : `    <div class="tile"><b>${usd(t.outsideSpentUsd)}</b><small>outside money spent since ${esc(niceDate(feed.countingSince))}${feed.demandSignals?.outsideTopWallet ? `; ${pct(feed.demandSignals.outsideTopWallet.share)} of it from one wallet` : ''}</small></div>
-    <div class="tile"><b>${usd(t.emissionSpentUsd)}</b><small>paid by other subnets from their emissions${hasBuyback(t) ? `; another ${usd(t.buybackSpentUsd)} was a team's own buyback` : ''}</small></div>`}
-    <div class="tile"><b>${t.payers}${t.payersUpperBound ? '*' : ''}</b><small>paying wallets${t.payersUpperBound ? ', at most' : ''}</small></div>
-    <div class="tile"><b>${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}</b><small>Gamma subnets with any spending</small></div>
-    <div class="tile"><b>${usd(t.unspentUsd)}</b><small>bought but not yet spent</small></div>
-  </div>
+  <section id="spending">
+  <div class="sechead"><h2 id="week">${(feed.thisWeek ?? []).length > 0 ? 'This week on the chain' : 'On the chain'}</h2><span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span></div>
+${(feed.thisWeek ?? []).length > 0 ? `  <ul class="week panel">
+    ${feed.thisWeek.map((line) => `<li>${esc(line)}</li>`).join('\n    ')}
+  </ul>
+` : ''}  <p class="note"><small>${esc(GAMMA_ONLY)}</small></p>
+  <p class="more"><a href="spending.html">All Gamma numbers, the five signals explained and the full chart</a></p>
   </section>
-${signalsPanel(feed)}
-${trend.length > 1 || (feed.thisWeek ?? []).length > 0 ? `
-  <section class="duo">
-${trend.length > 1 ? `    <div>
-      <h2>Total Gamma spent to date</h2>
-      ${trendChart(trend, 'Total Gamma spent to date')}
-    </div>` : ''}
-${(feed.thisWeek ?? []).length > 0 ? `    <div>
-      <h2>This week</h2>
-      <ul class="week panel">
-        ${feed.thisWeek.map((line) => `<li>${esc(line)}</li>`).join('\n        ')}
-      </ul>
-    </div>` : ''}
-  </section>` : ''}
 
   <section>
-  <h2>By subnet</h2>
+  <h2 id="subnets">By subnet</h2>
   <div class="scroll">
     <table>
       <thead><tr><th>Subnet</th><th class="n">Spent</th><th class="n">Outside money</th><th class="n">From emissions</th><th class="n">Paying wallets</th><th class="n">Top wallet</th><th class="n">Came back</th><th>Read</th></tr></thead>
@@ -1260,13 +1322,8 @@ ${small.length > 0 ? `  <p class="more"><small>${small.length} more subnet${smal
   </dl>
   <p><small>The limits of these numbers, and how outside money is told apart from emissions, are on the <a href="method.html">method page</a>.</small></p>
   </section>
-${purchaseOnly(shown).length > 0 && generalOnly(shown).length > 0 ? `
   <section>
-${generalFindings(generalOnly(shown).slice(0, 3), { short: true })}
-  </section>
-` : ''}
-  <section>
-  <h2>For programs and AI agents</h2>
+  <h2 id="feed">For programs and AI agents</h2>
   <div class="feeds panel">
     <p>The same numbers are available as <a href="feed.json">feed.json</a>, with a plain-text guide at <a href="llms.txt">llms.txt</a>. Free to use with a mention of Subnet Ledger.</p>
     <div class="btns"><a class="btn" href="feed.json">feed.json</a><a class="btn" href="llms.txt">llms.txt</a></div>
@@ -1308,7 +1365,7 @@ ${STYLE}
 <body>
 ${topBar('spending', '../', shown.length > 0)}
 <div class="hero plain"><div class="wrap">
-  <span class="eyebrow"><a href="../index.html#spending">Gamma spending</a> · all subnets</span>
+  <span class="eyebrow"><a href="../spending.html">Gamma spending</a> · all subnets</span>
   <h1>${esc(name)}</h1>
   <p class="lede">Who pays for this subnet's services in Gamma. Read from the public Bittensor chain.</p>
   <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
@@ -1374,6 +1431,7 @@ export function buildSite(report, series = [], { baseUrl = '', receipts = [], ow
     'index.html': buildHtml(feed, receipts),
     ...(hasReceipts ? { 'purchases.html': pages['purchases.html'] } : {}),
     'method.html': buildMethodHtml(hasReceipts, ownExcluded, ownExcluded ? ownWallets : []),
+    'spending.html': buildSpendingHtml(feed, hasReceipts),
     'facts.html': buildFactsHtml(feed, hasReceipts),
   };
   const subnetPages = Object.keys(pages).filter((path) => path.startsWith('sn/')).sort((a, b) => parseInt(a.slice(3), 10) - parseInt(b.slice(3), 10));

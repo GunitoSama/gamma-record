@@ -368,7 +368,7 @@ test('spending by owner wallets of subnets that pay emissions here is split from
   const feed = JSON.parse(site['feed.json']);
   assert.equal(feed.totals.outsideSpentUsd, 450);
   assert.equal(feed.subnets.find((s) => s.netuid === 51).emissionShare, 0.75);
-  assert.match(site['index.html'], /\$450<\/b><small>outside money/);
+  assert.match(site['spending.html'], /\$450<\/b><small>outside money/);
   assert.match(site['index.html'], /Its author holds TAO/);
   assert.match(site['sn/51.html'], /\$750 of that \(75%\) was paid by other subnets/);
   assert.doesNotMatch(site['index.html'], /ownerOf3/);
@@ -503,8 +503,11 @@ test('demand signals: weekly outside money, outside share, returning buyers and 
 
   // The page shows the panel with its levels labelled as judgment and the disclosure next to it, and never a wallet.
   const site = buildSite(report, short);
-  const html = site['index.html'];
+  // The full panel lives on the Gamma spending page; the front page keeps the short strip and links to it.
+  const html = site['spending.html'];
   assert.match(html, /Gamma demand signals/);
+  assert.match(site['index.html'], /<a href="spending\.html#signals">All five signals, explained<\/a>/);
+  assert.doesNotMatch(site['index.html'], /Gamma demand signals|Total Gamma spent to date/);
   assert.match(html, /our own judgment, not an industry standard/);
   assert.match(html, /author holds TAO/);
   assert.match(html, /Above \$250,000 a week, 4 weeks in a row/);
@@ -518,7 +521,7 @@ test('demand signals: weekly outside money, outside share, returning buyers and 
   assert.match(html, /The colours describe Gamma as a whole, not any one subnet/);
   assert.equal(JSON.parse(site['feed.json']).demandSignals.outsideWeekUsd, 700);
   assert.doesNotMatch(html, /aHot|bHot|eHot|ownerOf3/);
-  assert.doesNotMatch(buildSite(computeMetrics(plain.at(-1), [], plain), plain)['index.html'], /Gamma demand signals/);
+  assert.doesNotMatch(buildSite(computeMetrics(plain.at(-1), [], plain), plain)['spending.html'], /Gamma demand signals/);
 });
 
 test('demand signals: a week is exactly seven days even when no reading falls exactly a week back', async () => {
@@ -609,6 +612,7 @@ test('facts page: today\'s numbers, how to cite, dataset data, and listed for se
   assert.equal(dataset.url, 'https://subnetledger.com/facts.html');
   assert.match(dataset.citation, /block 100/);
   assert.match(site['sitemap.xml'], /<loc>https:\/\/subnetledger\.com\/facts\.html<\/loc>/);
+  assert.match(site['sitemap.xml'], /<loc>https:\/\/subnetledger\.com\/spending\.html<\/loc>/);
   assert.match(site['llms.txt'], /## How to cite\n- Subnet Ledger, "Gamma spending on Bittensor subnets"/);
   assert.match(site['index.html'], /href="facts\.html">Facts and how to cite</);
 });
@@ -699,8 +703,8 @@ test('outside money is shown with its single largest wallet, and the share witho
   assert.equal(feed.demandSignals.outsideTopWallet.usd, 600);
   assert.equal(feed.subnets.find((s) => s.netuid === 64).outsideTopWalletShare, 0.6);
   assert.match(site['index.html'], /<dt>Outside money<\/dt><dd>\$1,050<\/dd><dd class="p">54% of the total<\/dd><dd class="one">Largest single wallet: \$600\. Without it, 33% of the total\.<\/dd>/);
-  assert.match(site['index.html'], /57% of it from one wallet/);
-  assert.match(site['index.html'], /Without the largest outside wallet: 33%/);
+  assert.match(site['spending.html'], /57% of it from one wallet/);
+  assert.match(site['spending.html'], /Without the largest outside wallet: 33%/);
   assert.match(site['method.html'], /Added December 19, 2026/);
   assert.match(site['sn/64.html'], /The largest outside wallet paid \$270 of the outside money here \(60%\)/);
   assert.ok(feed.thisWeek.some((line) => /Outside money this week: \$[0-9,]+\. One wallet paid \$600 of it/.test(line)));
@@ -791,4 +795,33 @@ test('team answers show on the front page and the Purchases page, and nowhere wh
   assert.match(html, /SN53 Engy/);
   assert.match(html, /href="method\.html"/);
   assert.equal(teamAnswers([]), '');
+});
+
+test('the front page reads purchases first, then the chain, with jump links; the full chain detail is on the Gamma spending page', () => {
+  const day = (d) => Date.UTC(2026, 11, d);
+  const snap = (d, usd) => ({ block: 100 + d, hash: `0x${d}`, ts: day(d), enabled: [51], deposits: [{ netuid: 51, hotkey: 'aHot', coldkey: 'A', balance: 0n }],
+    spent: [{ netuid: 51, service: 's', hotkey: 'aHot', amount: BigInt(usd) * USD }], routes: [] });
+  const series = [snap(1, 100), snap(8, 300)];
+  const receipts = [
+    { publish: true, date: '2026-12-10', service: 'Engy', netuid: 53, rail: 'Gamma, no sign-up', paidUsd: 1.11, arrived: 'Yes', chargeMatched: true, finding: 'Arrived.' },
+    { publish: true, general: true, date: '2026-12-11', service: 'Small buys lose more to fees', finding: 'About 11% on $1.' },
+  ];
+  const site = buildSite(computeMetrics(series.at(-1), [], series), series, { receipts });
+  const html = site['index.html'];
+  // Jump links sit under the top block and point at sections that exist, in page order.
+  const nav = html.match(/<nav class="onpage"[^>]*>(.*?)<\/nav>/)[1];
+  const ids = [...nav.matchAll(/href="#([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids.filter((id) => ['purchases', 'tips', 'teams', 'subnets', 'feed'].includes(id)), ['purchases', 'tips', 'teams', 'subnets', 'feed']);
+  for (const id of ids) assert.match(html, new RegExp(`id="${id}"`), id);
+  const at = (text) => html.indexOf(text);
+  assert.ok(at('id="purchases"') < at('id="tips"'));
+  assert.ok(at('id="tips"') < at('id="teams"'));
+  assert.ok(at('id="teams"') < at('id="subnets"'));
+  // The lower repeats are gone from the front page and live on the Gamma spending page.
+  assert.doesNotMatch(html, /Total Gamma spent to date|class="tiles"/);
+  assert.match(html, /Gamma payments only/);
+  assert.match(html, /<a href="spending\.html">Gamma spending<\/a>/);
+  assert.match(site['spending.html'], /<h1>Gamma spending<\/h1>/);
+  assert.match(site['spending.html'], /class="tiles"/);
+  assert.match(site['spending.html'], /Gamma payments only/);
 });
