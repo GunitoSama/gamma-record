@@ -421,12 +421,15 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .hero.open .wrap { display:block; padding-top:26px; padding-bottom:0; }
   .hero.open .eyebrow { margin-bottom:8px; }
   .hero.open h1 { font-size:40px; margin-bottom:10px; }
-  .hero.open .lede { font-size:16px; max-width:none; margin-bottom:6px; text-wrap:pretty; } .hero.open .soft { font-size:14.5px; max-width:none; margin:0; }
+  .hero.open .lede { font-size:17px; line-height:1.5; max-width:66ch; margin-bottom:8px; text-wrap:balance; }
+  /* The disclosure is one small quiet line, and the sentence about the Gamma record sits above the number it introduces. */
+  .hero .fine { font-size:13px; color:#8f99a4; max-width:none; margin:0; }
+  .ledger .also { font-size:13.5px; line-height:1.5; color:#a3acb6; max-width:46ch; margin:0 0 14px; }
   .ledger { display:grid; grid-template-columns:auto minmax(0,1fr); gap:36px; align-items:end; margin-top:16px; }
   .ledger .lab { display:block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#9aa3ad; font-weight:600; }
   .ledger .big { display:block; font-size:44px; font-weight:680; letter-spacing:-.03em; line-height:1.05; font-variant-numeric:tabular-nums; color:#fff; margin-top:4px; }
   .ledger .stamp { display:block; margin-top:8px; }
-  .ledger .spark { height:96px; margin:0; } .ledger .saxis { margin-bottom:0; }
+  .ledger .spark { height:128px; margin:0; } .ledger .saxis { margin-bottom:0; }
   .spark { position:relative; height:112px; margin:6px 0 0; border-bottom:1px solid rgba(255,255,255,.22); background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)) 0 0/100% 1px no-repeat, linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)) 0 50%/100% 1px no-repeat; }
   .spark svg { display:block; width:100%; height:100%; overflow:visible; }
   .spark .sout { fill:#35c9a5; opacity:.30; } .spark .semit { fill:#8592a1; opacity:.22; } .spark .sown { fill:#7aa7d6; opacity:.45; }
@@ -575,7 +578,7 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   @media (max-width: 900px) {
     .hero .wrap { grid-template-columns:1fr; gap:32px; padding-top:44px; padding-bottom:40px; }
     h1 { font-size:40px; } .hero.open h1 { font-size:34px; }
-    .ledger { grid-template-columns:1fr; gap:14px; margin-top:18px; } .ledger .big { font-size:40px; }
+    .ledger { grid-template-columns:1fr; gap:14px; margin-top:18px; } .ledger .big { font-size:40px; } .ledger .also { max-width:none; } .ledger .spark { height:110px; }
     .parts { grid-auto-flow:row; grid-template-columns:1fr; margin-top:12px; }
     .parts div, .parts div + div { padding:12px 0 14px; border-left:0; } .parts div + div { border-top:1px solid rgba(255,255,255,.08); }
     .duo { grid-template-columns:1fr; }
@@ -596,7 +599,7 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
     h1, .hero.plain h1 { font-size:32px; } .hero.open h1 { font-size:28px; }
     .lede { font-size:17px; }
     .hero .wrap { padding-top:32px; padding-bottom:32px; } .hero.open .wrap { padding-top:22px; padding-bottom:4px; }
-    .hero.open .lede { line-height:1.5; } .hero.open .soft { font-size:14px; }
+    .hero.open .lede { font-size:16px; text-wrap:pretty; }
     .ledger .big { font-size:36px; } .ledger .spark { height:96px; }
     section, .sec { margin-top:40px; }
     .tiles { grid-template-columns: 1fr 1fr; }
@@ -1156,9 +1159,10 @@ ${topBar('', '', hasReceipts)}
   <span class="eyebrow">Independent · self-funded · updated daily</span>
   <h1>An independent buyer's record of Bittensor</h1>
   <p class="lede">Subnet Ledger buys subnet services at list price with its own funds and publishes what was charged, what was delivered and what failed.</p>
-  <p class="soft">Alongside that, a daily record of who pays for subnet services in Gamma, read from the public chain. No sponsors. No stake in any subnet; the author holds TAO, Bittensor's main token. <a href="method.html">How this is done</a>.</p>
+  <p class="fine">No sponsors. No stake in any subnet; the author holds TAO, Bittensor's main token. <a href="method.html">How this is done</a>.</p>
   <div class="ledger">
     <div class="sum">
+      <p class="also">Alongside that, a daily record of who pays for subnet services in Gamma, read from the public chain.</p>
       <span class="lab">Gamma spent since ${esc(niceDate(feed.countingSince))}</span>
       <b class="big">${usd(t.spentUsd)}</b>
       <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
