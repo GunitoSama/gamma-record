@@ -524,20 +524,25 @@ test('one wallet cannot make a record day, and a week it dominates says how much
   assert.ok(week.text.length <= 280, `${week.text.length} characters`);
 });
 
-test('automatic posts call a declared buyback a buyback, without naming the team', () => {
+test("automatic posts keep a team's own buyback apart, without naming the team", () => {
   const monday = new Date(Date.UTC(2026, 11, 14, 6, 20));
   const tuesday = new Date(Date.UTC(2026, 11, 15, 6, 20));
   const done = { postedReceipts: ['2026-12-11|Small buys lose more', '2026-12-09|Chutes'], subnetsWithSpend: [51, 80, 24] };
-  const trend = richFeed.trend.map((d, i) => (i === 9 ? { ...d, spentUsd: d.spentUsd + 120000 } : d));
-  const buyback = { netuid: 53, team: 'Engy', saidOn: '2026-12-20' };
-  const jump = { from: '2026-12-09T06:17:00.000Z', to: '2026-12-10T06:17:00.000Z' };
-  const feedB = { ...richFeed, trend, demandSignals: { outsideTopWallet: { usd: 50000, outsideShareWithout: 0.2, mostlyBetween: jump, buyback }, outsideTopWalletWeek: { usd: 50000, buyback } } };
-  const week = composeCard(feedB, monday, { receipts, state: done });
-  assert.match(week.text, /\$50,000 of it one subnet's own buyback\. .*\(20% without that buyback\)/);
-  assert.doesNotMatch(week.text, /Engy|one wallet/);
+  // The last day: $125,000 in all, $120,000 of it a team's own buyback. Earlier days $5,000.
+  const trend = richFeed.trend.map((d, i) => (i === 9 ? { ...d, spentUsd: d.spentUsd + 120000, buybackSpentUsd: 120000 } : d));
+  const own = { ...richFeed, trend, totals: { ...richFeed.totals, spentUsd: 293127, outsideSpentUsd: 60000, emissionSpentUsd: 113127, buybackSpentUsd: 120000 }, demandSignals: { buybackUsd: 120000, buybackWeekUsd: 120000 } };
+  const week = composeCard(own, monday, { receipts, state: done });
+  assert.match(week.text, /^\$155,000 was spent on Bittensor services with Gamma in the past 7 days, \$120,000 of it a subnet team buying its own service\. Of everything spent since Nov 19, 20% was outside money/);
   assert.ok(week.text.length <= 280, `${week.text.length} characters`);
-  assert.equal(week.tiles[0].rows[1][0], "Of that, one subnet's own buyback");
-  const record = composeCard(feedB, tuesday, { receipts, state: done });
-  assert.match(record.text, /Without one subnet's own buyback the day was \$75,000\./);
-  assert.doesNotMatch(JSON.stringify(record), /Engy/);
+  assert.doesNotMatch(JSON.stringify(week), /Engy/);
+  assert.deepEqual(week.tiles[0].rows[1], ['Of that, a team buying its own service', '$120,000']);
+  assert.deepEqual(week.tiles[1].rows[2], ["Teams' own buybacks", '$120,000']);
+  // The day without the buyback is $5,000, like every other day: no record.
+  assert.equal(composeCard(own, tuesday, { receipts, state: done }), null);
+  // A real record on the same day as a buyback is posted, and says what was left out.
+  const both = { ...own, trend: trend.map((d, i) => (i === 9 ? { ...d, spentUsd: d.spentUsd + 30000 } : d)) };
+  const record = composeCard(both, tuesday, { receipts, state: done });
+  assert.equal(record.kind, 'record-day');
+  assert.match(record.text, /^\$35,000 was spent .* Not counted: \$120,000 a subnet team spent on its own service\.$/);
+  assert.ok(record.text.length <= 280, `${record.text.length} characters`);
 });
