@@ -1,5 +1,5 @@
 {
-  "note": "Accounts the 'X watch' job follows for new original posts (no reposts, no replies), about once an hour in waking hours. Posts whose text contains one of the topic words are marked FITS so a reply can be drafted. Each run reads only posts newer than the last one seen; cost is about $0.005 per new post, $0.01 per author once a day.",
+  "note": "Accounts the 'X watch' job follows for new original posts (no reposts, no replies), about once an hour in waking hours. Posts whose text contains one of the topic words are marked FITS as a hint only: the hourly check judges every new post itself (Dec 20: a post about a subnet's value and model ranking was tagged skip and missed). Each run reads only posts newer than the last one seen; cost is about $0.005 per new post, $0.01 per author once a day.",
   "accounts": [
     "JesusMartinez",
     "opentensor",
@@ -18,6 +18,19 @@
     "real money",
     "pays",
     "paying",
-    "customer"
+    "customer",
+    "subnet",
+    "sn",
+    "miner",
+    "validator",
+    "model",
+    "ranking",
+    "burn",
+    "service",
+    "agent",
+    "worth",
+    "million",
+    "fdv",
+    "market cap"
   ]
 }
