@@ -81,13 +81,21 @@ export function weeklyFindings(feed, series) {
   const totalBefore = [...before.values()].reduce((t, v) => t + v, 0);
   const added = feed.totals.spentUsd - totalBefore;
   const lines = [`$${Math.round(added).toLocaleString('en-US')} was spent in the last 7 days, bringing the total to $${feed.totals.spentUsd.toLocaleString('en-US')}.`];
+  // A team buying its own service is not ranked as a subnet taking in money. With one such team the week's
+  // buyback is taken off its subnet; with several the split is not known, so nothing is taken off.
+  const buybacks = feed.teamBuybacks ?? [];
+  const ownWeek = buybacks.length === 1 && feed.demandSignals?.buybackWeekUsd > 0 ? feed.demandSignals.buybackWeekUsd : 0;
+  const ownNetuid = ownWeek > 0 ? buybacks[0].netuid : null;
   const movers = feed.subnets
-    .map((s) => ({ s, gain: s.spentUsd - (before.get(s.netuid) ?? 0) }))
+    .map((s) => ({ s, gain: s.spentUsd - (before.get(s.netuid) ?? 0) - (s.netuid === ownNetuid ? ownWeek : 0) }))
     .filter((m) => m.gain >= 1)
     .sort((a, b) => b.gain - a.gain);
-  if (movers.length > 0 && added > 0) {
+  const rest7 = added - ownWeek;
+  if (movers.length > 0 && rest7 > 0) {
     const top = movers[0];
-    lines.push(`${label(top.s.netuid)} took in the most: $${Math.round(top.gain).toLocaleString('en-US')}, or ${Math.round((top.gain / added) * 100)}% of the week's spending.`);
+    lines.push(ownWeek > 0
+      ? `Not counting ${buybackTeams(feed)}'s own buyback, ${label(top.s.netuid)} took in the most: $${Math.round(top.gain).toLocaleString('en-US')}, or ${Math.round((top.gain / rest7) * 100)}% of the rest of the week's spending.`
+      : `${label(top.s.netuid)} took in the most: $${Math.round(top.gain).toLocaleString('en-US')}, or ${Math.round((top.gain / added) * 100)}% of the week's spending.`);
     const rest = movers.slice(1, 4).map((m) => `${label(m.s.netuid)} +$${Math.round(m.gain).toLocaleString('en-US')}`);
     if (rest.length > 0) lines.push(`Next: ${rest.join(', ')}.`);
   }
@@ -107,7 +115,7 @@ export function weeklyFindings(feed, series) {
 export function buildFeed(report, series = []) {
   return {
     name: 'Subnet Ledger',
-    description: 'Gamma spending on Bittensor subnet services: amount spent, number of paying wallets, concentration and repeat buyers per subnet. Read directly from the public chain.',
+    description: 'Gamma spending on Bittensor subnet services, read from the public chain once a day: outside money, Gamma paid by other subnets from their emissions, and teams\' own buybacks, with paying wallets, concentration and repeat buyers per subnet. Published by Subnet Ledger, which also buys subnet services with its own money and publishes what happened.',
     updated: new Date(report.ts).toISOString(),
     block: report.block,
     countingSince: COUNTING_SINCE,
@@ -810,6 +818,29 @@ const generalOnly = (list) => list.filter(isGeneral);
 const takeaway = (r) => (typeof r.takeaway === 'string' && r.takeaway.trim() !== '' ? r.takeaway.trim() : null);
 
 // short: the front page version, where each finding is its title and takeaway, linked to the Purchases page.
+// What a team told us when we asked, and what we changed because of it. Written by hand; add one only
+// with the team's permission to quote and Anthony's yes. Newest first.
+export const TEAM_ANSWERS = [
+  {
+    date: '2026-12-19',
+    team: 'SN53 Engy',
+    asked: 'We asked Engy about a $115,287 Gamma payment at its service on Dec 19.',
+    answer: "Engy's founder answered by email the same day: it was Engy's own buyback, not a customer.",
+    changed: 'On Dec 20 we moved it out of outside money into its own group, with a dated note.',
+    link: 'method.html',
+  },
+];
+
+export function teamAnswers(list = TEAM_ANSWERS, root = '') {
+  if (!Array.isArray(list) || list.length === 0) return '';
+  return `
+  <h2>What teams told us</h2>
+  <p class="note"><small>When something in our numbers or purchases looks odd, we ask the team before we write about it. Their answers go here, with what we changed.</small></p>
+  <ul class="findings">${list.map((a) => `
+    <li><b>${esc(a.team)}</b> <small>· ${esc(niceDate(a.date))}</small><br>${esc(a.asked)} ${esc(a.answer)} ${esc(a.changed)}${a.link ? ` <a href="${root}${esc(a.link)}">Details</a>.` : ''}</li>`).join('')}
+  </ul>`;
+}
+
 function generalFindings(list, { short = false } = {}) {
   if (list.length === 0) return '';
   return `
@@ -869,6 +900,7 @@ ${topBar('purchases', '', list.length > 0)}
   <p class="soft">${esc(PURCHASES_SO_FAR)} We record the price paid, what arrived, whether the charge matched the service's own price list, and anything a buyer would trip over. We do not score answer quality. When something looks like a problem, we ask the team about it first, since we may be doing it wrong. <a href="method.html">How we buy</a>.</p>
 
 ${generalFindings(generalOnly(list))}
+${teamAnswers()}
 ${purchaseOnly(list).length > 0 ? `
   <h2>Purchases</h2>
   <div class="scroll">
@@ -1125,6 +1157,7 @@ ${purchaseOnly(shown).length > 0 ? `
   </div>
   <p class="more"><a href="purchases.html">All ${purchaseOnly(shown).length} purchase${purchaseOnly(shown).length === 1 ? '' : 's'}, with full details</a></p>` : `${generalFindings(generalOnly(shown).slice(0, 3))}
   <p class="more"><a href="purchases.html">Purchases</a></p>`}
+${teamAnswers()}
   </section>
 ` : `
   <p class="note" style="margin-top:32px"><small>${esc(FIRST_ROUND)}</small></p>
@@ -1166,7 +1199,7 @@ ${(feed.thisWeek ?? []).length > 0 ? `    <div>
     </table>
   </div>
 ${small.length > 0 ? `  <p class="more"><small>${small.length} more subnet${small.length === 1 ? ' has' : 's have'} under $100 of spending each: ${small.map((s) => `<a href="sn/${s.netuid}.html">${esc(label(s.netuid))}</a> ${usd(s.spentUsd)}`).join(', ')}.</small></p>
-` : ''}  <p class="key"><small><b>Outside money</b> is spending that did not come from another subnet's emissions${hasBuyback(t) ? ' and is not the team\'s own buyback' : ''}. <b>From emissions</b> is the share that did.${hasBuyback(t) ? ` A team's own buyback is part of Spent but of neither: ${esc((feed.teamBuybacks ?? []).map((b) => `${usd(b.usd)} at ${label(b.netuid)}`).join(', '))}.` : ''} <b>Top wallet</b> is the share of a subnet's spending that came from its single largest payer. <b>Came back</b> is the share of payers who spent on two or more separate days.${feed.subnets.some((s) => s.payersUnconfirmed) ? ' * Some payers closed their deposit, so the wallet behind them cannot be seen and the count may be too high.' : ''}</small></p>
+` : ''}  <p class="key"><small><b>Outside money</b> is spending that did not come from another subnet's emissions${hasBuyback(t) ? ' and is not the team\'s own buyback' : ''}. It can still include a team buying its own service without telling us. <b>From emissions</b> is the share that did.${hasBuyback(t) ? ` A team's own buyback is part of Spent but of neither: ${esc((feed.teamBuybacks ?? []).map((b) => `${usd(b.usd)} at ${label(b.netuid)}`).join(', '))}.` : ''} <b>Top wallet</b> is the share of a subnet's spending that came from its single largest payer. <b>Came back</b> is the share of payers who spent on two or more separate days.${feed.subnets.some((s) => s.payersUnconfirmed) ? ' * Some payers closed their deposit, so the wallet behind them cannot be seen and the count may be too high.' : ''}</small></p>
   </section>
 
   <section>

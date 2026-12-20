@@ -760,7 +760,20 @@ test("a team's own buyback is its own group: not outside money, not emissions", 
   assert.match(site['method.html'], /Changed December 20, 2026: a subnet team buying its own service/);
   assert.match(BUYBACK_NOTE, /only when the team itself tells us, or when the chain proves it/);
   assert.ok(feed.thisWeek.some((line) => /\$600 of this week's spending was SN53 Engy buying its own service/.test(line)));
+  // The buyback is not ranked as the subnet that took in the most.
+  assert.ok(feed.thisWeek.every((line) => !/^SN53 Engy took in the most/.test(line)));
+  assert.ok(feed.thisWeek.some((line) => /^Not counting SN53 Engy's own buyback, /.test(line)), feed.thisWeek.join(' | '));
   // Without a buyback nothing about it shows.
   const plain = buildSite(computeMetrics(series.at(-1), [], series), series);
   assert.doesNotMatch(plain['index.html'], /class="own"|class="sown"/);
+});
+
+test('team answers show on the front page and the Purchases page, and nowhere when the list is empty', async () => {
+  const { teamAnswers, TEAM_ANSWERS } = await import('../src/litmus/page.js');
+  assert.ok(TEAM_ANSWERS.length >= 1);
+  const html = teamAnswers();
+  assert.match(html, /What teams told us/);
+  assert.match(html, /SN53 Engy/);
+  assert.match(html, /href="method\.html"/);
+  assert.equal(teamAnswers([]), '');
 });
