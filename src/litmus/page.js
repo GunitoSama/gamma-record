@@ -491,9 +491,13 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .cells .state { font-size:12.5px; white-space:normal; }
 
   /* jump links under the front page's top block */
-  .onpage { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 20px; margin:18px 0 0; padding:0 0 12px; border-bottom:1px solid var(--line); font-size:14px; }
-  .onpage b { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); font-weight:600; margin-right:2px; }
-  .onpage a { color:var(--soft); text-decoration:none; } .onpage a:hover { color:var(--accent); text-decoration:underline; }
+  .onpage { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:18px 0 0; padding:0 0 14px; border-bottom:1px solid var(--line); font-size:14px; }
+  .onpage b { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); font-weight:600; margin-right:6px; }
+  /* Pills, so they read as things to press; the arrow says they jump down this page. Never filled with the accent. */
+  .onpage a { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 13px; border:1px solid var(--line); border-radius:999px; background:var(--panel); color:var(--ink); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .onpage a span { color:var(--faint); font-size:13px; }
+  .onpage a:hover, .onpage a:focus-visible { border-color:var(--accent); color:var(--accent); } .onpage a:hover span, .onpage a:focus-visible span { color:var(--accent); }
+  .onpage a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 
   /* sections */
   section, .sec { margin-top:52px; }
@@ -1158,7 +1162,7 @@ ${footer('', hasReceipts)}
 // The jump links under the front page's top block.
 function onPage(links) {
   const list = links.filter(Boolean);
-  return list.length < 2 ? '' : `  <nav class="onpage" aria-label="On this page"><b>On this page</b>${list.map(([id, text]) => `<a href="#${id}">${text}</a>`).join('')}</nav>`;
+  return list.length < 2 ? '' : `  <nav class="onpage" aria-label="Jump to a section of this page"><b>Jump to</b>${list.map(([id, text]) => `<a href="#${id}">${text}<span aria-hidden="true">↓</span></a>`).join('')}</nav>`;
 }
 
 // The Gamma spending page: every chain number in full. The front page shows the short version and links here.
