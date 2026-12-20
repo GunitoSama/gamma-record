@@ -48,13 +48,13 @@ const hasBuyback = (x) => typeof x?.buybackSpentUsd === 'number' && x.buybackSpe
 // "SN53 Engy" or "SN53 Engy and SN64 Chutes": the teams whose buybacks are counted.
 const buybackTeams = (feed) => (feed.teamBuybacks ?? []).map((b) => label(b.netuid)).join(' and ');
 
-// The three parts of the total, one row each under the front-page chart: outside money, emissions, and a team's own buyback.
+// The three parts of the total, side by side under the front-page total and chart: outside money, emissions, and a team's own buyback.
 // The largest single outside wallet sits as one short line under outside money, so that number is never shown without it.
 function mixRows(feed) {
   const t = feed.totals;
   const part = (n) => `${Math.round((n / t.spentUsd) * 100)}%`;
   const w = feed.demandSignals?.outsideTopWallet;
-  const row = (cls, name, amount, sub = '') => `<div class="${cls}"><dt>${name}</dt><dd>${usd(amount)}</dd><dd class="p">${part(amount)}</dd>${sub}</div>`;
+  const row = (cls, name, amount, sub = '') => `<div class="${cls}"><dt>${name}</dt><dd>${usd(amount)}</dd><dd class="p">${part(amount)} of the total</dd>${sub}</div>`;
   return `<dl class="parts">
       ${row('out', 'Outside money', t.outsideSpentUsd, w && w.outsideShareWithout !== null ? `<dd class="one">Largest single wallet: ${usd(w.usd)}. Without it, ${pct(w.outsideShareWithout)} of the total.</dd>` : '')}
       ${row('emi', 'Other subnets, from their emissions', t.emissionSpentUsd)}${hasBuyback(t) ? `
@@ -416,27 +416,35 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .stamp { font-family:var(--mono); font-size:12px; color:#8c96a2; letter-spacing:.01em; }
   .stamp::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#35c9a5; margin-right:8px; box-shadow:0 0 0 3px rgba(53,201,165,.18); vertical-align:1px; }
 
-  .herocard { background:rgba(20,26,33,.55); border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:20px 22px 16px; backdrop-filter: blur(4px); box-shadow:0 20px 50px -20px rgba(0,0,0,.5); }
-  .herocard .lab { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#9aa3ad; font-weight:600; }
-  .herocard .big { display:block; font-size:44px; font-weight:680; letter-spacing:-.025em; line-height:1.15; font-variant-numeric:tabular-nums; color:#fff; margin:4px 0 10px; }
+  /* front page head: one column. Text, then the total beside an open chart, then the parts of the total in a row. */
+  .hero.open .wrap { display:block; padding-top:44px; padding-bottom:0; }
+  .hero.open h1 { font-size:54px; }
+  .hero.open .lede { max-width:74ch; } .hero.open .soft { max-width:92ch; }
+  .ledger { display:grid; grid-template-columns:auto minmax(0,1fr); gap:40px; align-items:end; margin-top:30px; }
+  .ledger .lab { display:block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#9aa3ad; font-weight:600; }
+  .ledger .big { display:block; font-size:60px; font-weight:680; letter-spacing:-.03em; line-height:1.05; font-variant-numeric:tabular-nums; color:#fff; margin-top:6px; }
+  .ledger .stamp { display:block; margin-top:10px; }
+  .ledger .spark { height:150px; margin:0; } .ledger .saxis { margin-bottom:0; }
   .spark { position:relative; height:112px; margin:6px 0 0; border-bottom:1px solid rgba(255,255,255,.22); background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)) 0 0/100% 1px no-repeat, linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)) 0 50%/100% 1px no-repeat; }
   .spark svg { display:block; width:100%; height:100%; overflow:visible; }
   .spark .sout { fill:#35c9a5; opacity:.30; } .spark .semit { fill:#8592a1; opacity:.22; } .spark .sown { fill:#7aa7d6; opacity:.45; }
-  .spark .sline { fill:none; stroke:#35c9a5; stroke-width:1.75; vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round; }
-  .spark .sline2 { fill:none; stroke:#aab4bf; stroke-width:1.5; vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round; }
+  .spark .sline { fill:none; stroke:#35c9a5; stroke-width:2.25; vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round; }
+  .spark .sline2 { fill:none; stroke:#8e99a5; stroke-width:1.25; vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round; }
   .spark .sdot { position:absolute; right:-4px; width:8px; height:8px; margin-top:-4px; border-radius:50%; background:#eef1f4; }
+  /* When the chart shows the split, the end dot and the heavier line belong to outside money, not to the total. */
+  .spark .sdot.so { background:#35c9a5; box-shadow:0 0 0 3px rgba(53,201,165,.2); }
   .sgrid { position:absolute; inset:0; pointer-events:none; } .sgrid span { position:absolute; left:0; font-size:11px; color:#7f8995; font-variant-numeric:tabular-nums; transform:translateY(3px); }
   .sgrid span + span { top:50%; }
   .saxis { display:flex; justify-content:space-between; font-size:11.5px; color:#7f8995; padding-top:6px; margin-bottom:12px; }
-  .parts { margin:12px 0 14px; font-size:13.5px; color:#c3cad2; }
-  .parts div { display:grid; grid-template-columns:1fr auto 44px; gap:0 14px; align-items:baseline; padding:7px 0; border-top:1px solid rgba(255,255,255,.07); }
-  .parts div:first-child { border-top:0; padding-top:0; }
-  .parts dt { position:relative; padding-left:16px; }
-  .parts dt::before { content:""; position:absolute; left:0; top:.5em; width:8px; height:8px; border-radius:2px; background:#35c9a5; }
+  .parts { display:grid; grid-template-columns:repeat(auto-fit, minmax(0,1fr)); grid-auto-flow:column; margin:22px 0 0; border-top:1px solid rgba(255,255,255,.1); }
+  .parts div { padding:16px 22px 20px 0; }
+  .parts div + div { padding-left:22px; border-left:1px solid rgba(255,255,255,.08); }
+  .parts dt { font-size:13px; color:#a3acb6; }
+  .parts dt::before { content:""; display:inline-block; width:8px; height:8px; border-radius:2px; background:#35c9a5; margin-right:8px; }
   .parts .emi dt::before { background:#8592a1; } .parts .own dt::before { background:#7aa7d6; }
-  .parts dd { margin:0; color:#eef1f4; font-weight:600; font-variant-numeric:tabular-nums; text-align:right; }
-  .parts dd.p { color:#a3acb6; font-weight:400; }
-  .parts dd.one { grid-column:1 / -1; margin:2px 0 0 16px; font-size:12px; font-weight:400; color:#8f99a4; text-align:left; }
+  .parts dd { display:inline-block; margin:4px 10px 0 0; font-size:24px; font-weight:650; color:#fff; font-variant-numeric:tabular-nums; }
+  .parts dd.p { margin-right:0; font-size:14px; font-weight:400; color:#a3acb6; }
+  .parts dd.one { display:block; margin:4px 0 0; font-size:12.5px; font-weight:400; color:#8f99a4; text-wrap:balance; }
   /* demand signals strip under the page head */
   .strip { background:var(--band2); color:#eef1f4; border-bottom:1px solid rgba(255,255,255,.06); }
   .strip .wrap { padding-top:18px; padding-bottom:20px; }
@@ -450,7 +458,6 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .cells small { font-size:12.5px; line-height:1.4; color:#a3acb6; margin:2px 0 9px; flex:1; }
   .cells .meter { margin:0 0 7px; max-width:none; height:5px; }
   .cells .state { font-size:12.5px; white-space:normal; }
-  .herocard .stamp { display:block; padding-top:12px; border-top:1px solid rgba(255,255,255,.08); }
 
   /* sections */
   section, .sec { margin-top:52px; }
@@ -565,7 +572,10 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   @media (max-width: 640px) { .cells { grid-template-columns:1fr 1fr; } .cells li:last-child { grid-column:1/-1; } }
   @media (max-width: 900px) {
     .hero .wrap { grid-template-columns:1fr; gap:32px; padding-top:44px; padding-bottom:40px; }
-    h1 { font-size:40px; }
+    h1, .hero.open h1 { font-size:40px; }
+    .ledger { grid-template-columns:1fr; gap:18px; margin-top:24px; } .ledger .big { font-size:48px; }
+    .parts { grid-auto-flow:row; grid-template-columns:1fr; margin-top:18px; }
+    .parts div, .parts div + div { padding:12px 0 14px; border-left:0; } .parts div + div { border-top:1px solid rgba(255,255,255,.08); }
     .duo { grid-template-columns:1fr; }
     footer .wrap { grid-template-columns:1fr; gap:28px; }
   }
@@ -581,10 +591,10 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
     .top nav { width:100%; height:38px; gap:20px; margin-left:0; }
   }
   @media (max-width: 640px) {
-    h1, .hero.plain h1 { font-size:32px; }
+    h1, .hero.plain h1, .hero.open h1 { font-size:32px; }
     .lede { font-size:17px; }
-    .hero .wrap { padding-top:32px; padding-bottom:32px; }
-    .herocard { padding:18px 16px 14px; } .herocard .big { font-size:36px; }
+    .hero .wrap { padding-top:32px; padding-bottom:32px; } .hero.open .wrap { padding-bottom:6px; }
+    .ledger .big { font-size:40px; } .ledger .spark { height:120px; }
     section, .sec { margin-top:40px; }
     .tiles { grid-template-columns: 1fr 1fr; }
     .tile { padding:14px 14px 13px; }
@@ -779,7 +789,7 @@ function sparkline(trend) {
   return `<div class="spark">
     <span class="sgrid" aria-hidden="true"><span>${shortUsd(top)}</span><span>${shortUsd(top / 2)}</span></span>
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Gamma spent to date, one point per day, from ${esc(niceDate(trend[0].date))} to ${esc(niceDate(last.date))}${split ? `, split into outside money${own ? ", teams' own buybacks" : ''} and spending paid from emissions` : ''}">${split ? `<polygon class="semit" points="${total} ${back(upto)}"/>${own ? `<polygon class="sown" points="${upto} ${back(outside)}"/>` : ''}<polygon class="sout" points="0,100 ${outside} 100,100"/><polyline class="sline2" points="${total}"/><polyline class="sline" points="${outside}"/>` : `<polygon class="sout" points="0,100 ${total} 100,100"/><polyline class="sline" points="${total}"/>`}</svg>
-    <span class="sdot" style="top:${y(last.spentUsd)}%" aria-hidden="true"></span>
+    <span class="sdot${split ? ' so' : ''}" style="top:${y(split ? last.outsideSpentUsd : last.spentUsd)}%" aria-hidden="true"></span>
   </div>
   <div class="saxis"><span>${esc(shortDate(trend[0].date))}</span><span>${esc(shortDate(last.date))}</span></div>`;
 }
@@ -1139,20 +1149,20 @@ ${STYLE}
 </head>
 <body>
 ${topBar('', '', hasReceipts)}
-<div class="hero"><div class="wrap">
-  <div>
-    <span class="eyebrow">Independent · self-funded · updated daily</span>
-    <h1>An independent buyer's record of Bittensor</h1>
-    <p class="lede">Subnet Ledger buys subnet services at list price with its own funds and publishes what was charged, what was delivered and what failed.</p>
-    <p class="soft">Alongside that, a daily record of who pays for subnet services in Gamma, read from the public chain. No sponsors. No stake in any subnet; the author holds TAO, Bittensor's main token. <a href="method.html">How this is done</a>.</p>
-  </div>
-  <aside class="herocard">
-    <span class="lab">Gamma spent since ${esc(niceDate(feed.countingSince))}</span>
-    <b class="big">${usd(t.spentUsd)}</b>
-    ${sparkline(trend)}${t.outsideSpentUsd === null || !(t.spentUsd > 0) ? '' : `
-    ${mixRows(feed)}`}
-    <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
-  </aside>
+<div class="hero open"><div class="wrap">
+  <span class="eyebrow">Independent · self-funded · updated daily</span>
+  <h1>An independent buyer's record of Bittensor</h1>
+  <p class="lede">Subnet Ledger buys subnet services at list price with its own funds and publishes what was charged, what was delivered and what failed.</p>
+  <p class="soft">Alongside that, a daily record of who pays for subnet services in Gamma, read from the public chain. No sponsors. No stake in any subnet; the author holds TAO, Bittensor's main token. <a href="method.html">How this is done</a>.</p>
+  <div class="ledger">
+    <div class="sum">
+      <span class="lab">Gamma spent since ${esc(niceDate(feed.countingSince))}</span>
+      <b class="big">${usd(t.spentUsd)}</b>
+      <span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span>
+    </div>
+    <div class="plotted">${sparkline(trend)}</div>
+  </div>${t.outsideSpentUsd === null || !(t.spentUsd > 0) ? '' : `
+  ${mixRows(feed)}`}
 </div></div>${signalsStrip(feed)}
 <main>
 ${hasReceipts ? `
