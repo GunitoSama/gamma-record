@@ -55,21 +55,27 @@ function mixRows(feed) {
   const part = (n) => `${Math.round((n / t.spentUsd) * 100)}%`;
   const w = feed.demandSignals?.outsideTopWallet;
   const row = (cls, name, amount, sub = '') => `<div class="${cls}"><dt>${name}</dt><dd>${usd(amount)}</dd><dd class="p">${part(amount)} of the total</dd>${sub}</div>`;
+  // How we know a buyback is one: the team's own statement, with its date, when there is a single team to speak of.
+  const told = (feed.teamBuybacks ?? []).length === 1 && feed.teamBuybacks[0].basis === 'team statement' && feed.teamBuybacks[0].saidOn ? feed.teamBuybacks[0] : null;
+  const said = told ? `<dd class="one">Confirmed by ${esc(told.name ?? 'the team')}, ${esc(niceDate(told.saidOn))}. <a href="method.html#buyback">How we know</a></dd>` : '';
   const seg = (cls, amount) => `<i class="${cls}" style="width:${((amount / t.spentUsd) * 100).toFixed(1)}%"></i>`;
   return `<div class="sharebar" aria-hidden="true">${seg('out', t.outsideSpentUsd)}${seg('emi', t.emissionSpentUsd)}${hasBuyback(t) ? seg('own', t.buybackSpentUsd) : ''}</div>
     <dl class="parts">
       ${row('out', 'Outside money', t.outsideSpentUsd, w && w.outsideShareWithout !== null ? `<dd class="one">Largest single wallet: ${usd(w.usd)}. Without it, ${pct(w.outsideShareWithout)} of the total.</dd>` : '')}
       ${row('emi', 'Other subnets, from their emissions', t.emissionSpentUsd)}${hasBuyback(t) ? `
-      ${row('own', `${esc(buybackTeams(feed) || 'A subnet team')} buying its own service`, t.buybackSpentUsd)}` : ''}
+      ${row('own', `${esc(buybackTeams(feed) || 'A subnet team')} buying its own service`, t.buybackSpentUsd, said)}` : ''}
     </dl>`;
 }
 
 // "This is who we are", as four cells in the page head. The counts are real: services paid (kept by hand in BOUGHT),
-// write-ups published on the Purchases page, and subnets that accept Gamma in the latest reading.
-function whoCells(feed, published) {
+// write-ups published on the Purchases page (the earliest one dates the start of our buying), and subnets that accept Gamma in the latest reading.
+function whoCells(feed, shown) {
+  const published = shown.length;
+  // Our buying history starts with the earliest entry on the Purchases page.
+  const first = shown.map((r) => r.date).filter(Boolean).sort()[0];
   const cell = (name, value, text) => `<li><span class="cname">${name}</span><b>${value}</b><small>${text}</small></li>`;
   return `<ul class="cells who">
-    ${cell('We buy', `${BOUGHT.paid} services`, `paid at list price with our own funds; ${BOUGHT.hourly} checked about once an hour`)}
+    ${cell('We buy', `${BOUGHT.paid} services`, `paid at list price with our own funds${first ? ` since ${esc(niceDate(first))}` : ''}; ${BOUGHT.hourly} checked about once an hour`)}
     ${cell('We publish', `${published} ${published === 1 ? 'write-up' : 'write-ups'}`, 'what was charged, what was delivered and what failed')}
     ${cell('We read the chain', `${feed.totals.subnetsAcceptingGamma} subnets`, 'that accept Gamma: who pays for their services, read every day')}
     ${cell('Independent', 'No sponsors', `No stake in any subnet; the author holds TAO, Bittensor's main token. <a href="method.html">How this is done</a>.`)}
@@ -436,8 +442,8 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .hero.open .wrap { display:block; padding-top:26px; padding-bottom:22px; }
   .hero.open .eyebrow { margin-bottom:8px; }
   .hero.open h1 { font-size:40px; margin-bottom:14px; }
-  .cells.who { grid-template-columns:repeat(3, minmax(0,1fr)) minmax(0,1.35fr); }
-  .cells.who li { background:rgba(24,30,38,.6); padding:11px 15px 10px; }
+  .cells.who { grid-template-columns:minmax(0,1.38fr) minmax(0,.98fr) minmax(0,1.1fr) minmax(0,1.38fr); }
+  .cells.who li { background:rgba(24,30,38,.6); padding:11px 13px 10px; }
   .cells.who b { font-size:19px; } .cells.who small { margin-bottom:0; } .cells.who a { color:#35c9a5; }
   /* the Gamma record: total, share bar and the parts on the left, the chart on the right */
   .gamma { display:grid; grid-template-columns:minmax(0,460px) minmax(0,1fr); gap:44px; align-items:stretch; margin-bottom:20px; }
@@ -469,7 +475,7 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .parts dd.p { color:#a3acb6; font-weight:400; min-width:104px; }
   .parts .out dt { color:#fff; font-weight:600; } .parts .out dd, .parts .out dd.p { color:#35c9a5; } .parts .out dd.p { font-weight:600; }
   .parts .own dd { color:#9cc3f0; } .parts .own dd.p { color:#8fb3de; }
-  .parts dd.one { grid-column:1 / -1; text-align:left; font-size:12px; font-weight:400; color:#8f99a4 !important; margin:1px 0 0; }
+  .parts dd.one { grid-column:1 / -1; text-align:left; font-size:12px; font-weight:400; color:#8f99a4 !important; margin:1px 0 0; } .parts dd.one a { color:#35c9a5; }
   /* demand signals strip under the page head */
   .strip { background:var(--band2); color:#eef1f4; border-bottom:1px solid rgba(255,255,255,.06); }
   .strip .wrap { padding-top:20px; padding-bottom:20px; }
@@ -598,7 +604,7 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   @media (max-width: 900px) {
     .hero .wrap { grid-template-columns:1fr; gap:32px; padding-top:44px; padding-bottom:40px; }
     h1 { font-size:40px; } .hero.open h1 { font-size:34px; }
-    .cells.who { grid-template-columns:1fr 1fr; } .cells.who li:last-child { grid-column:auto; }
+    .cells.who { grid-template-columns:minmax(0,1.38fr) minmax(0,.98fr) minmax(0,1.1fr) minmax(0,1.38fr); } .cells.who li:last-child { grid-column:auto; }
     .gamma { grid-template-columns:1fr; gap:16px; } .gamma .spark { min-height:130px; }
     .duo { grid-template-columns:1fr; }
     footer .wrap { grid-template-columns:1fr; gap:28px; }
@@ -1118,7 +1124,7 @@ ${topBar('method', '', hasReceipts)}
     <li>Our buyer wallet is public, so anyone can check our purchases on the chain: ${ownWallets.map((w) => `<code style="overflow-wrap:anywhere;display:inline-block;margin-top:6px">${esc(w)}</code>`).join(', ')}</li>` : ''}
     <li>${ownWallets.length > 0 ? 'No other wallet addresses are published, only totals.' : 'Wallet addresses are never published, only totals.'}</li>
     <li>${esc(TOP_WALLET_NOTE)}</li>
-    <li>${esc(BUYBACK_NOTE)}</li>
+    <li id="buyback">${esc(BUYBACK_NOTE)}</li>
   </ul>
   </section>
 
@@ -1178,7 +1184,7 @@ ${topBar('', '', hasReceipts)}
 <div class="hero open"><div class="wrap">
   <span class="eyebrow">Independent · self-funded · updated daily</span>
   <h1>An independent buyer's record of Bittensor</h1>
-  ${whoCells(feed, shown.length)}
+  ${whoCells(feed, shown)}
 </div></div>${signalsStrip(feed, `
   <div class="gamma">
     <div class="sum">

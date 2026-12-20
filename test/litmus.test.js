@@ -767,7 +767,7 @@ test("a team's own buyback is its own group: not outside money, not emissions", 
   assert.equal(feed.demandSignals.buybackUsd, 600);
   assert.match(site['index.html'], /<dt>Outside money<\/dt><dd>\$500<\/dd><dd class="p">25% of the total<\/dd><dd class="one">/);
   assert.match(site['index.html'], /<div class="emi"><dt>Other subnets, from their emissions<\/dt><dd>\$900<\/dd><dd class="p">45% of the total<\/dd><\/div>/);
-  assert.match(site['index.html'], /<div class="own"><dt>SN53 Engy buying its own service<\/dt><dd>\$600<\/dd><dd class="p">30% of the total<\/dd><\/div>/);
+  assert.match(site['index.html'], /<div class="own"><dt>SN53 Engy buying its own service<\/dt><dd>\$600<\/dd><dd class="p">30% of the total<\/dd><dd class="one">Confirmed by Engy, Dec 19, 2026\. <a href="method\.html#buyback">How we know<\/a><\/dd><\/div>/);
   assert.match(site['index.html'], /class="sown"/);
   assert.match(site['sn/53.html'], /\$600 of the spending was Engy's own buyback/);
   assert.match(site['facts.html'], /A team's own buyback, counted apart from both: \$600 \(SN53 Engy, by the team's own statement\)/);
