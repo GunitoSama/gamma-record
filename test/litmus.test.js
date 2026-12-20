@@ -693,3 +693,17 @@ test('outside money is shown with its single largest wallet, and the share witho
   assert.doesNotMatch(site['index.html'], /bigPayer|hkBig/);
   assert.doesNotMatch(site['feed.json'], /bigPayer|hkBig/);
 });
+
+test('a payment the team told us was its own buyback is labelled as one, and smaller wallets at that subnet are not', async () => {
+  const { buybackOf, topWalletWords, topWalletSentence, buildMethodHtml, ENGY_BUYBACK_NOTE } = await import('../src/litmus/page.js');
+  const big = { usd: 115287, share: 0.43, netuid: 53, netuidShare: 1, outsideShareWithout: 0.41, mostlyBetween: null };
+  assert.equal(buybackOf(big).saidOn, '2026-12-20');
+  assert.equal(buybackOf({ ...big, usd: 600 }), null);
+  assert.equal(buybackOf({ ...big, netuid: 51 }), null);
+  assert.equal(buybackOf({ ...big, netuidShare: 0.6 }), null);
+  assert.equal(topWalletWords(big), '$115,287 that SN53 Engy told us was its own buyback, not a customer payment');
+  assert.match(topWalletSentence(big, 'the outside money'), /^\$115,287 of the outside money \(43%\) was SN53 Engy's own buyback, not a customer payment, the team told us\.$/);
+  assert.match(topWalletWords({ ...big, netuid: 51 }), /from one wallet, all at SN51 Lium/);
+  assert.match(buildMethodHtml(true, true, []), /Added December 20, 2026: the largest outside wallet/);
+  assert.match(ENGY_BUYBACK_NOTE, /still inside the "outside money" totals/);
+});
