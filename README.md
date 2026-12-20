@@ -1,6 +1,6 @@
 # Subnet Ledger: an independent buyer's record of Bittensor
 
-Subnet Ledger buys subnet services with its own funds and publishes what was charged, what was delivered and what failed. It also keeps a daily record of Gamma spending on Bittensor subnets: how much is spent, by how many wallets, how concentrated it is, and how many payers come back.
+Subnet Ledger buys subnet services with its own funds and publishes what was charged, what was delivered and what failed. It also keeps a daily record of Gamma spending on Bittensor subnets: how much is spent, how much is outside money rather than other subnets paying from their emissions or a team buying its own service, by how many wallets, how concentrated it is, and how many payers come back.
 
 Every number is read from the public Bittensor chain. This code is public so that anyone can check how the numbers are made. It is read-only: it holds no keys and sends nothing to the chain.
 
@@ -42,7 +42,7 @@ npm run x -- preview --days 7   # see the next week of posts without sending any
 npm run x -- connect            # one-time: link the X account from your own computer
 ```
 
-The account is labelled as automated on X, and it never replies to, mentions or messages anyone automatically.
+It only posts on the @subnetledger account's own timeline. It never replies to, mentions or messages anyone automatically; replies to other people's posts are written and sent by hand.
 
 ## Daily X news digest
 
