@@ -7,7 +7,7 @@ import { INDEXNOW_KEY } from './indexnow.js';
 
 // Names for the subnets seen so far. A subnet not listed here is shown by number only.
 // Display names as each team publishes them (on-chain service listing or own site). Labels only, not findings.
-export const SUBNET_NAMES = { 4: 'Targon', 19: 'Blockmachine', 22: 'Desearch', 24: 'ms.computer', 28: 'SayGM', 34: 'Yugos', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 90: 'KubeTEE', 94: 'Cathedral', 110: 'Green Compute', 117: 'everyframe', 118: 'Ditto', 127: 'Zils', 130: 'Atlasbox', 67: 'Harnyx' };
+export const SUBNET_NAMES = { 4: 'Targon', 19: 'Blockmachine', 22: 'Desearch', 24: 'ms.computer', 28: 'SayGM', 34: 'Yugos', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 90: 'KubeTEE', 94: 'Cathedral', 110: 'Green Compute', 117: 'everyframe', 118: 'Ditto', 127: 'Zils', 130: 'Atlasbox', 67: 'Harnyx', 23: 'Trishool' };
 
 // The chain only began keeping a running total of spending on this date.
 export const COUNTING_SINCE = '2026-11-19';
@@ -944,7 +944,7 @@ function receiptRows(list, { details = true } = {}) {
 const RECEIPT_HEAD = '<thead><tr><th>Service</th><th>Date</th><th>Paid with</th><th class="n">Paid</th><th>Arrived</th><th>Matched price list</th><th>What we found</th></tr></thead>';
 
 // How much buying has been done, said on the front page and at the top of the Purchases page. Counted by hand from the purchase records: update the date with the numbers.
-const BOUGHT = { asOf: 'Dec 21, 2026', paid: 21, hourly: 14 };
+const BOUGHT = { asOf: 'Dec 21, 2026', paid: 22, hourly: 15 };
 const PURCHASES_SO_FAR = `As of ${BOUGHT.asOf} we have paid ${BOUGHT.paid} Bittensor services with Gamma, and we run small test requests on ${BOUGHT.hourly} of them about once an hour.`;
 const PURCHASES_SHORT = `As of ${BOUGHT.asOf}: ${BOUGHT.paid} services paid with Gamma, ${BOUGHT.hourly} of them checked about once an hour. Results are written up one service at a time.`;
 

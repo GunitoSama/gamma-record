@@ -64,5 +64,17 @@
     "arrived": "Yes, in 44 seconds",
     "chargeMatched": true,
     "finding": "Harnyx listed a research service for Gamma on Dec 18 at $0.10 per completed research task, but buying Gamma there was switched off until Dec 21 (switched on at block 9,769,212). We bought about six hours later, with Gamma from our wallet and no account or card: 2.48 Gamma, which Harnyx credited in full as $2.48 within 30 seconds, with no 1% cut. We asked one question (what a Merkle tree is and how blockchains use it, with three sources). The answer arrived 44 seconds after we sent it: about 7,000 characters, with linked sources that include the NIST Dictionary of Algorithms and Data Structures and the Bitcoin whitepaper. The charge was exactly the listed $0.10. The $0.10 does not include the chain fee of about $0.13 on our Gamma purchase. We did not score the quality of the answer. Not yet compared with a research service outside Bittensor."
+  },
+  {
+    "publish": true,
+    "date": "2026-12-21",
+    "service": "Trishool",
+    "takeaway": "Bought with Gamma, no sign-up, and charged exactly the listed price. The credit took about 9 minutes to become usable, so our first request was refused.",
+    "netuid": 23,
+    "rail": "Gamma, no sign-up",
+    "paidUsd": 0.0009,
+    "arrived": "Yes, after about 9 minutes",
+    "chargeMatched": true,
+    "finding": "Trishool sells confidential AI inference on subnet 23 through an OpenAI-compatible API. Its only model on Dec 21 was glm-5.3-uncensored, listed at $1.25 per million input tokens and $3.50 per million output tokens. We paid with Gamma from our wallet, with no account or card: 2.48 Gamma, which Trishool credited in full as $2.48, with no 1% cut. For at least 90 seconds after we paid, its balance showed $2.48 credited but $0.00 available, and our first request was refused with \"credit can't cover the request\". About 9 minutes after we paid, the full $2.48 was available and the same request worked. We asked a two-sentence question (28 tokens in, 248 out) and were charged $0.000903, exactly the listed price. The amount shown does not include the chain fee of about $0.13 on our Gamma purchase. We found no terms page (the \"Terms\" item on trishool.ai is not a link). Its website says API keys are waitlist-only for now; paying with Gamma worked without one. We did not score the quality of the answer."
   }
 ]
