@@ -34,7 +34,7 @@ SERVICES = {
     4: "Targon", 85: "Vidaio", 64: "Chutes", 22: "Desearch", 90: "KubeTEE", 110: "Green Compute", 75: "Hippius", 51: "Lium",
     19: "Blockmachine", 24: "ms.computer", 25: "BringYour", 28: "saygm", 34: "Yugos", 53: "Engy",
     58: "Robotensor", 76: "Ormas", 80: "OpenRoboto", 81: "Reliqua", 91: "Cascade", 94: "Cathedral",
-    103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils", 130: "Atlasbox",
+    103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils", 130: "Atlasbox", 67: "Harnyx",
 }
 
 # Service hotkeys as published on chain (SubtensorModule.Services, runtime 499, read Dec 9 2026).
@@ -53,6 +53,7 @@ SERVICE_HOTKEYS = {
     127: "5EKrpcqVNWfVfmKiq8v3LRrgb3E3ENBwYzmAziDhMK58gtb5",
     85: "5FR392L6eKrTGwUjQurpxw89YUe7LzKANktDwRKLYYSgwxhb",
     130: "5GvNpzMt4J2MLbNveocrwvj3KLM6zNf6R2DxAVwXhMkjqjE1",
+    67: "5Cm4fATsr3S1AUX9WTkwaV1qiYtzPVdRpLWSEDmvvEkoT7Rt",
 }
 
 
