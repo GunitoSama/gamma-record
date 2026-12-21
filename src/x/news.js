@@ -38,13 +38,14 @@ export function unlockForReader(locked, privateKeyPem) {
 
 // ---- Searching ----
 
-export async function searchRecent(query, accessToken, { sinceId, startTime, maxResults = 20, fetchImpl = fetch }) {
+export async function searchRecent(query, accessToken, { sinceId, startTime, maxResults = 20, withReplyTargets = false, fetchImpl = fetch }) {
   const params = new URLSearchParams({
     query,
     max_results: String(Math.min(100, Math.max(10, maxResults))),
     sort_order: 'recency',
-    'tweet.fields': 'created_at,public_metrics,author_id,lang,conversation_id,reply_settings',
-    expansions: 'author_id',
+    'tweet.fields': `created_at,public_metrics,author_id,lang,conversation_id,reply_settings${withReplyTargets ? ',in_reply_to_user_id' : ''}`,
+    // Reply targets are only asked for on request: each extra user read costs a cent.
+    expansions: withReplyTargets ? 'author_id,in_reply_to_user_id' : 'author_id',
     'user.fields': 'username,name,verified,public_metrics',
   });
   if (sinceId) params.set('since_id', sinceId);

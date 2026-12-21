@@ -29,6 +29,17 @@ function fitSentences(text, limit = 280) {
   return end > 60 ? cut.slice(0, end + 1) : `${cut.slice(0, limit - 1)}…`;
 }
 
+// The finding often opens by restating how we paid ("We paid with Gamma from our wallet..."), which the
+// headline already says. That sentence is dropped so the post says each thing once (Anthony, Dec 21 2026).
+function withoutPaidSentence(finding = '') {
+  // "We paid with Gamma from our wallet, with no account or API key, and ordered X." -> "Ordered X."
+  // "We paid with Gamma from our wallet, with no account or card. Next sentence." -> "Next sentence."
+  const m = finding.match(/^We paid with [^,.]*(?:, (?:with|from) [^,.]*)*(, and |\. |\.$)/i);
+  if (!m) return finding;
+  const rest = finding.slice(m[0].length).trimStart();
+  return m[1] === ', and ' ? rest.charAt(0).toUpperCase() + rest.slice(1) : rest;
+}
+
 // A finding from our own purchases that has not been posted yet. Always first in line.
 function purchase(receipts, state, today, { generalOnly = false } = {}) {
   const posted = new Set(state.postedReceipts ?? []);
@@ -57,9 +68,10 @@ function purchase(receipts, state, today, { generalOnly = false } = {}) {
     tiles: [
       { heading: `${label} · ${longDate(next.date)}`, rows: [['Paid', usd2(next.paidUsd)], ['Paid with', next.rail], ['Arrived', next.arrived ? 'Yes' : 'No']], big: { label: 'Charge matched the price', value: next.chargeMatched ? 'Yes' : 'No', tone: next.chargeMatched ? 'good' : 'warn' } },
       // The tile fits about seven lines; longer findings end at a sentence and the rest is on the site.
-      { heading: 'What we found', body: fitSentences(next.finding, 320) },
+      { heading: 'What we found', body: fitSentences(withoutPaidSentence(next.finding), 320) },
     ],
-    text: fitSentences(`We paid ${label} ${usd2(next.paidUsd)} with ${next.rail}. ${next.finding}`),
+    // The post text uses the receipt's one-line takeaway when it has one: plain words, no repeat of the headline.
+    text: fitSentences(`We paid ${label} ${usd2(next.paidUsd)} with ${next.rail}. ${next.takeaway || withoutPaidSentence(next.finding)}`),
     reply: '',
   };
 }
