@@ -1,11 +1,11 @@
 // The daily picture post: one finding, shown as a card with the numbers behind it, plus a short
-// plain-words text and, on some days, a reply that carries the link. Built from feed.json, the
+// plain-words text. Built from feed.json, the
 // published receipts, and a small state file that remembers what was already posted.
 //
 // Posting rules (Anthony, Dec 12 2026): one finding per post, the picture shows the numbers, plain words,
 // no insider jargon. Always post a finding from our own purchases and the Monday weekly. Post the chain
 // number only when something moved: a record day or a subnet's first sale. Otherwise skip the day.
-// The link goes in a reply, on Mondays and on posts about our own purchases.
+// No link reply (Anthony, Dec 21 2026: the bare link replies looked bad; the picture's footer names the site).
 
 const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 const usd2 = (n) => `$${Number(n).toFixed(2)}`;
@@ -18,8 +18,6 @@ const nameSn = (s) => (s.name ? `${s.name} (SN${s.netuid})` : `subnet ${s.netuid
 
 const SITE = 'subnetledger.com';
 const FOOTER = 'Our own reading of the public chain, every day · subnetledger.com';
-const REPLY_CHAIN = `The numbers come from the public Bittensor chain, read every day. Per-subnet figures and how we count: ${SITE}`;
-const REPLY_PURCHASES = `Every purchase we make, with dates, amounts and what arrived: ${SITE}/purchases.html`;
 
 export const receiptKey = (r) => `${r.date}|${r.service}`;
 
@@ -45,7 +43,7 @@ function purchase(receipts, state, today, { generalOnly = false } = {}) {
       accent: null,
       body: next.finding,
       text: fitSentences(`${next.service}. ${next.finding}`),
-      reply: REPLY_PURCHASES,
+      reply: '',
     };
   }
   const label = next.netuid ? `${next.service} (SN${next.netuid})` : next.service;
@@ -62,7 +60,7 @@ function purchase(receipts, state, today, { generalOnly = false } = {}) {
       { heading: 'What we found', body: fitSentences(next.finding, 320) },
     ],
     text: fitSentences(`We paid ${label} ${usd2(next.paidUsd)} with ${next.rail}. ${next.finding}`),
-    reply: REPLY_PURCHASES,
+    reply: '',
   };
 }
 
@@ -102,7 +100,7 @@ function weekly(feed, today) {
         : { heading: 'Overall', rows: [['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`], ['Largest subnet', nameSn(top)], ['Bought but not yet spent', usd(t.unspentUsd)]], big: { label: `${name(top)} share overall`, value: pct(top.shareOfAllSpend), tone: 'plain' } },
     ],
     text,
-    reply: REPLY_CHAIN,
+    reply: '',
   };
 }
 

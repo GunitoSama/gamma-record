@@ -274,7 +274,6 @@ export async function run(args, { env = process.env, log = console.log } = {}) {
     await watchAccounts({
       accounts: option(args, 'accounts', null) ? option(args, 'accounts', '').split(',').map((a) => a.trim()).filter(Boolean) : conf.accounts,
       conversation: option(args, 'thread', null),
-      query: option(args, 'query', null),
       topics: conf.topics,
       env,
       statePath: option(args, 'state', 'state/x-token.enc'),
