@@ -199,7 +199,7 @@ def cheapest_model(listing):
         if not isinstance(m, dict):
             continue
         mid = m.get("id") or m.get("model") or m.get("name")
-        if not mid or any(w in str(mid).lower() for w in ("uncensored", "embed", "abliterat", "image", "video", "tts", "whisper", "rerank", "minilm", "sentence-transformers", "bge-", "/e5")):
+        if not mid or any(w in str(mid).lower() for w in ("uncensored", "embed", "abliterat", "image", "video", "tts", "whisper", "rerank", "minilm", "sentence-transformers", "bge-", "/e5", "decisionmodels/", "reax-")):
             continue
         first = first or mid
         p = m.get("pricing") or m.get("price") or {}
