@@ -638,6 +638,8 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   }
   @media (max-width: 640px) {
     h1, .hero.plain h1 { font-size:32px; } .hero.open h1 { font-size:28px; }
+    /* Who-we-are cells: two by two on a phone, so each cell is wide enough for its words. */
+    .cells.who { grid-template-columns:1fr 1fr; } .cells.who li { padding:12px 13px 11px; } .cells.who b { font-size:18px; }
     .lede { font-size:17px; }
     .hero .wrap { padding-top:32px; padding-bottom:32px; } .hero.open .wrap { padding-top:22px; padding-bottom:20px; }
     .gamma .big { font-size:34px; } .parts dd.p { min-width:0; }
