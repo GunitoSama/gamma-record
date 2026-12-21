@@ -1,0 +1,51 @@
+# Reads new messages from Anthony's own Discord server (copies of announcement channels he follows) with a bot he
+# owns, and saves them, locked, on the "news" branch as discord-latest.enc. Reads only; never posts. The job log
+# shows counts only. Needs the secret DISCORD_BOT_TOKEN; without it the job logs that and ends.
+name: Discord watch
+
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write # to save the locked messages and the ids of the last ones seen
+
+concurrency:
+  group: discord-reading
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch the ids of the last messages seen
+        run: |
+          mkdir -p state
+          git fetch -q origin news 2>/dev/null && git show FETCH_HEAD:discord-state.json > state/discord-watch.json 2>/dev/null || true
+      - name: Read new messages
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: npm run --silent discord -- watch --state state/discord-watch.json --out news-out/discord.enc
+      - name: Save the locked messages
+        run: |
+          [ -f news-out/discord.enc ] || exit 0
+          stamp=$(date -u +%Y-%m-%d-%H%M)
+          mkdir news-branch && cd news-branch
+          git init -q -b news
+          git config user.name "x-news"
+          git config user.email "actions@users.noreply.github.com"
+          remote="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          if git fetch -q "$remote" news 2>/dev/null; then git reset -q --hard FETCH_HEAD; fi
+          mkdir -p discord
+          cp ../news-out/discord.enc "discord/$stamp.enc"
+          cp ../news-out/discord.enc discord-latest.enc
+          cp ../state/discord-watch.json discord-state.json
+          git add -A
+          git commit -q -m "Discord watch $stamp (locked)" || exit 0
+          for wait in 0 5 15 30; do sleep "$wait"; git push -q "$remote" HEAD:news && exit 0; done; exit 1
