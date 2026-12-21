@@ -15,6 +15,9 @@ on:
       accounts:
         description: Comma-separated handles to read instead of news/watch.json (one-off)
         default: ''
+      query:
+        description: Raw search query to read instead (one-off, last 7 days, e.g. "from:someone is:reply")
+        default: ''
 
 permissions:
   contents: write # to save the locked posts and the renewed X sign-in
@@ -41,7 +44,7 @@ jobs:
           X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
           X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
           X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
-        run: npm run --silent x -- watch --state state/x-token.enc --out news-out/watch.enc --cap "${{ inputs.cap || '0.20' }}" ${{ inputs.thread && format('--thread {0}', inputs.thread) || '' }} ${{ inputs.accounts && format('--accounts {0}', inputs.accounts) || '' }}
+        run: npm run --silent x -- watch --state state/x-token.enc --out news-out/watch.enc --cap "${{ inputs.cap || '0.20' }}" ${{ inputs.thread && format('--thread {0}', inputs.thread) || '' }} ${{ inputs.accounts && format('--accounts {0}', inputs.accounts) || '' }} ${{ inputs.query && format('--query "{0}"', inputs.query) || '' }}
       - name: Save the X sign-in
         if: always()
         run: |

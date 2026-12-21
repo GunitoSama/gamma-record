@@ -275,11 +275,11 @@ test('a day with nothing new has no picture post, and the state remembers the su
   assert.deepEqual(nextState(richFeed, state, null).subnetsWithSpend, [51, 80, 24]);
 });
 
-test('an unposted purchase finding comes first, oldest first, and carries the purchases link', () => {
+test('an unposted purchase finding comes first, oldest first, with no link reply', () => {
   const card = composeCard(richFeed, new Date(Date.UTC(2026, 11, 14, 6, 20)), { receipts, state: {} });
   assert.equal(card.kind, 'purchase');
   assert.match(card.text, /^We paid Chutes \(SN64\) \$2.11 with Gamma\. Worked/);
-  assert.match(card.reply, /purchases\.html/);
+  assert.equal(card.reply, '', 'no link reply (Dec 21)');
   assert.equal(nextState(richFeed, {}, card).postedReceipts[0], '2026-12-09|Chutes');
   const general = composeCard(richFeed, new Date(Date.UTC(2026, 11, 15, 6, 20)), { receipts, state: { postedReceipts: ['2026-12-09|Chutes'], subnetsWithSpend: [51, 80, 24] } });
   assert.equal(general.kind, 'purchase');
@@ -287,13 +287,13 @@ test('an unposted purchase finding comes first, oldest first, and carries the pu
   assert.doesNotMatch(cardHtml(general), /Secret/);
 });
 
-test('Mondays get the week with the chain link; a first sale and a record day post without a link', () => {
+test('Mondays get the week; nothing gets a link reply', () => {
   const done = ['2026-12-11|Small buys lose more', '2026-12-09|Chutes'];
   const monday = composeCard(richFeed, new Date(Date.UTC(2026, 11, 14, 6, 20)), { receipts, state: { postedReceipts: done, subnetsWithSpend: [51, 80, 24] } });
   assert.equal(monday.kind, 'weekly');
   assert.match(monday.headline.join(' '), /with Gamma/);
   assert.match(monday.text, /outside money/);
-  assert.match(monday.reply, /subnetledger\.com/);
+  assert.equal(monday.reply, '', 'no link reply (Dec 21)');
   const first = composeCard(richFeed, new Date(Date.UTC(2026, 11, 15, 6, 20)), { receipts, state: { postedReceipts: done, subnetsWithSpend: [51, 24] } });
   assert.equal(first.kind, 'first-sale');
   assert.match(first.text, /OpenRoboto \(SN80\) took its first payment with Gamma/);
