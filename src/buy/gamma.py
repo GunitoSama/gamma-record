@@ -560,17 +560,18 @@ def _job_record(res):
     except (KeyError, IndexError, TypeError):
         pass
     return {"rc": res["rc"], "secs": res["secs"], "status": body.get("status"), "usage": usage,
-            "answered": bool(content), "error": (res.get("stderr") or "")[:300] if res["rc"] else None}
+            "answered": bool(content), "error": (res.get("stderr") or "")[:1200] if res["rc"] else None}
 
 
 JOB_MAX_TOKENS = int(os.environ.get("JOB_MAX_TOKENS", "3000"))  # 1,200 left reasoning models without answer text (Dec 14)
 
 
-def job_text(netuid, n=100):
+def job_text(netuid, n=100, cap=None):
+    cap = cap or JOB_MAX_TOKENS
     corpus_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "test", "fixtures", "license-corpus.txt")
     corpus = open(corpus_path).read()
     receipt = {"kind": "weekly text job", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "started": now(), "requests": n,
-               "window_chars": JOB_WINDOW, "max_tokens": JOB_MAX_TOKENS}
+               "window_chars": JOB_WINDOW, "max_tokens": cap}
     receipt["balance_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
     if netuid == 34:
         model = "yugos"
@@ -584,7 +585,7 @@ def job_text(netuid, n=100):
     records = []
     for i in range(n):
         text = corpus[i * step:i * step + JOB_WINDOW]
-        inputs = {"max_tokens": JOB_MAX_TOKENS, "messages": [{"role": "user", "content": JOB_INSTRUCTION + text}]}
+        inputs = {"max_tokens": cap, "messages": [{"role": "user", "content": JOB_INSTRUCTION + text}]}
         if model:
             inputs["model"] = model
         res = btcli("service", "call", *svc(netuid), "create-chat-completion", "--inputs", json.dumps(inputs), wallet=True)
@@ -608,7 +609,8 @@ def job_text(netuid, n=100):
     receipt["summary"] = {"sent": len(records), "answered": len(ok), "failed": len(records) - len(ok), "tokens_in": tok_in, "tokens_out": tok_out,
                           "median_secs": secs[len(secs) // 2], "charged_usd": round(before - after, 6) if before is not None and after is not None else None}
     receipt["finished"] = now()
-    save(receipt, f"sn{netuid}-weekly-text")
+    receipt["balance_after_120s"] = (time.sleep(90), btcli("service", "balance", *svc(netuid), wallet=True))[1]
+    save(receipt, f"sn{netuid}-weekly-text" if n >= 100 else f"sn{netuid}-text-check-{n}x{cap}")
     print(f"{receipt['service']} ({model}): {json.dumps(receipt['summary'])}", flush=True)
 
 
@@ -652,9 +654,10 @@ def job(kind, args):
     if kind == "search":
         job_search(int(args[0]) if args else 100)
         return
-    netuids = [int(a) for a in args]
+    # Each arg is a netuid, or netuid:requests:answer_cap for a smaller check run (e.g. 34:5:1200).
+    specs = [[int(x) for x in a.split(":")] for a in args]
     with ThreadPoolExecutor(max_workers=3) as pool:
-        for fut in [pool.submit(job_text, n) for n in netuids]:
+        for fut in [pool.submit(job_text, *spec) for spec in specs]:
             try:
                 fut.result()
             except Exception as exc:
