@@ -52,5 +52,17 @@
     "arrived": "Yes, within seconds",
     "chargeMatched": true,
     "finding": "Atlasbox started taking Gamma for Linux servers on Dec 19, and we bought on the same day. We paid with Gamma from our wallet, with no account or card, and ordered its smallest server (S: 2 vCPU, 4 GB memory, 20 GB disk, $25 a month). Atlasbox credited the full amount of Gamma we sent, with no 1% cut. The order charged exactly $25, the full month up front. The server showed as active at our first status check 46 seconds after the order, and its system clock shows it booted 11 seconds after the order. We logged in as root over SSH: 2 vCPUs, 3.9 GB of usable memory, a 19 GB root disk and Ubuntu 24.04.5 LTS, which matches the listing. We could not check from inside the server whether the vCPUs are dedicated or the disk is NVMe. Its API has no cancel or refund option, and we found no terms page. The $25 paid does not include the chain fee of about $0.11 on our Gamma purchase. Listed monthly prices for 2 vCPU and 4 GB elsewhere, checked Dec 20, 2026: DigitalOcean Basic (shared CPU) $24 with an 80 GiB disk, and CPU-Optimized (dedicated) $42 with 25 GiB (digitalocean.com/pricing/droplets); Vultr Regular Performance (shared) $20 with 80 GB, High Performance (shared) $24 with 100 GB, and CPU Optimized (dedicated) $40 with 50 GB (vultr.com/pricing). Not directly comparable: Atlasbox says its vCPUs are dedicated, which we could not verify; it charges the full month at order with no cancel option, while those hosts bill by use; disk sizes differ; and Atlasbox is paid with Gamma and no account, the others by card with an account. Added Dec 21, 2026."
+  },
+  {
+    "publish": true,
+    "date": "2026-12-21",
+    "service": "Harnyx",
+    "takeaway": "Bought the day Gamma was switched on, with no sign-up. A cited research answer came back in 44 seconds, charged exactly the listed $0.10.",
+    "netuid": 67,
+    "rail": "Gamma, no sign-up",
+    "paidUsd": 0.1,
+    "arrived": "Yes, in 44 seconds",
+    "chargeMatched": true,
+    "finding": "Harnyx listed a research service for Gamma on Dec 18 at $0.10 per completed research task, but buying Gamma there was switched off until Dec 21 (switched on at block 9,769,212). We bought about six hours later, with Gamma from our wallet and no account or card: 2.48 Gamma, which Harnyx credited in full as $2.48 within 30 seconds, with no 1% cut. We asked one question (what a Merkle tree is and how blockchains use it, with three sources). The answer arrived 44 seconds after we sent it: about 7,000 characters, with linked sources that include the NIST Dictionary of Algorithms and Data Structures and the Bitcoin whitepaper. The charge was exactly the listed $0.10. The $0.10 does not include the chain fee of about $0.13 on our Gamma purchase. We did not score the quality of the answer. Not yet compared with a research service outside Bittensor."
   }
 ]
