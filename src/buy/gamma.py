@@ -34,7 +34,7 @@ SERVICES = {
     4: "Targon", 85: "Vidaio", 64: "Chutes", 22: "Desearch", 90: "KubeTEE", 110: "Green Compute", 75: "Hippius", 51: "Lium",
     19: "Blockmachine", 24: "ms.computer", 25: "BringYour", 28: "saygm", 34: "Yugos", 53: "Engy",
     58: "Robotensor", 76: "Ormas", 80: "OpenRoboto", 81: "Reliqua", 91: "Cascade", 94: "Cathedral",
-    103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils", 130: "Atlasbox", 67: "Harnyx",
+    103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils", 130: "Atlasbox", 67: "Harnyx", 23: "Trishool", 26: "Pocket", 36: "Weir", 116: "Carbon",
 }
 
 # Service hotkeys as published on chain (SubtensorModule.Services, runtime 499, read Dec 9 2026).
@@ -54,6 +54,7 @@ SERVICE_HOTKEYS = {
     85: "5FR392L6eKrTGwUjQurpxw89YUe7LzKANktDwRKLYYSgwxhb",
     130: "5GvNpzMt4J2MLbNveocrwvj3KLM6zNf6R2DxAVwXhMkjqjE1",
     67: "5Cm4fATsr3S1AUX9WTkwaV1qiYtzPVdRpLWSEDmvvEkoT7Rt",
+    23: "5HKsvivbcTKKTJEWQpsQD5Fur8CdyibHwZb8xQzrJw5rM28H",
 }
 
 
@@ -275,13 +276,15 @@ def lium_test():
 def use_service(netuid, receipt, repeats=1, model_override=None):
     """Ordinary requests at a service, paid from the Gamma credit there. One at a time."""
     calls = []
-    if netuid in (64, 28, 53, 90, 118):  # chat services with a model list
+    if netuid in (64, 28, 53, 90, 118, 23):  # chat services with a model list
         op = "list-gamma-models" if netuid == 64 else "list-models"
         listing = btcli("service", "call", *svc(netuid), op, wallet=True)
         calls.append({"step": "list models", "rc": listing["rc"], "secs": listing["secs"], "stderr": listing["stderr"]})
         model = model_override or cheapest_model(listing)
         if netuid == 90 and not model:
             model = "z-ai/glm-5.3-flash-tee"
+        if netuid == 23 and not model:
+            model = "glm-5.3-uncensored"  # Trishool's only model (Dec 21); the picker skips "uncensored" names
         for i in range(repeats):
             calls.append(chat(netuid, model, f"chat {i + 1} with {model or 'default model'}"))
             time.sleep(2)
