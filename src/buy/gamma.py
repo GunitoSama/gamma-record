@@ -563,11 +563,14 @@ def _job_record(res):
             "answered": bool(content), "error": (res.get("stderr") or "")[:300] if res["rc"] else None}
 
 
+JOB_MAX_TOKENS = int(os.environ.get("JOB_MAX_TOKENS", "3000"))  # 1,200 left reasoning models without answer text (Dec 14)
+
+
 def job_text(netuid, n=100):
     corpus_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "test", "fixtures", "license-corpus.txt")
     corpus = open(corpus_path).read()
     receipt = {"kind": "weekly text job", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "started": now(), "requests": n,
-               "window_chars": JOB_WINDOW, "max_tokens": 1200}
+               "window_chars": JOB_WINDOW, "max_tokens": JOB_MAX_TOKENS}
     receipt["balance_before"] = btcli("service", "balance", *svc(netuid), wallet=True)
     if netuid == 34:
         model = "yugos"
@@ -581,7 +584,7 @@ def job_text(netuid, n=100):
     records = []
     for i in range(n):
         text = corpus[i * step:i * step + JOB_WINDOW]
-        inputs = {"max_tokens": 1200, "messages": [{"role": "user", "content": JOB_INSTRUCTION + text}]}
+        inputs = {"max_tokens": JOB_MAX_TOKENS, "messages": [{"role": "user", "content": JOB_INSTRUCTION + text}]}
         if model:
             inputs["model"] = model
         res = btcli("service", "call", *svc(netuid), "create-chat-completion", "--inputs", json.dumps(inputs), wallet=True)
