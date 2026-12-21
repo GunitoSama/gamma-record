@@ -1,0 +1,58 @@
+{
+  "kind": "weekly",
+  "eyebrow": "The week in Gamma · read from the chain · Dec 21, 2026",
+  "headline": [
+    "$191,494 was spent on Bittensor services with Gamma",
+    "in the past 7 days."
+  ],
+  "accent": "$191,494",
+  "tiles": [
+    {
+      "heading": "Past 7 days · to Dec 21",
+      "rows": [
+        [
+          "Spent",
+          "$191,494"
+        ],
+        [
+          "Of that, a team buying its own service",
+          "$115,287"
+        ],
+        [
+          "Running total since Nov 19",
+          "$498,953"
+        ]
+      ],
+      "big": {
+        "label": "Spent this week",
+        "value": "$191,494",
+        "tone": "good"
+      }
+    },
+    {
+      "heading": "Where the money came from · all time",
+      "rows": [
+        [
+          "Outside money",
+          "$156,679"
+        ],
+        [
+          "Paid by other subnets from emissions",
+          "$226,988"
+        ],
+        [
+          "Teams' own buybacks",
+          "$115,287"
+        ]
+      ],
+      "big": {
+        "label": "Outside money share",
+        "value": "31%",
+        "tone": "plain"
+      }
+    }
+  ],
+  "text": "$191,494 was spent on Bittensor services with Gamma in the past 7 days, $115,287 of it a subnet team buying its own service. Of everything spent since Nov 19, 31% was outside money (21% without the one largest wallet).",
+  "reply": "",
+  "footer": "Our own reading of the public chain, every day · subnetledger.com"
+}
