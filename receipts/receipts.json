@@ -4,9 +4,9 @@
     "general": true,
     "date": "2026-12-11",
     "service": "Small Gamma purchases lose more to fees",
-    "takeaway": "About 11% is lost on a $1 purchase and about 2% on a $10 purchase.",
+    "takeaway": "About 12% is lost on a $1 purchase and about 2% on a $10 purchase, with TAO at $168 (Dec 21, 2026).",
     "rail": "Gamma",
-    "finding": "Each Gamma purchase pays a chain fee of about 0.00078 TAO (about $0.11), whatever its size, and most services we paid credited 1% less than the Gamma sent. On a $1 purchase that loses about 11% of what you pay; on a $10 purchase about 2%. Buy in larger amounts."
+    "finding": "Each Gamma purchase pays a fixed chain fee of 0.000776 TAO, whatever its size. It was the same on every purchase we made from Dec 9 to Dec 19, 2026. With TAO at about $168 on Dec 21, 2026, that is about 13 cents, so the dollar amount moves with the TAO price. Most services we paid credited 1% less than the Gamma sent. At that TAO price, a $1 purchase loses about 12% of what you pay, and a $10 purchase about 2%. Buy in larger amounts. Updated Dec 21, 2026: we first gave the fee only in dollars (about 11 cents and about 11% on $1, with TAO near $148)."
   },
   {
     "publish": true,
@@ -51,6 +51,6 @@
     "paidUsd": 25.0,
     "arrived": "Yes, within seconds",
     "chargeMatched": true,
-    "finding": "Atlasbox started taking Gamma for Linux servers on Dec 19, and we bought on the same day. We paid with Gamma from our wallet, with no account or card, and ordered its smallest server (S: 2 vCPU, 4 GB memory, 20 GB disk, $25 a month). Atlasbox credited the full amount of Gamma we sent, with no 1% cut. The order charged exactly $25, the full month up front. The server showed as active at our first status check 46 seconds after the order, and its system clock shows it booted 11 seconds after the order. We logged in as root over SSH: 2 vCPUs, 3.9 GB of usable memory, a 19 GB root disk and Ubuntu 24.04.5 LTS, which matches the listing. We could not check from inside the server whether the vCPUs are dedicated or the disk is NVMe. Its API has no cancel or refund option, and we found no terms page. The $25 paid does not include the chain fee of about $0.11 on our Gamma purchase."
+    "finding": "Atlasbox started taking Gamma for Linux servers on Dec 19, and we bought on the same day. We paid with Gamma from our wallet, with no account or card, and ordered its smallest server (S: 2 vCPU, 4 GB memory, 20 GB disk, $25 a month). Atlasbox credited the full amount of Gamma we sent, with no 1% cut. The order charged exactly $25, the full month up front. The server showed as active at our first status check 46 seconds after the order, and its system clock shows it booted 11 seconds after the order. We logged in as root over SSH: 2 vCPUs, 3.9 GB of usable memory, a 19 GB root disk and Ubuntu 24.04.5 LTS, which matches the listing. We could not check from inside the server whether the vCPUs are dedicated or the disk is NVMe. Its API has no cancel or refund option, and we found no terms page. The $25 paid does not include the chain fee of about $0.11 on our Gamma purchase. Listed monthly prices for 2 vCPU and 4 GB elsewhere, checked Dec 20, 2026: DigitalOcean Basic (shared CPU) $24 with an 80 GiB disk, and CPU-Optimized (dedicated) $42 with 25 GiB (digitalocean.com/pricing/droplets); Vultr Regular Performance (shared) $20 with 80 GB, High Performance (shared) $24 with 100 GB, and CPU Optimized (dedicated) $40 with 50 GB (vultr.com/pricing). Not directly comparable: Atlasbox says its vCPUs are dedicated, which we could not verify; it charges the full month at order with no cancel option, while those hosts bill by use; disk sizes differ; and Atlasbox is paid with Gamma and no account, the others by card with an account. Added Dec 21, 2026."
   }
 ]
