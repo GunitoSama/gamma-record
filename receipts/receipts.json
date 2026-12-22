@@ -76,5 +76,17 @@
     "arrived": "Yes, after about 9 minutes",
     "chargeMatched": true,
     "finding": "Trishool sells confidential AI inference on subnet 23 through an OpenAI-compatible API. Its only model on Dec 21 was glm-5.3-uncensored, listed at $1.25 per million input tokens and $3.50 per million output tokens. We paid with Gamma from our wallet, with no account or card: 2.48 Gamma, which Trishool credited in full as $2.48, with no 1% cut. For at least 90 seconds after we paid, its balance showed $2.48 credited but $0.00 available, and our first request was refused with \"credit can't cover the request\". About 9 minutes after we paid, the full $2.48 was available and the same request worked. We asked a two-sentence question (28 tokens in, 248 out) and were charged $0.000903, exactly the listed price. The amount shown does not include the chain fee of about $0.13 on our Gamma purchase. We found no terms page (the \"Terms\" item on trishool.ai is not a link). Its website says API keys are waitlist-only for now; paying with Gamma worked without one. We did not score the quality of the answer."
+  },
+  {
+    "publish": true,
+    "date": "2026-12-22",
+    "service": "Soren",
+    "takeaway": "Bought the hour Gamma was switched on, with no sign-up. Speech came back in 7 seconds, charged exactly the listed price.",
+    "netuid": 84,
+    "rail": "Gamma, no sign-up",
+    "paidUsd": 0.0024,
+    "arrived": "Yes, in 7 seconds",
+    "chargeMatched": true,
+    "finding": "Soren sells text to speech on subnet 84, billed per character, with seven models listed at $0.02 to $0.04 per 1,000 characters. Its website says the speech is served from ElevenLabs through miners' own accounts. Gamma was switched on at Soren on Dec 22, and our hourly check bought in the same hour, with Gamma from our wallet and no account or card. Soren credited the full 2.48 Gamma we spent as $2.48, with no 1% cut; the credit showed at our 60-second check. We asked for one 120-character sentence with its cheapest model (eleven_flash_v2, $0.02 per 1,000 characters) and its first listed voice. A 108 KB MP3 came back 6.7 seconds after we sent the request. The charge was $0.0024, exactly 120 characters at the listed price. The amount shown does not include the chain fee of about $0.13 on our Gamma purchase. We found no terms page. We did not score the quality of the voice. Not yet compared with buying the same speech directly from ElevenLabs."
   }
 ]
