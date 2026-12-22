@@ -80,23 +80,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const JOB_WINDOW = 12000;
 const JOB_INSTRUCTION = 'Summarise the following licence excerpt for a busy engineer in 5 short bullet points. Excerpt:\n\n';
 const WINDOWS_CAP_USD = 1.0;
+const WINDOWS_MAX_TOKENS = 1000; // answers to this job run ~450 tokens; keeps the worst case under the cap at Claude prices
 
 async function windowsRun(key, model, windows, outDir) {
   const corpus = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'test', 'fixtures', 'license-corpus.txt'), 'utf8');
   const step = Math.max(1, Math.floor((corpus.length - JOB_WINDOW) / 100));
-  const receipt = { kind: 'outside baseline, weekly-job windows', provider: 'OpenRouter', model, windows, max_tokens: 3000, started: new Date().toISOString(), items: [] };
+  const receipt = { kind: 'outside baseline, weekly-job windows', provider: 'OpenRouter', model, windows, max_tokens: WINDOWS_MAX_TOKENS, started: new Date().toISOString(), items: [] };
   receipt.credits_before = await call('GET', '/credits', key);
   const list = await call('GET', '/models', key);
   const m = (list.body?.data || []).find((x) => x.id === model) || matchModel(model, list.body?.data || []);
   receipt.openrouter_model = m?.id || null;
   receipt.published_price = m?.pricing || null;
   if (!m) throw new Error(`Model ${model} not listed at OpenRouter. Nothing bought.`);
-  const worst = windows.length * (4500 * Number(m.pricing.prompt || 0) + 3000 * Number(m.pricing.completion || 0));
+  const worst = windows.length * (4500 * Number(m.pricing.prompt || 0) + WINDOWS_MAX_TOKENS * Number(m.pricing.completion || 0));
   receipt.worst_case_usd = worst;
   if (worst > WINDOWS_CAP_USD) throw new Error(`Worst case $${worst.toFixed(4)} is over the $${WINDOWS_CAP_USD} cap. Nothing bought.`);
   for (const i of windows) {
     const text = corpus.slice(i * step, i * step + JOB_WINDOW);
-    const res = await call('POST', '/chat/completions', key, { model: m.id, max_tokens: 3000, usage: { include: true }, messages: [{ role: 'user', content: JOB_INSTRUCTION + text }] });
+    const res = await call('POST', '/chat/completions', key, { model: m.id, max_tokens: WINDOWS_MAX_TOKENS, usage: { include: true }, messages: [{ role: 'user', content: JOB_INSTRUCTION + text }] });
     const msg = res.body?.choices?.[0]?.message || {};
     receipt.items.push({ window: i, status: res.status, secs: res.secs, answered: !!msg.content, refusal: msg.refusal ?? null,
       finish_reason: res.body?.choices?.[0]?.finish_reason ?? null, usage: res.body?.usage ?? null, provider: res.body?.provider ?? null,
