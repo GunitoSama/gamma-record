@@ -34,7 +34,7 @@ SERVICES = {
     4: "Targon", 85: "Vidaio", 64: "Chutes", 22: "Desearch", 90: "KubeTEE", 110: "Green Compute", 75: "Hippius", 51: "Lium",
     19: "Blockmachine", 24: "ms.computer", 25: "BringYour", 28: "saygm", 34: "Yugos", 53: "Engy",
     58: "Robotensor", 76: "Ormas", 80: "OpenRoboto", 81: "Reliqua", 91: "Cascade", 94: "Cathedral",
-    103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils", 130: "Atlasbox", 67: "Harnyx", 23: "Trishool", 26: "Pocket", 36: "Weir", 116: "Carbon",
+    103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils", 130: "Atlasbox", 67: "Harnyx", 84: "Soren", 134: "Chain Insights", 23: "Trishool", 26: "Pocket", 36: "Weir", 116: "Carbon",
 }
 
 # Service hotkeys as published on chain (SubtensorModule.Services, runtime 499, read Dec 9 2026).
@@ -55,6 +55,7 @@ SERVICE_HOTKEYS = {
     130: "5GvNpzMt4J2MLbNveocrwvj3KLM6zNf6R2DxAVwXhMkjqjE1",
     67: "5Cm4fATsr3S1AUX9WTkwaV1qiYtzPVdRpLWSEDmvvEkoT7Rt",
     23: "5HKsvivbcTKKTJEWQpsQD5Fur8CdyibHwZb8xQzrJw5rM28H",
+    84: "5CyAVeE6zUtbQxWD9eeHVVAuHtMgHr9KcCsvibTwWryK1knC",
 }
 
 
@@ -364,6 +365,23 @@ def use_service(netuid, receipt, repeats=1, model_override=None):
                 calls.append({"step": "check speech", **got})
                 if '"completed"' in json.dumps(got["body"]) or '"succeeded"' in json.dumps(got["body"]) or '"done"' in json.dumps(got["body"]):
                     break
+    elif netuid == 84:  # Soren text to speech (Gamma on Dec 22): cheapest listed model, first voice
+        voices = btcli("service", "call", *svc(84), "list-voices", wallet=True)
+        calls.append({"step": "list voices", "rc": voices["rc"], "body": voices["body"], "stderr": voices["stderr"]})
+        vb = voices["body"].get("body") if isinstance(voices["body"], dict) else None
+        vl = vb.get("voices") if isinstance(vb, dict) else None
+        voice = vl[0].get("id") if isinstance(vl, list) and vl and isinstance(vl[0], dict) else None
+        text = "This is a short test from Subnet Ledger. It checks that speech bought with Gamma arrives and is billed by the character."
+        if voice:
+            for i in range(repeats):
+                made = btcli("service", "call", *svc(84), "create-speech", "--inputs",
+                             json.dumps({"model": "eleven_flash_v2", "input": text, "voice": voice}), wallet=True)
+                body = made.get("body")
+                if isinstance(body, dict) and isinstance(body.get("body"), str) and len(body["body"]) > 600:
+                    body = {**body, "body": f"<{len(body['body'])} characters of audio, cut>"}
+                calls.append({"step": f"speech {i + 1} ({len(text)} chars, eleven_flash_v2 $0.02/1K = ${len(text) * 0.00002:.5f})",
+                              **{**made, "body": body}})
+                time.sleep(2)
     elif netuid == 85:
         calls.append({"step": "price list", **btcli("service", "call", *svc(85), "get-pricing", wallet=True)})
         calls.append({"step": "estimate 10 s compression", **btcli("service", "call", *svc(85), "estimate-cost", "--inputs", json.dumps({"operation": "compression", "duration_seconds": 10}), wallet=True)})
