@@ -8,8 +8,9 @@
 // record). Credit is read before and after. One request per model, one at a time.
 // The key is never printed or saved. Refuses to run if the worst case is over SPEND_CAP_USD.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const SPEND_CAP_USD = 0.25;
 const MAX_TOKENS = 800; // same cap as the Gamma panel
@@ -74,10 +75,53 @@ async function call(method, path, key, body) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Same windows as the weekly Gamma text job (gamma.py job_text): 12,000-character windows of the
+// licence corpus, 100 windows, same instruction. Used to re-send chosen windows to one model here.
+const JOB_WINDOW = 12000;
+const JOB_INSTRUCTION = 'Summarise the following licence excerpt for a busy engineer in 5 short bullet points. Excerpt:\n\n';
+const WINDOWS_CAP_USD = 1.0;
+
+async function windowsRun(key, model, windows, outDir) {
+  const corpus = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'test', 'fixtures', 'license-corpus.txt'), 'utf8');
+  const step = Math.max(1, Math.floor((corpus.length - JOB_WINDOW) / 100));
+  const receipt = { kind: 'outside baseline, weekly-job windows', provider: 'OpenRouter', model, windows, max_tokens: 3000, started: new Date().toISOString(), items: [] };
+  receipt.credits_before = await call('GET', '/credits', key);
+  const list = await call('GET', '/models', key);
+  const m = (list.body?.data || []).find((x) => x.id === model) || matchModel(model, list.body?.data || []);
+  receipt.openrouter_model = m?.id || null;
+  receipt.published_price = m?.pricing || null;
+  if (!m) throw new Error(`Model ${model} not listed at OpenRouter. Nothing bought.`);
+  const worst = windows.length * (4500 * Number(m.pricing.prompt || 0) + 3000 * Number(m.pricing.completion || 0));
+  receipt.worst_case_usd = worst;
+  if (worst > WINDOWS_CAP_USD) throw new Error(`Worst case $${worst.toFixed(4)} is over the $${WINDOWS_CAP_USD} cap. Nothing bought.`);
+  for (const i of windows) {
+    const text = corpus.slice(i * step, i * step + JOB_WINDOW);
+    const res = await call('POST', '/chat/completions', key, { model: m.id, max_tokens: 3000, usage: { include: true }, messages: [{ role: 'user', content: JOB_INSTRUCTION + text }] });
+    const msg = res.body?.choices?.[0]?.message || {};
+    receipt.items.push({ window: i, status: res.status, secs: res.secs, answered: !!msg.content, refusal: msg.refusal ?? null,
+      finish_reason: res.body?.choices?.[0]?.finish_reason ?? null, usage: res.body?.usage ?? null, provider: res.body?.provider ?? null,
+      error: res.ok ? null : res.body, content_start: typeof msg.content === 'string' ? msg.content.slice(0, 200) : null });
+    await sleep(2000);
+  }
+  await sleep(10000);
+  receipt.credits_after = await call('GET', '/credits', key);
+  receipt.finished = new Date().toISOString();
+  mkdirSync(outDir, { recursive: true });
+  const file = join(outDir, `${receipt.started.slice(0, 16).replace(/[-:]/g, '')}-openrouter-windows.json`);
+  writeFileSync(file, JSON.stringify(receipt, null, 2));
+  for (const it of receipt.items) console.log(`window ${it.window}: HTTP ${it.status} answered=${it.answered} refusal=${String(it.refusal).slice(0, 80)} cost=${it.usage?.cost}`);
+}
+
 async function main() {
   const key = (process.env.OPENROUTER_API_KEY || '').trim();
   if (!key) throw new Error('OPENROUTER_API_KEY is not set.');
   const a = process.argv.slice(2);
+  if (a.includes('--windows')) {
+    const out = a.includes('--out') ? a[a.indexOf('--out') + 1] : (process.env.RECEIPT_DIR || 'purchases');
+    const model = a.includes('--model') ? a[a.indexOf('--model') + 1] : null;
+    if (!model) throw new Error('--windows needs --model <openrouter id>');
+    return windowsRun(key, model, a[a.indexOf('--windows') + 1].split(',').map(Number), out);
+  }
   const dryRun = a.includes('--dry-run');
   const outDir = a.includes('--out') ? a[a.indexOf('--out') + 1] : (process.env.RECEIPT_DIR || 'purchases');
   const only = a.includes('--models') ? a[a.indexOf('--models') + 1].split(',') : null;

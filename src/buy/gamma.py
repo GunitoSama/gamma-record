@@ -631,7 +631,8 @@ def job_text(netuid, n=100, cap=None, only=None):
     secs = sorted(r["secs"] for r in ok) or [0]
     before = remaining((receipt["balance_before"] or {}).get("body"))
     after = remaining((receipt["balance_after_30s"] or {}).get("body"))
-    receipt["summary"] = {"sent": len(records), "answered": len(ok), "failed": len(records) - len(ok), "tokens_in": tok_in, "tokens_out": tok_out,
+    receipt["summary"] = {"sent": len(records), "answered": len(ok), "failed": len(records) - len(ok),
+                          "refused_by_model": sum(1 for r in records if r.get("refusal")), "tokens_in": tok_in, "tokens_out": tok_out,
                           "median_secs": secs[len(secs) // 2], "charged_usd": round(before - after, 6) if before is not None and after is not None else None}
     receipt["finished"] = now()
     receipt["balance_after_120s"] = (time.sleep(90), btcli("service", "balance", *svc(netuid), wallet=True))[1]
