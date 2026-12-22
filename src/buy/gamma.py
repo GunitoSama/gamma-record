@@ -569,7 +569,8 @@ def _job_record(res):
 JOB_MAX_TOKENS = int(os.environ.get("JOB_MAX_TOKENS", "3000"))  # 1,200 left reasoning models without answer text (Dec 14)
 
 
-def job_text(netuid, n=100, cap=None):
+def job_text(netuid, n=100, cap=None, only=None):
+    """only: window indexes (out of n) to send, for re-running single requests of a weekly job."""
     cap = cap or JOB_MAX_TOKENS
     corpus_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "test", "fixtures", "license-corpus.txt")
     corpus = open(corpus_path).read()
@@ -586,15 +587,16 @@ def job_text(netuid, n=100, cap=None):
     receipt["model"] = model
     step = max(1, (len(corpus) - JOB_WINDOW) // n)
     records = []
-    for i in range(n):
+    for i in (only if only else range(n)):
         text = corpus[i * step:i * step + JOB_WINDOW]
         inputs = {"max_tokens": cap, "messages": [{"role": "user", "content": JOB_INSTRUCTION + text}]}
         if model:
             inputs["model"] = model
         res = btcli("service", "call", *svc(netuid), "create-chat-completion", "--inputs", json.dumps(inputs), wallet=True)
         rec = _job_record(res)
-        if i < 2:
-            rec["raw"] = res.get("body")
+        rec["window"] = i
+        if i < 2 or not rec["answered"] or only:
+            rec["raw"] = res.get("body")  # keep the full reply for every unanswered request (finish_reason, usage, errors)
         records.append(rec)
         if res["rc"] and ("402" in (res.get("stderr") or "") or "insufficient" in (res.get("stderr") or "").lower()):
             receipt["stopped"] = f"out of credit after {i + 1} requests"
@@ -613,7 +615,9 @@ def job_text(netuid, n=100, cap=None):
                           "median_secs": secs[len(secs) // 2], "charged_usd": round(before - after, 6) if before is not None and after is not None else None}
     receipt["finished"] = now()
     receipt["balance_after_120s"] = (time.sleep(90), btcli("service", "balance", *svc(netuid), wallet=True))[1]
-    save(receipt, f"sn{netuid}-weekly-text" if n >= 100 else f"sn{netuid}-text-check-{n}x{cap}")
+    if only:
+        receipt["only_windows"] = only
+    save(receipt, f"sn{netuid}-rerun-{len(only)}x{cap}" if only else f"sn{netuid}-weekly-text" if n >= 100 else f"sn{netuid}-text-check-{n}x{cap}")
     print(f"{receipt['service']} ({model}): {json.dumps(receipt['summary'])}", flush=True)
 
 
@@ -658,7 +662,14 @@ def job(kind, args):
         job_search(int(args[0]) if args else 100)
         return
     # Each arg is a netuid, or netuid:requests:answer_cap for a smaller check run (e.g. 34:5:1200).
-    specs = [[int(x) for x in a.split(":")] for a in args]
+    # netuid:requests:cap:i/j/k re-sends only windows i, j, k of a requests-sized job.
+    specs = []
+    for a in args:
+        parts = a.split(":")
+        spec = [int(x) for x in parts[:3]]
+        if len(parts) > 3:
+            spec += [None] * (3 - len(spec)) + [[int(x) for x in parts[3].split("/")]]
+        specs.append(spec)
     with ThreadPoolExecutor(max_workers=3) as pool:
         for fut in [pool.submit(job_text, *spec) for spec in specs]:
             try:
