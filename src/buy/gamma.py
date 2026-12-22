@@ -557,13 +557,15 @@ def _job_record(res):
     body = res.get("body") if isinstance(res.get("body"), dict) else {}
     inner = body.get("body") if isinstance(body.get("body"), dict) else {}
     usage = inner.get("usage") if isinstance(inner, dict) else None
-    content = None
+    content = refusal = None
     try:
         content = inner["choices"][0]["message"].get("content")
+        refusal = inner["choices"][0]["message"].get("refusal")  # e.g. saygm/Claude safety block, Dec 21
     except (KeyError, IndexError, TypeError):
         pass
     return {"rc": res["rc"], "secs": res["secs"], "status": body.get("status"), "usage": usage,
-            "answered": bool(content), "error": (res.get("stderr") or "")[:1200] if res["rc"] else None}
+            "answered": bool(content), "refusal": (refusal or None) and str(refusal)[:300],
+            "error": (res.get("stderr") or "")[:1200] if res["rc"] else None}
 
 
 JOB_MAX_TOKENS = int(os.environ.get("JOB_MAX_TOKENS", "3000"))  # 1,200 left reasoning models without answer text (Dec 14)
