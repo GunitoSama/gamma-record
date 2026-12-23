@@ -39,6 +39,7 @@ SERVICES = {
 
 # Service hotkeys as published on chain (SubtensorModule.Services, runtime 499, read Dec 9 2026).
 SERVICE_HOTKEYS = {
+    4: "5ERJLYPFSqWb7pv2NF64AnGjz5dL6DmJrsQ9WjiWy7ANrsJ8",  # Targon direct Gamma route (docs.targon.com/guides/how-to-pay, Dec 23)
     19: "5F74XGivtcYHShWybigRAuqFzdUqp4XxwK6G29rsfT6WNBDs", 22: "5CUu1QhvrfyMDBELUPJLt4c7uJFbi7TKqDHkS1Zz41oD4dyP",
     24: "5ELAvsvXL9kU9CMzkFcRiqFjw3QGVgA7MrvEfcHsicv5WvWX", 25: "5CyQFykVpfa9xgZVGgBsiNUpjbo1EihBTSkPvDC1FZbL1wxG",
     28: "5Evgh9QTXJLxYLusVy3tcY5S6Z3GgRSNDb9AzXUchX5dco3P", 34: "5HjBSeeoz52CLfvDWDkzupqrYLHz1oToDPHjdmJjc4TF68LQ",
