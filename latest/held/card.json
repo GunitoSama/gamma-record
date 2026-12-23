@@ -1,20 +1,20 @@
 {
   "kind": "purchase",
   "namesTeam": true,
-  "receipt": "2026-12-21|Harnyx",
+  "receipt": "2026-12-21|Trishool",
   "eyebrow": "What we paid · what we got · Dec 21, 2026",
   "headline": [
-    "We paid Harnyx (SN67) $0.10 with Gamma, no sign-up.",
+    "We paid Trishool (SN23) $0.00 with Gamma, no sign-up.",
     "The service arrived."
   ],
   "accent": "The service arrived.",
   "tiles": [
     {
-      "heading": "Harnyx (SN67) · Dec 21, 2026",
+      "heading": "Trishool (SN23) · Dec 21, 2026",
       "rows": [
         [
           "Paid",
-          "$0.10"
+          "$0.00"
         ],
         [
           "Paid with",
@@ -33,10 +33,10 @@
     },
     {
       "heading": "What we found",
-      "body": "Harnyx listed a research service for Gamma on Dec 18 at $0.10 per completed research task, but buying Gamma there was switched off until Dec 21 (switched on at block 9,769,212)."
+      "body": "Trishool sells confidential AI inference on subnet 23 through an OpenAI-compatible API. Its only model on Dec 21 was glm-5.3-uncensored, listed at $1.25 per million input tokens and $3.50 per million output tokens."
     }
   ],
-  "text": "We paid Harnyx (SN67) $0.10 with Gamma, no sign-up. Bought the day Gamma was switched on, with no sign-up. A cited research answer came back in 44 seconds, charged exactly the listed $0.10.",
+  "text": "We paid Trishool (SN23) $0.00 with Gamma, no sign-up. Bought with Gamma, no sign-up, and charged exactly the listed price. The credit took about 9 minutes to become usable, so our first request was refused.",
   "reply": "",
   "footer": "Our own reading of the public chain, every day · subnetledger.com"
 }
