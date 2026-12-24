@@ -13,6 +13,7 @@ Mnemonics and keys are never printed.
 """
 
 import json
+import re
 import os
 import subprocess
 import sys
@@ -286,9 +287,16 @@ def use_service(netuid, receipt, repeats=1, model_override=None):
         if netuid == 90 and not model:
             model = "z-ai/glm-5.3-flash-tee"
         if netuid == 23 and not model:
-            model = "glm-5.3-uncensored"  # Trishool's only model (Dec 21); the picker skips "uncensored" names
+            model = "glm-5.3-abliterated-tee"  # Trishool renamed its model Dec 24 (was glm-5.3-uncensored); the picker skips "uncensored" names
         for i in range(repeats):
-            calls.append(chat(netuid, model, f"chat {i + 1} with {model or 'default model'}"))
+            got = chat(netuid, model, f"chat {i + 1} with {model or 'default model'}")
+            calls.append(got)
+            # A service that renamed its models rejects the old name before anything is sent or charged,
+            # and names the ones it takes ("takes 'model' as A|B"). Switch to the first and try once more.
+            named = re.search(r"takes 'model' as ([\w./:-]+)", got.get("stderr") or "") if got.get("rc") else None
+            if named and named.group(1) != model:
+                model = named.group(1)
+                calls.append(chat(netuid, model, f"chat {i + 1} again with {model} (the name the service asked for)"))
             time.sleep(2)
     elif netuid == 34:  # Yugos picks the model itself
         for i in range(repeats):
