@@ -1,16 +1,16 @@
 {
   "kind": "purchase",
   "namesTeam": true,
-  "receipt": "2026-12-21|Trishool",
-  "eyebrow": "What we paid · what we got · Dec 21, 2026",
+  "receipt": "2026-12-22|Soren",
+  "eyebrow": "What we paid · what we got · Dec 22, 2026",
   "headline": [
-    "We paid Trishool (SN23) $0.00 with Gamma, no sign-up.",
+    "We paid Soren (SN84) $0.00 with Gamma, no sign-up.",
     "The service arrived."
   ],
   "accent": "The service arrived.",
   "tiles": [
     {
-      "heading": "Trishool (SN23) · Dec 21, 2026",
+      "heading": "Soren (SN84) · Dec 22, 2026",
       "rows": [
         [
           "Paid",
@@ -33,10 +33,10 @@
     },
     {
       "heading": "What we found",
-      "body": "Trishool sells confidential AI inference on subnet 23 through an OpenAI-compatible API. Its only model on Dec 21 was glm-5.3-uncensored, listed at $1.25 per million input tokens and $3.50 per million output tokens."
+      "body": "Soren sells text to speech on subnet 84, billed per character, with seven models listed at $0.02 to $0.04 per 1,000 characters. Its website says the speech is served from ElevenLabs through miners' own accounts."
     }
   ],
-  "text": "We paid Trishool (SN23) $0.00 with Gamma, no sign-up. Bought with Gamma, no sign-up, and charged exactly the listed price. The credit took about 9 minutes to become usable, so our first request was refused.",
+  "text": "We paid Soren (SN84) $0.00 with Gamma, no sign-up. Bought the hour Gamma was switched on, with no sign-up. Speech came back in 7 seconds, charged exactly the listed price.",
   "reply": "",
   "footer": "Our own reading of the public chain, every day · subnetledger.com"
 }

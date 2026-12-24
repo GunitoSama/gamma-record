@@ -1,0 +1,42 @@
+{
+  "postedReceipts": [
+    "2026-12-11|Small Gamma purchases lose more to fees",
+    "2026-12-09|The standard btcli cannot buy Gamma",
+    "2026-12-09|Which btcli can buy Gamma",
+    "2026-12-10|Engy",
+    "2026-12-17|Reliquary",
+    "2026-12-19|Atlasbox",
+    "2026-12-21|Harnyx",
+    "2026-12-21|Trishool",
+    "2026-12-22|Soren"
+  ],
+  "subnetsWithSpend": [
+    51,
+    53,
+    64,
+    24,
+    80,
+    28,
+    75,
+    117,
+    118,
+    90,
+    22,
+    116,
+    127,
+    131,
+    58,
+    94,
+    4,
+    85,
+    91,
+    19,
+    81,
+    23,
+    76,
+    134,
+    34,
+    110
+  ],
+  "lastBuilt": "2026-12-24"
+}
