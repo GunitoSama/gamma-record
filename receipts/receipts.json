@@ -88,5 +88,17 @@
     "arrived": "Yes, in 7 seconds",
     "chargeMatched": true,
     "finding": "Soren sells text to speech on subnet 84, billed per character, with seven models listed at $0.02 to $0.04 per 1,000 characters. Its website says the speech is served from ElevenLabs through miners' own accounts. Gamma was switched on at Soren on Dec 22, and our hourly check bought in the same hour, with Gamma from our wallet and no account or card. Soren credited the full 2.48 Gamma we spent as $2.48, with no 1% cut; the credit showed at our 60-second check. We asked for one 120-character sentence with its cheapest model (eleven_flash_v2, $0.02 per 1,000 characters) and its first listed voice. A 108 KB MP3 came back 6.7 seconds after we sent the request. The charge was $0.0024, exactly 120 characters at the listed price. The amount shown does not include the chain fee of about $0.13 on our Gamma purchase. We found no terms page. We did not score the quality of the voice. Not yet compared with buying the same speech directly from ElevenLabs."
+  },
+  {
+    "publish": true,
+    "date": "2026-12-22",
+    "service": "Yugos",
+    "takeaway": "Long requests failed for two days. We asked the team in the Bittensor Discord, and Yugos fixed it in under two hours. The fix has held on two separate days.",
+    "netuid": 34,
+    "rail": "Gamma, no sign-up",
+    "paidUsd": 0.0028,
+    "arrived": "Yes, after the team's fix",
+    "chargeMatched": null,
+    "finding": "We have paid Yugos (subnet 34) with Gamma since Dec 10, with no account or card, and send it a short request every hour. In our weekly job on Dec 21 we sent 100 longer requests (a summary of about 12,000 characters of text each). Only 2 were answered. The other 98 returned HTTP 502 with \"model_error\". The same job had 100 of 100 answered on Dec 14, and the short hourly requests kept working. We ruled out our own settings by repeating the test with two different answer-length limits, and 10 of 10 failed. A third try on Dec 22 at 11:37 UTC failed 5 of 5. The failed requests were not charged; Yugos held about $0.008 of credit for each one and released it within about 20 minutes. At 16:41 UTC on Dec 22 we asked about it in Yugos' channel of the Bittensor Discord. The team answered at 17:04 UTC that it was investigating, and at 18:04 UTC that it should be fixed, 1 hour 23 minutes after we asked. We ran the same 5 long requests at 18:23 UTC: 5 of 5 were answered, in a median of 9.5 seconds, for $0.0028 in total. We ran them again on Dec 23 at 15:40 UTC: 5 of 5 answered, in a median of 8.8 seconds, for $0.0024. We did not check these charges against a price list, and we did not score the quality of the summaries. Thank you to the Yugos team."
   }
 ]

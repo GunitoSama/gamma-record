@@ -895,6 +895,14 @@ const takeaway = (r) => (typeof r.takeaway === 'string' && r.takeaway.trim() !==
 // with the team's permission to quote and Anthony's yes. Newest first.
 export const TEAM_ANSWERS = [
   {
+    date: '2026-12-22',
+    team: 'SN34 Yugos',
+    asked: 'We asked Yugos in the Bittensor Discord why our longer requests had failed since Dec 21.',
+    answer: 'The team answered within 23 minutes and fixed it 1 hour 23 minutes after we asked.',
+    changed: 'Our re-tests answered 5 of 5 that evening and again on Dec 23.',
+    link: 'purchases.html',
+  },
+  {
     date: '2026-12-19',
     team: 'SN53 Engy',
     asked: 'We asked Engy about a $115,287 Gamma payment at its service on Dec 19.',
@@ -1087,7 +1095,7 @@ ${footer('', hasReceipts)}
 export const TOP_WALLET_NOTE = 'Added December 19, 2026: wherever outside money is shown, we also show how much of it came from the single largest outside wallet, and the outside share without that wallet. We added this after one payment moved the site-wide outside share from 41% to 55% in a single day. The levels in the Gamma demand signals did not change.';
 
 // Dated note on the method page: a team's own buyback is its own group, and the first one counted.
-export const BUYBACK_NOTE = 'Changed December 20, 2026: a subnet team buying its own service (a buyback) is now counted as its own group, apart from outside money and from spending paid from emissions. The first is $115,287 spent at Engy (SN53), which appeared between our readings of December 19 and December 20, 2026. Engy\'s founder told us by email on December 19, 2026 that this was Engy\'s own buyback: Gamma that Engy minted with 696.55 TAO and spent at its own service. He said the wallet is the same one that signed Engy\'s earlier direct buy-and-burn buybacks on SN53; those were not Gamma payments, and we have not checked them on the chain ourselves. It was not a customer payment. On the chain we can see that this wallet has spent Gamma only at Engy. Moving it lowered outside money by that amount and the site-wide outside share from 55% to 31% of all Gamma spending, in every reading since the wallet first spent. The 41% we showed before as the share "without that wallet" left the payment out of the total as well; it now stays in the total, as its own group. For a few hours on December 20 it was labelled as a buyback but still counted inside outside money. A payment is moved to this group only when the team itself tells us, or when the chain proves it. Other teams may have bought their own service without saying so, and that spending is still counted as outside money. The levels in the Gamma demand signals did not change.';
+export const BUYBACK_NOTE = 'Changed December 20, 2026: a subnet team buying its own service (a buyback) is now counted as its own group, apart from outside money and from spending paid from emissions. The first is $115,287 spent at Engy (SN53), which appeared between our readings of December 19 and December 20, 2026. Engy\'s founder told us by email on December 19, 2026 that this was Engy\'s own buyback: Gamma that Engy minted with 696.55 TAO and spent at its own service. He said the wallet is the same one that signed Engy\'s earlier direct buy-and-burn buybacks on SN53; those were not Gamma payments, and we have not checked them on the chain ourselves. It was not a customer payment. On December 22, 2026 he told us by email that the TAO for this buyback came from revenue paid by Engy users for inference; we have not checked where that TAO came from on the chain. On the chain we can see that this wallet has spent Gamma only at Engy. Moving it lowered outside money by that amount and the site-wide outside share from 55% to 31% of all Gamma spending, in every reading since the wallet first spent. The 41% we showed before as the share "without that wallet" left the payment out of the total as well; it now stays in the total, as its own group. For a few hours on December 20 it was labelled as a buyback but still counted inside outside money. A payment is moved to this group only when the team itself tells us, or when the chain proves it. Other teams may have bought their own service without saying so, and that spending is still counted as outside money. The levels in the Gamma demand signals did not change.';
 
 export function buildMethodHtml(hasReceipts, ownExcluded = false, ownWallets = []) {
   return `<!doctype html>
