@@ -287,7 +287,7 @@ def use_service(netuid, receipt, repeats=1, model_override=None):
         if netuid == 90 and not model:
             model = "z-ai/glm-5.3-flash-tee"
         if netuid == 23 and not model:
-            model = "glm-5.3-abliterated-tee"  # Trishool renamed its model Dec 24 (was glm-5.3-uncensored); the picker skips "uncensored" names
+            model = "glm-5.4-abliterated-tee"  # Trishool renamed its model Dec 24 and Dec 25 (was glm-5.3-uncensored, then glm-5.3-abliterated-tee); the picker skips "uncensored" names
         for i in range(repeats):
             got = chat(netuid, model, f"chat {i + 1} with {model or 'default model'}")
             calls.append(got)
