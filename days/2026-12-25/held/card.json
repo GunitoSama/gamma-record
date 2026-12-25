@@ -1,0 +1,42 @@
+{
+  "kind": "purchase",
+  "namesTeam": true,
+  "receipt": "2026-12-22|Yugos",
+  "eyebrow": "What we paid · what we got · Dec 22, 2026",
+  "headline": [
+    "We paid Yugos (SN34) $0.00 with Gamma, no sign-up.",
+    "The service arrived."
+  ],
+  "accent": "The service arrived.",
+  "tiles": [
+    {
+      "heading": "Yugos (SN34) · Dec 22, 2026",
+      "rows": [
+        [
+          "Paid",
+          "$0.00"
+        ],
+        [
+          "Paid with",
+          "Gamma, no sign-up"
+        ],
+        [
+          "Arrived",
+          "Yes"
+        ]
+      ],
+      "big": {
+        "label": "Charge matched the price",
+        "value": "No",
+        "tone": "warn"
+      }
+    },
+    {
+      "heading": "What we found",
+      "body": "We have paid Yugos (subnet 34) with Gamma since Dec 10, with no account or card, and send it a short request every hour. In our weekly job on Dec 21 we sent 100 longer requests (a summary of about 12,000 characters of text each). Only 2 were answered. The other 98 returned HTTP 502 with \"model_error\"."
+    }
+  ],
+  "text": "We paid Yugos (SN34) $0.00 with Gamma, no sign-up. Long requests failed for two days. We asked the team in the Bittensor Discord, and Yugos fixed it in under two hours. The fix has held on two separate days.",
+  "reply": "",
+  "footer": "Our own reading of the public chain, every day · subnetledger.com"
+}
