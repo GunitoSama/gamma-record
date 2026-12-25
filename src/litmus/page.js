@@ -893,6 +893,12 @@ const takeaway = (r) => (typeof r.takeaway === 'string' && r.takeaway.trim() !==
 // short: the front page version, where each finding is its title and takeaway, linked to the Purchases page.
 // What a team told us when we asked, and what we changed because of it. Written by hand; add one only
 // with the team's permission to quote and Anthony's yes. Newest first.
+// What a subnet team has said about its own business, shown on that subnet's page next to its outside money.
+// Each line is the team's own words as approved for the site, never our measurement; who said it and where is kept with it.
+export const TEAM_STATEMENTS = {
+  51: { says: 'Lium says Gamma is about a tenth of its revenue (Dec 24, 2026).', source: 'Fish, of the Lium team, in the Bittensor Discord (channel 51)' },
+};
+
 export const TEAM_ANSWERS = [
   {
     date: '2026-12-22',
@@ -1370,6 +1376,7 @@ export function buildSubnetHtml(feed, s, trend, receipts = []) {
   const facts = [
     `${usd(s.spentUsd)} has been spent on ${name} in Gamma since ${niceDate(feed.countingSince)}, which is ${s.spentUsd > 0 && s.shareOfAllSpend < 0.01 ? 'less than 1%' : pct(s.shareOfAllSpend)} of all Gamma spending on Bittensor.`,
     s.emissionShare === null || s.emissionShare === undefined ? null : s.emissionSpentUsd > 0 ? `${usd(s.emissionSpentUsd)} of that (${pct(s.emissionShare)}) was paid by other subnets from their own token emissions. ${usd(s.outsideSpentUsd)} was outside money.` : 'None of it was paid by other subnets from their emissions.',
+    TEAM_STATEMENTS[s.netuid] ? `${TEAM_STATEMENTS[s.netuid].says} This is the team's own statement, made by ${TEAM_STATEMENTS[s.netuid].source}. We have not measured it: the figures on this page count Gamma payments only.` : null,
     hasBuyback(s) ? `${usd(s.buybackSpentUsd)} of the spending was ${SUBNET_NAMES[s.netuid] ?? 'the team'}'s own buyback: Gamma the team bought and spent at its own service, by its own statement. It is not counted as outside money.` : null,
     s.outsideSpentUsd > 0 && s.outsideTopWalletShare !== null && s.outsideTopWalletShare !== undefined ? `The largest outside wallet paid ${usd(s.outsideTopWalletUsd)} of the outside money here (${sharePct(s.outsideTopWalletShare)}).` : null,
     `${s.payers}${s.payersUnconfirmed ? ' or fewer' : ''} wallets have paid.${s.topWalletShare !== null ? ` The largest one accounts for ${pct(s.topWalletShare)} of the spending.` : ''}`,
