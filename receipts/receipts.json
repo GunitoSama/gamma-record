@@ -4,9 +4,9 @@
     "general": true,
     "date": "2026-12-11",
     "service": "Small Gamma purchases lose more to fees",
-    "takeaway": "About 11% is lost on a $1 purchase and about 2% on a $10 purchase.",
+    "takeaway": "About 12% is lost on a $1 purchase and about 2% on a $10 purchase, with TAO at $168 (Dec 21, 2026).",
     "rail": "Gamma",
-    "finding": "Each Gamma purchase pays a chain fee of about 0.00078 TAO (about $0.11), whatever its size, and most services we paid credited 1% less than the Gamma sent. On a $1 purchase that loses about 11% of what you pay; on a $10 purchase about 2%. Buy in larger amounts."
+    "finding": "Each Gamma purchase pays a fixed chain fee of 0.000776 TAO, whatever its size. It was the same on every purchase we made from Dec 9 to Dec 19, 2026. With TAO at about $168 on Dec 21, 2026, that is about 13 cents, so the dollar amount moves with the TAO price. Most services we paid credited 1% less than the Gamma sent. At that TAO price, a $1 purchase loses about 12% of what you pay, and a $10 purchase about 2%. Buy in larger amounts. Updated Dec 21, 2026: we first gave the fee only in dollars (about 11 cents and about 11% on $1, with TAO near $148)."
   },
   {
     "publish": true,
@@ -51,6 +51,54 @@
     "paidUsd": 25.0,
     "arrived": "Yes, within seconds",
     "chargeMatched": true,
-    "finding": "Atlasbox started taking Gamma for Linux servers on Dec 19, and we bought on the same day. We paid with Gamma from our wallet, with no account or card, and ordered its smallest server (S: 2 vCPU, 4 GB memory, 20 GB disk, $25 a month). Atlasbox credited the full amount of Gamma we sent, with no 1% cut. The order charged exactly $25, the full month up front. The server showed as active at our first status check 46 seconds after the order, and its system clock shows it booted 11 seconds after the order. We logged in as root over SSH: 2 vCPUs, 3.9 GB of usable memory, a 19 GB root disk and Ubuntu 24.04.5 LTS, which matches the listing. We could not check from inside the server whether the vCPUs are dedicated or the disk is NVMe. Its API has no cancel or refund option, and we found no terms page. The $25 paid does not include the chain fee of about $0.11 on our Gamma purchase."
+    "finding": "Atlasbox started taking Gamma for Linux servers on Dec 19, and we bought on the same day. We paid with Gamma from our wallet, with no account or card, and ordered its smallest server (S: 2 vCPU, 4 GB memory, 20 GB disk, $25 a month). Atlasbox credited the full amount of Gamma we sent, with no 1% cut. The order charged exactly $25, the full month up front. The server showed as active at our first status check 46 seconds after the order, and its system clock shows it booted 11 seconds after the order. We logged in as root over SSH: 2 vCPUs, 3.9 GB of usable memory, a 19 GB root disk and Ubuntu 24.04.5 LTS, which matches the listing. We could not check from inside the server whether the vCPUs are dedicated or the disk is NVMe. Its API has no cancel or refund option, and we found no terms page. The $25 paid does not include the chain fee of about $0.11 on our Gamma purchase. Listed monthly prices for 2 vCPU and 4 GB elsewhere, checked Dec 20, 2026: DigitalOcean Basic (shared CPU) $24 with an 80 GiB disk, and CPU-Optimized (dedicated) $42 with 25 GiB (digitalocean.com/pricing/droplets); Vultr Regular Performance (shared) $20 with 80 GB, High Performance (shared) $24 with 100 GB, and CPU Optimized (dedicated) $40 with 50 GB (vultr.com/pricing). Not directly comparable: Atlasbox says its vCPUs are dedicated, which we could not verify; it charges the full month at order with no cancel option, while those hosts bill by use; disk sizes differ; and Atlasbox is paid with Gamma and no account, the others by card with an account. Added Dec 21, 2026."
+  },
+  {
+    "publish": true,
+    "date": "2026-12-21",
+    "service": "Harnyx",
+    "takeaway": "Bought the day Gamma was switched on, with no sign-up. A cited research answer came back in 44 seconds, charged exactly the listed $0.10.",
+    "netuid": 67,
+    "rail": "Gamma, no sign-up",
+    "paidUsd": 0.1,
+    "arrived": "Yes, in 44 seconds",
+    "chargeMatched": true,
+    "finding": "Harnyx listed a research service for Gamma on Dec 18 at $0.10 per completed research task, but buying Gamma there was switched off until Dec 21 (switched on at block 9,769,212). We bought about six hours later, with Gamma from our wallet and no account or card: 2.48 Gamma, which Harnyx credited in full as $2.48 within 30 seconds, with no 1% cut. We asked one question (what a Merkle tree is and how blockchains use it, with three sources). The answer arrived 44 seconds after we sent it: about 7,000 characters, with linked sources that include the NIST Dictionary of Algorithms and Data Structures and the Bitcoin whitepaper. The charge was exactly the listed $0.10. The $0.10 does not include the chain fee of about $0.13 on our Gamma purchase. We did not score the quality of the answer. Not yet compared with a research service outside Bittensor."
+  },
+  {
+    "publish": true,
+    "date": "2026-12-21",
+    "service": "Trishool",
+    "takeaway": "Bought with Gamma, no sign-up, and charged exactly the listed price. The credit took about 9 minutes to become usable, so our first request was refused.",
+    "netuid": 23,
+    "rail": "Gamma, no sign-up",
+    "paidUsd": 0.0009,
+    "arrived": "Yes, after about 9 minutes",
+    "chargeMatched": true,
+    "finding": "Trishool sells confidential AI inference on subnet 23 through an OpenAI-compatible API. Its only model on Dec 21 was glm-5.3-uncensored, listed at $1.25 per million input tokens and $3.50 per million output tokens. We paid with Gamma from our wallet, with no account or card: 2.48 Gamma, which Trishool credited in full as $2.48, with no 1% cut. For at least 90 seconds after we paid, its balance showed $2.48 credited but $0.00 available, and our first request was refused with \"credit can't cover the request\". About 9 minutes after we paid, the full $2.48 was available and the same request worked. We asked a two-sentence question (28 tokens in, 248 out) and were charged $0.000903, exactly the listed price. The amount shown does not include the chain fee of about $0.13 on our Gamma purchase. We found no terms page (the \"Terms\" item on trishool.ai is not a link). Its website says API keys are waitlist-only for now; paying with Gamma worked without one. We did not score the quality of the answer."
+  },
+  {
+    "publish": true,
+    "date": "2026-12-22",
+    "service": "Soren",
+    "takeaway": "Bought the hour Gamma was switched on, with no sign-up. Speech came back in 7 seconds, charged exactly the listed price.",
+    "netuid": 84,
+    "rail": "Gamma, no sign-up",
+    "paidUsd": 0.0024,
+    "arrived": "Yes, in 7 seconds",
+    "chargeMatched": true,
+    "finding": "Soren sells text to speech on subnet 84, billed per character, with seven models listed at $0.02 to $0.04 per 1,000 characters. Its website says the speech is served from ElevenLabs through miners' own accounts. Gamma was switched on at Soren on Dec 22, and our hourly check bought in the same hour, with Gamma from our wallet and no account or card. Soren credited the full 2.48 Gamma we spent as $2.48, with no 1% cut; the credit showed at our 60-second check. We asked for one 120-character sentence with its cheapest model (eleven_flash_v2, $0.02 per 1,000 characters) and its first listed voice. A 108 KB MP3 came back 6.7 seconds after we sent the request. The charge was $0.0024, exactly 120 characters at the listed price. The amount shown does not include the chain fee of about $0.13 on our Gamma purchase. We found no terms page. We did not score the quality of the voice. Not yet compared with buying the same speech directly from ElevenLabs."
+  },
+  {
+    "publish": true,
+    "date": "2026-12-22",
+    "service": "Yugos",
+    "takeaway": "Long requests failed for two days. We asked the team in the Bittensor Discord, and Yugos fixed it in under two hours. The fix has held on two separate days.",
+    "netuid": 34,
+    "rail": "Gamma, no sign-up",
+    "paidUsd": 0.0028,
+    "arrived": "Yes, after the team's fix",
+    "chargeMatched": null,
+    "finding": "We have paid Yugos (subnet 34) with Gamma since Dec 10, with no account or card, and send it a short request every hour. In our weekly job on Dec 21 we sent 100 longer requests (a summary of about 12,000 characters of text each). Only 2 were answered. The other 98 returned HTTP 502 with \"model_error\". The same job had 100 of 100 answered on Dec 14, and the short hourly requests kept working. We ruled out our own settings by repeating the test with two different answer-length limits, and 10 of 10 failed. A third try on Dec 22 at 11:37 UTC failed 5 of 5. The failed requests were not charged; Yugos held about $0.008 of credit for each one and released it within about 20 minutes. At 16:41 UTC on Dec 22 we asked about it in Yugos' channel of the Bittensor Discord. The team answered at 17:04 UTC that it was investigating, and at 18:04 UTC that it should be fixed, 1 hour 23 minutes after we asked. We ran the same 5 long requests at 18:23 UTC: 5 of 5 were answered, in a median of 9.5 seconds, for $0.0028 in total. We ran them again on Dec 23 at 15:40 UTC: 5 of 5 answered, in a median of 8.8 seconds, for $0.0024. We did not check these charges against a price list, and we did not score the quality of the summaries. Thank you to the Yugos team."
   }
 ]

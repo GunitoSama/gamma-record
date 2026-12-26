@@ -7,7 +7,7 @@ import { INDEXNOW_KEY } from './indexnow.js';
 
 // Names for the subnets seen so far. A subnet not listed here is shown by number only.
 // Display names as each team publishes them (on-chain service listing or own site). Labels only, not findings.
-export const SUBNET_NAMES = { 4: 'Targon', 19: 'Blockmachine', 22: 'Desearch', 24: 'ms.computer', 28: 'SayGM', 34: 'Yugos', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 90: 'KubeTEE', 94: 'Cathedral', 110: 'Green Compute', 117: 'everyframe', 118: 'Ditto', 127: 'Zils', 130: 'Atlasbox' };
+export const SUBNET_NAMES = { 4: 'Targon', 19: 'Blockmachine', 22: 'Desearch', 24: 'ms.computer', 28: 'SayGM', 34: 'Yugos', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 90: 'KubeTEE', 94: 'Cathedral', 110: 'Green Compute', 117: 'everyframe', 118: 'Ditto', 127: 'Zils', 130: 'Atlasbox', 67: 'Harnyx', 23: 'Trishool', 84: 'Soren' };
 
 // The chain only began keeping a running total of spending on this date.
 export const COUNTING_SINCE = '2026-11-19';
@@ -638,6 +638,8 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   }
   @media (max-width: 640px) {
     h1, .hero.plain h1 { font-size:32px; } .hero.open h1 { font-size:28px; }
+    /* Who-we-are cells: two by two on a phone, so each cell is wide enough for its words. */
+    .cells.who { grid-template-columns:1fr 1fr; } .cells.who li { padding:12px 13px 11px; } .cells.who b { font-size:18px; }
     .lede { font-size:17px; }
     .hero .wrap { padding-top:32px; padding-bottom:32px; } .hero.open .wrap { padding-top:22px; padding-bottom:20px; }
     .gamma .big { font-size:34px; } .parts dd.p { min-width:0; }
@@ -891,7 +893,21 @@ const takeaway = (r) => (typeof r.takeaway === 'string' && r.takeaway.trim() !==
 // short: the front page version, where each finding is its title and takeaway, linked to the Purchases page.
 // What a team told us when we asked, and what we changed because of it. Written by hand; add one only
 // with the team's permission to quote and Anthony's yes. Newest first.
+// What a subnet team has said about its own business, shown on that subnet's page next to its outside money.
+// Each line is the team's own words as approved for the site, never our measurement; who said it and where is kept with it.
+export const TEAM_STATEMENTS = {
+  51: { says: 'Lium says Gamma is about a tenth of its revenue (Dec 24, 2026).', source: 'Fish, of the Lium team, in the Bittensor Discord (channel 51)' },
+};
+
 export const TEAM_ANSWERS = [
+  {
+    date: '2026-12-22',
+    team: 'SN34 Yugos',
+    asked: 'We asked Yugos in the Bittensor Discord why our longer requests had failed since Dec 21.',
+    answer: 'The team answered within 23 minutes and fixed it 1 hour 23 minutes after we asked.',
+    changed: 'Our re-tests answered 5 of 5 that evening and again on Dec 23.',
+    link: 'purchases.html',
+  },
   {
     date: '2026-12-19',
     team: 'SN53 Engy',
@@ -944,7 +960,7 @@ function receiptRows(list, { details = true } = {}) {
 const RECEIPT_HEAD = '<thead><tr><th>Service</th><th>Date</th><th>Paid with</th><th class="n">Paid</th><th>Arrived</th><th>Matched price list</th><th>What we found</th></tr></thead>';
 
 // How much buying has been done, said on the front page and at the top of the Purchases page. Counted by hand from the purchase records: update the date with the numbers.
-const BOUGHT = { asOf: 'Dec 19, 2026', paid: 20, hourly: 14 };
+const BOUGHT = { asOf: 'Dec 22, 2026', paid: 23, hourly: 16 };
 const PURCHASES_SO_FAR = `As of ${BOUGHT.asOf} we have paid ${BOUGHT.paid} Bittensor services with Gamma, and we run small test requests on ${BOUGHT.hourly} of them about once an hour.`;
 const PURCHASES_SHORT = `As of ${BOUGHT.asOf}: ${BOUGHT.paid} services paid with Gamma, ${BOUGHT.hourly} of them checked about once an hour. Results are written up one service at a time.`;
 
@@ -1085,7 +1101,7 @@ ${footer('', hasReceipts)}
 export const TOP_WALLET_NOTE = 'Added December 19, 2026: wherever outside money is shown, we also show how much of it came from the single largest outside wallet, and the outside share without that wallet. We added this after one payment moved the site-wide outside share from 41% to 55% in a single day. The levels in the Gamma demand signals did not change.';
 
 // Dated note on the method page: a team's own buyback is its own group, and the first one counted.
-export const BUYBACK_NOTE = 'Changed December 20, 2026: a subnet team buying its own service (a buyback) is now counted as its own group, apart from outside money and from spending paid from emissions. The first is $115,287 spent at Engy (SN53), which appeared between our readings of December 19 and December 20, 2026. Engy\'s founder told us by email on December 19, 2026 that this was Engy\'s own buyback: Gamma that Engy minted with 696.55 TAO and spent at its own service. He said the wallet is the same one that signed Engy\'s earlier direct buy-and-burn buybacks on SN53; those were not Gamma payments, and we have not checked them on the chain ourselves. It was not a customer payment. On the chain we can see that this wallet has spent Gamma only at Engy. Moving it lowered outside money by that amount and the site-wide outside share from 55% to 31% of all Gamma spending, in every reading since the wallet first spent. The 41% we showed before as the share "without that wallet" left the payment out of the total as well; it now stays in the total, as its own group. For a few hours on December 20 it was labelled as a buyback but still counted inside outside money. A payment is moved to this group only when the team itself tells us, or when the chain proves it. Other teams may have bought their own service without saying so, and that spending is still counted as outside money. The levels in the Gamma demand signals did not change.';
+export const BUYBACK_NOTE = 'Changed December 20, 2026: a subnet team buying its own service (a buyback) is now counted as its own group, apart from outside money and from spending paid from emissions. The first is $115,287 spent at Engy (SN53), which appeared between our readings of December 19 and December 20, 2026. Engy\'s founder told us by email on December 19, 2026 that this was Engy\'s own buyback: Gamma that Engy minted with 696.55 TAO and spent at its own service. He said the wallet is the same one that signed Engy\'s earlier direct buy-and-burn buybacks on SN53; those were not Gamma payments, and we have not checked them on the chain ourselves. It was not a customer payment. On December 22, 2026 he told us by email that the TAO for this buyback came from revenue paid by Engy users for inference; we have not checked where that TAO came from on the chain. On the chain we can see that this wallet has spent Gamma only at Engy. Moving it lowered outside money by that amount and the site-wide outside share from 55% to 31% of all Gamma spending, in every reading since the wallet first spent. The 41% we showed before as the share "without that wallet" left the payment out of the total as well; it now stays in the total, as its own group. For a few hours on December 20 it was labelled as a buyback but still counted inside outside money. A payment is moved to this group only when the team itself tells us, or when the chain proves it. Other teams may have bought their own service without saying so, and that spending is still counted as outside money. The levels in the Gamma demand signals did not change.';
 
 export function buildMethodHtml(hasReceipts, ownExcluded = false, ownWallets = []) {
   return `<!doctype html>
@@ -1360,6 +1376,7 @@ export function buildSubnetHtml(feed, s, trend, receipts = []) {
   const facts = [
     `${usd(s.spentUsd)} has been spent on ${name} in Gamma since ${niceDate(feed.countingSince)}, which is ${s.spentUsd > 0 && s.shareOfAllSpend < 0.01 ? 'less than 1%' : pct(s.shareOfAllSpend)} of all Gamma spending on Bittensor.`,
     s.emissionShare === null || s.emissionShare === undefined ? null : s.emissionSpentUsd > 0 ? `${usd(s.emissionSpentUsd)} of that (${pct(s.emissionShare)}) was paid by other subnets from their own token emissions. ${usd(s.outsideSpentUsd)} was outside money.` : 'None of it was paid by other subnets from their emissions.',
+    TEAM_STATEMENTS[s.netuid] ? `${TEAM_STATEMENTS[s.netuid].says} This is the team's own statement, made by ${TEAM_STATEMENTS[s.netuid].source}. We have not measured it: the figures on this page count Gamma payments only.` : null,
     hasBuyback(s) ? `${usd(s.buybackSpentUsd)} of the spending was ${SUBNET_NAMES[s.netuid] ?? 'the team'}'s own buyback: Gamma the team bought and spent at its own service, by its own statement. It is not counted as outside money.` : null,
     s.outsideSpentUsd > 0 && s.outsideTopWalletShare !== null && s.outsideTopWalletShare !== undefined ? `The largest outside wallet paid ${usd(s.outsideTopWalletUsd)} of the outside money here (${sharePct(s.outsideTopWalletShare)}).` : null,
     `${s.payers}${s.payersUnconfirmed ? ' or fewer' : ''} wallets have paid.${s.topWalletShare !== null ? ` The largest one accounts for ${pct(s.topWalletShare)} of the spending.` : ''}`,
