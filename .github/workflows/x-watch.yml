@@ -44,7 +44,17 @@ jobs:
           X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
           X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
           X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
-        run: npm run --silent x -- watch --state state/x-token.enc --out news-out/watch.enc --cap "${{ inputs.cap || '0.20' }}" ${{ inputs.thread && format('--thread {0}', inputs.thread) || '' }} ${{ inputs.accounts && format('--accounts {0}', inputs.accounts) || '' }} ${{ inputs.query && format('--query "{0}"', inputs.query) || '' }}
+          # Passed as variables, never pasted into the command, so a $ or a quote in a search reaches X as typed.
+          CAP: ${{ inputs.cap || '0.20' }}
+          THREAD: ${{ inputs.thread }}
+          ACCOUNTS: ${{ inputs.accounts }}
+          QUERY: ${{ inputs.query }}
+        run: |
+          args=(--state state/x-token.enc --out news-out/watch.enc --cap "$CAP")
+          [ -n "$THREAD" ] && args+=(--thread "$THREAD")
+          [ -n "$ACCOUNTS" ] && args+=(--accounts "$ACCOUNTS")
+          [ -n "$QUERY" ] && args+=(--query "$QUERY")
+          npm run --silent x -- watch "${args[@]}"
       - name: Save the X sign-in
         if: always()
         run: |
