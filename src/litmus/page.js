@@ -550,7 +550,6 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   td.read { min-width:0; }
   .more { margin-top: 12px; }
   table.checks td b { font-weight:650; }
-  @media (max-width:430px) { .top nav a[href$="whats-new.html"] { display:none; } }
   .log { list-style:none; padding:0; margin:22px 0 0; border-top:1px solid var(--line); }
   .log li { display:grid; grid-template-columns:118px 132px 1fr; gap:6px 18px; padding:14px 0; border-bottom:1px solid var(--line); line-height:1.5; align-items:baseline; }
   .log time { color:var(--soft); font-size:14px; white-space:nowrap; }
@@ -645,6 +644,14 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
     .top .wrap { height:auto; flex-wrap:wrap; row-gap:0; padding-top:10px; }
     .top nav { width:100%; height:38px; gap:20px; margin-left:0; }
   }
+  @media (max-width: 400px) {
+    /* Four links: spread them across the line instead of a fixed gap, so the last one never runs off a narrow phone. */
+    .top nav { gap:8px; justify-content:space-between; }
+  }
+  @media (max-width: 340px) {
+    /* The narrowest phones fit three. Method stays in the footer of every page. */
+    .top nav a[href$="method.html"] { display:none; }
+  }
   @media (max-width: 640px) {
     h1, .hero.plain h1 { font-size:32px; } .hero.open h1 { font-size:28px; }
     /* Who-we-are cells: two by two on a phone, so each cell is wide enough for its words. */
@@ -695,8 +702,8 @@ function topBar(active, root, hasReceipts) {
   const links = [
     hasReceipts ? ['purchases', 'purchases.html', 'Purchases'] : null,
     ['spending', 'spending.html', 'Gamma spending'],
-    ['method', 'method.html', 'Method'],
     ['new', 'whats-new.html', "What's new"],
+    ['method', 'method.html', 'Method'],
   ].filter(Boolean);
   return `<header class="top"><div class="wrap">
   <a class="brand" href="${root}index.html">${MARK}<span>Subnet <em>Ledger</em></span></a>
@@ -783,7 +790,7 @@ const footer = (root, hasReceipts = false) => `<footer><div class="wrap">
     <p>Subnet Ledger is independent: it holds no stake in any subnet, takes no payment or sponsorship from them, and pays for every test purchase with its own money. Its author holds TAO, Bittensor's main token. <a href="${root}method.html">How this is done</a>.</p>
     <p>See a number that looks wrong, or run one of these subnets? Email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>, and it will be checked and corrected in public.</p>
   </div>
-  <nav class="links"><b>On this site</b>${hasReceipts ? `<a href="${root}purchases.html">Purchases</a>` : ''}<a href="${root}spending.html">Gamma spending</a><a href="${root}method.html">Method</a><a href="${root}whats-new.html">What's new</a><a href="${root}facts.html">Facts and how to cite</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
+  <nav class="links"><b>On this site</b>${hasReceipts ? `<a href="${root}purchases.html">Purchases</a>` : ''}<a href="${root}spending.html">Gamma spending</a><a href="${root}whats-new.html">What's new</a><a href="${root}method.html">Method</a><a href="${root}facts.html">Facts and how to cite</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
 </div></footer>`;
 
 const READS = [
