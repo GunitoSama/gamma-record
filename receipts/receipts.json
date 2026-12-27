@@ -4,9 +4,9 @@
     "general": true,
     "date": "2026-12-11",
     "service": "Small Gamma purchases lose more to fees",
-    "takeaway": "About 12% is lost on a $1 purchase and about 2% on a $10 purchase, with TAO at $168 (Dec 21, 2026).",
+    "takeaway": "Updated Dec 27, 2026: since Bittensor release 603 the fee is about a quarter of before. About 5% is lost on a $1 purchase and about 1.4% on a $10 purchase, with TAO near $186.",
     "rail": "Gamma",
-    "finding": "Each Gamma purchase pays a fixed chain fee of 0.000776 TAO, whatever its size. It was the same on every purchase we made from Dec 9 to Dec 19, 2026. With TAO at about $168 on Dec 21, 2026, that is about 13 cents, so the dollar amount moves with the TAO price. Most services we paid credited 1% less than the Gamma sent. At that TAO price, a $1 purchase loses about 12% of what you pay, and a $10 purchase about 2%. Buy in larger amounts. Updated Dec 21, 2026: we first gave the fee only in dollars (about 11 cents and about 11% on $1, with TAO near $148)."
+    "finding": "Each Gamma purchase pays a fixed chain fee in TAO, whatever its size, so the dollar amount moves with the TAO price. Most services we paid credited 1% less than the Gamma sent. Updated Dec 27, 2026: since Bittensor release 603 the fee is 0.000199 TAO, about a quarter of before. It was the same on both purchases we made after the upgrade. With TAO near $186, that is about 4 cents, so a $1 purchase now loses about 5% of what you pay and a $10 purchase about 1.4%. Before: from Dec 9 to Dec 27, 2026 the fee was 0.000776 TAO on every purchase we made. With TAO at about $168 on Dec 21, 2026, that was about 13 cents, and a $1 purchase lost about 12% and a $10 purchase about 2%. Updated Dec 21, 2026: we first gave the fee only in dollars (about 11 cents and about 11% on $1, with TAO near $148)."
   },
   {
     "publish": true,
