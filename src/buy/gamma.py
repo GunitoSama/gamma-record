@@ -35,7 +35,7 @@ SERVICES = {
     4: "Targon", 85: "Vidaio", 64: "Chutes", 22: "Desearch", 90: "KubeTEE", 110: "Green Compute", 75: "Hippius", 51: "Lium",
     19: "Blockmachine", 24: "ms.computer", 25: "BringYour", 28: "saygm", 34: "Yugos", 53: "Engy",
     58: "Robotensor", 76: "Ormas", 80: "OpenRoboto", 81: "Reliqua", 91: "Cascade", 94: "Cathedral",
-    103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils", 130: "Atlasbox", 67: "Harnyx", 84: "Soren", 134: "Chain Insights", 23: "Trishool", 26: "Pocket", 36: "Weir", 116: "Carbon",
+    103: "Terza", 105: "B1M", 117: "EveryFrame", 118: "Ditto", 127: "Zils", 130: "Atlasbox", 67: "Harnyx", 84: "Soren", 134: "Chain Insights", 23: "Trishool", 26: "Pocket", 36: "Weir", 116: "Carbon", 31: "Recall",
 }
 
 # Service hotkeys as published on chain (SubtensorModule.Services, runtime 499, read Dec 9 2026).
@@ -58,6 +58,7 @@ SERVICE_HOTKEYS = {
     67: "5Cm4fATsr3S1AUX9WTkwaV1qiYtzPVdRpLWSEDmvvEkoT7Rt",
     23: "5HKsvivbcTKKTJEWQpsQD5Fur8CdyibHwZb8xQzrJw5rM28H",
     84: "5CyAVeE6zUtbQxWD9eeHVVAuHtMgHr9KcCsvibTwWryK1knC",
+    31: "5CDZ527X1CiStK1ViGkbC4EjVoouwiGW4ijRKRFfrLpQfftn",  # Recall (rec4ll.com), listed Dec 27
 }
 
 
