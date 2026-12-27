@@ -21,3 +21,9 @@ Every entry needs a `service` name and a `date` written like `2026-12-09`. An en
 ```
 
 A finding about buying Gamma in general, not one purchase at one service, gets `"general": true`. It is shown as a short finding above the purchases table, with no price columns.
+
+## Repeat checks
+
+`checks.json` holds how many of our repeated test requests each service has answered, counted with `node scripts/hourly-checks.mjs <folder of purchase records>` and copied in by hand. `through` is the last day counted. Only rows with `"publish": true` appear on the site.
+
+This file is public too. A service whose record includes requests that were not answered is not written into it at all, not even with `"publish": false`, until the team has been asked and Anthony has said yes. Such services are only counted in `held`, without their names.

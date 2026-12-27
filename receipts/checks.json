@@ -1,0 +1,171 @@
+{
+  "through": "2026-12-27",
+  "held": 5,
+  "services": [
+    {
+      "publish": true,
+      "netuid": 4,
+      "service": "Targon",
+      "request": "Start a small sandbox, run a command, delete it",
+      "every": "hour",
+      "since": "2026-12-12",
+      "checks": 478,
+      "answered": 478,
+      "lastMiss": null
+    },
+    {
+      "publish": true,
+      "netuid": 19,
+      "service": "Blockmachine",
+      "request": "One chain data request",
+      "every": "hour",
+      "since": "2026-12-10",
+      "checks": 635,
+      "answered": 635,
+      "lastMiss": null
+    },
+    {
+      "publish": true,
+      "netuid": 22,
+      "service": "Desearch",
+      "request": "One web search",
+      "every": "hour",
+      "since": "2026-12-09",
+      "checks": 635,
+      "answered": 632,
+      "lastMiss": "2026-12-22"
+    },
+    {
+      "publish": true,
+      "netuid": 28,
+      "service": "SayGM",
+      "request": "One short chat question",
+      "every": "hour",
+      "since": "2026-12-10",
+      "checks": 633,
+      "answered": 629,
+      "lastMiss": "2026-12-24"
+    },
+    {
+      "publish": true,
+      "netuid": 34,
+      "service": "Yugos",
+      "request": "One short chat question",
+      "every": "hour",
+      "since": "2026-12-10",
+      "checks": 632,
+      "answered": 631,
+      "lastMiss": "2026-12-22"
+    },
+    {
+      "publish": true,
+      "netuid": 51,
+      "service": "Lium",
+      "request": "Rent a GPU for about a minute, then stop it",
+      "every": "6 hours",
+      "since": "2026-12-10",
+      "checks": 115,
+      "answered": 114,
+      "lastMiss": "2026-12-21"
+    },
+    {
+      "publish": true,
+      "netuid": 53,
+      "service": "Engy",
+      "request": "One short chat question",
+      "every": "hour",
+      "since": "2026-12-10",
+      "checks": 633,
+      "answered": 633,
+      "lastMiss": null
+    },
+    {
+      "publish": true,
+      "netuid": 67,
+      "service": "Harnyx",
+      "request": "One research task",
+      "every": "day",
+      "since": "2026-12-21",
+      "checks": 14,
+      "answered": 14,
+      "lastMiss": null
+    },
+    {
+      "publish": true,
+      "netuid": 85,
+      "service": "Vidaio",
+      "request": "Compress a 10-second video clip",
+      "every": "6 hours",
+      "since": "2026-12-13",
+      "checks": 105,
+      "answered": 105,
+      "lastMiss": null
+    },
+    {
+      "publish": true,
+      "netuid": 91,
+      "service": "Cascade",
+      "request": "One 7-day forecast",
+      "every": "hour",
+      "since": "2026-12-10",
+      "checks": 633,
+      "answered": 632,
+      "lastMiss": "2026-12-25"
+    },
+    {
+      "publish": true,
+      "netuid": 94,
+      "service": "Cathedral",
+      "request": "Start a confidential sandbox, run a command, delete it",
+      "every": "6 hours",
+      "since": "2026-12-10",
+      "checks": 118,
+      "answered": 117,
+      "lastMiss": "2026-12-11"
+    },
+    {
+      "publish": true,
+      "netuid": 105,
+      "service": "Beam",
+      "request": "Price list and network status",
+      "every": "hour",
+      "since": "2026-12-13",
+      "checks": 569,
+      "answered": 568,
+      "lastMiss": "2026-12-24"
+    },
+    {
+      "publish": true,
+      "netuid": 117,
+      "service": "EveryFrame",
+      "request": "One short speech clip",
+      "every": "hour",
+      "since": "2026-12-10",
+      "checks": 632,
+      "answered": 632,
+      "lastMiss": null
+    },
+    {
+      "publish": true,
+      "netuid": 118,
+      "service": "Ditto",
+      "request": "One short chat question",
+      "every": "hour",
+      "since": "2026-12-10",
+      "checks": 634,
+      "answered": 634,
+      "lastMiss": null
+    },
+    {
+      "publish": true,
+      "netuid": 127,
+      "service": "Zils",
+      "request": "One yes/no question",
+      "every": "hour",
+      "since": "2026-12-10",
+      "checks": 632,
+      "answered": 632,
+      "lastMiss": null
+    }
+  ]
+}

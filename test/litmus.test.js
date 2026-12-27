@@ -825,3 +825,49 @@ test('the front page reads purchases first, then the chain, with jump links; the
   assert.match(site['spending.html'], /class="tiles"/);
   assert.match(site['spending.html'], /Gamma payments only/);
 });
+
+test('repeat checks: only rows marked to publish and that add up are shown, and held services are counted but never named', async () => {
+  const { publishedChecks, checksTable, checkSentence } = await import('../src/litmus/page.js');
+  const found = publishedChecks({ through: '2026-12-27', held: 2, services: [
+    { publish: true, netuid: 53, request: 'One short chat question', every: 'hour', since: '2026-12-10', checks: 633, answered: 633, lastMiss: null },
+    { publish: false, netuid: 64, since: '2026-12-09', checks: 639, answered: 597 },
+    { publish: true, netuid: 22, since: '2026-12-09', checks: 10, answered: 11 },
+    { publish: true, netuid: 91, every: 'hour', since: '2026-12-10', checks: 633, answered: 632, lastMiss: '2026-12-25' },
+  ] });
+  assert.deepEqual(found.rows.map((r) => r.netuid), [53, 91]);
+  const html = checksTable(found);
+  assert.match(html, /<b>633<\/b> of 633/);
+  assert.match(html, /2 more services are checked the same way/);
+  assert.doesNotMatch(html, /Chutes|Desearch/);
+  assert.match(checkSentence(found.rows[1], found.through), /632 of 633 were answered\. The most recent one that was not answered was on Dec 25, 2026\./);
+  assert.equal(publishedChecks(null), null);
+  assert.equal(publishedChecks({ through: 'soon', services: [] }), null);
+  assert.equal(checksTable(null), '');
+});
+
+test('the count of answered checks leaves out checks that failed on our own side', async () => {
+  const { tally } = await import('../scripts/hourly-checks.mjs');
+  const rows = tally([
+    { netuid: 53, service: 'Engy', started: '2026-12-10T12:00:00+00:00', calls: [{ step: 'chat 1', rc: 0 }] },
+    { netuid: 53, service: 'Engy', started: '2026-12-11T12:00:00+00:00', calls: [{ step: 'chat 1', rc: 1, stderr: 'HTTP 503 from Engy' }] },
+    { netuid: 53, service: 'Engy', started: '2026-12-12T12:00:00+00:00', calls: [{ step: 'chat 1', rc: 1, stderr: 'RPC endpoint rate limited this source (HTTP 429)' }] },
+  ]);
+  assert.deepEqual(rows, [{ netuid: 53, service: 'Engy', since: '2026-12-10', through: '2026-12-11', checks: 2, answered: 1, lastMiss: '2026-12-11', leftOut: 1 }]);
+});
+
+test("what's new lists purchases, team answers and hand-written changes newest first, and the feed carries the same items", async () => {
+  const { changeLog, buildChangesHtml, buildUpdatesFeed } = await import('../src/litmus/page.js');
+  const receipts = [
+    { publish: true, date: '2026-12-22', service: 'Soren', netuid: 84, takeaway: 'Charged exactly the listed price.' },
+    { publish: false, date: '2026-12-23', service: 'Hidden', netuid: 1, finding: 'not shown' },
+    { publish: true, general: true, date: '2026-12-11', service: 'Small Gamma purchases lose more to fees', finding: 'About 12% on $1.' },
+  ];
+  const log = changeLog(receipts);
+  assert.deepEqual(log.map((e) => e.date), [...log.map((e) => e.date)].sort().reverse());
+  assert.ok(log.some((e) => e.kind === 'Purchase' && e.title === 'SN84 Soren' && e.link === 'sn/84.html'));
+  assert.ok(!log.some((e) => e.title.includes('Hidden')));
+  assert.match(buildChangesHtml(receipts), /<h1>What's new<\/h1>/);
+  const feed = buildUpdatesFeed(receipts);
+  assert.match(feed, /<title>Purchase: SN84 Soren<\/title>/);
+  assert.doesNotMatch(feed, /Hidden/);
+});
