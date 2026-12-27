@@ -510,7 +510,7 @@ test('one wallet cannot make a record day, and a week it dominates says how much
   const still = composeCard({ ...skewed, demandSignals: { outsideTopWallet: { usd: 50000, mostlyBetween: jump } } }, tuesday, { receipts, state: done });
   assert.equal(still.kind, 'record-day');
   assert.match(still.text, /Without the one largest wallet the day was \$75,000\./);
-  assert.deepEqual(still.tiles[0].rows[1], ['Without the one largest wallet', '$75,000']);
+  assert.deepEqual(still.tiles[0].rows[0], ['Without the one largest wallet', '$75,000']);
   assert.ok(still.text.length <= 280);
   // The wallet's spending came on an earlier day: the record stands as before.
   const earlier = composeCard({ ...skewed, demandSignals: { outsideTopWallet: { usd: 121000, mostlyBetween: { from: '2026-12-03T06:17:00.000Z', to: '2026-12-04T06:17:00.000Z' } } } }, tuesday, { receipts, state: done });
@@ -545,4 +545,30 @@ test("automatic posts keep a team's own buyback apart, without naming the team",
   assert.equal(record.kind, 'record-day');
   assert.match(record.text, /^\$35,000 was spent .* Not counted: \$120,000 a subnet team spent on its own service\.$/);
   assert.ok(record.text.length <= 280, `${record.text.length} characters`);
+});
+
+test('the weekly post leads with outside money when the reading has it, and keeps every caveat', () => {
+  const monday = new Date(Date.UTC(2026, 11, 14, 6, 20));
+  const done = { postedReceipts: ['2026-12-11|Small buys lose more', '2026-12-09|Chutes'], subnetsWithSpend: [51, 80, 24] };
+  const plain = composeCard({ ...richFeed, demandSignals: { outsideWeekUsd: 14000 } }, monday, { receipts, state: done });
+  assert.equal(plain.kind, 'weekly');
+  assert.match(plain.text, /^\$14,000 of outside money was spent on Bittensor services with Gamma in the past 7 days\. All Gamma spending that week: \$35,000\. Since Nov 19, 35% has been outside money\.$/);
+  assert.deepEqual(plain.tiles[0].big, { label: 'Outside money', value: '$14,000', tone: 'good' });
+  assert.deepEqual(plain.tiles[0].rows, [['All Gamma spent', '$35,000'], ['Paid by other subnets from emissions', '$21,000']]);
+  assert.ok(plain.tiles.every((t) => t.rows.length === 2));
+  // One wallet is a fifth or more of the week's outside money, and it moves the all-time share: both are said.
+  const skewed = composeCard({ ...richFeed, demandSignals: { outsideWeekUsd: 14000, outsideTopWallet: { outsideShareWithout: 0.2 }, outsideTopWalletWeek: { usd: 7000 } } }, monday, { receipts, state: done });
+  assert.match(skewed.text, /\$7,000 of it from one wallet\./);
+  assert.match(skewed.text, /35% has been outside money \(20% without the one largest wallet\)/);
+  assert.deepEqual(skewed.tiles[0].rows[1], ['Outside money from the one largest wallet', '$7,000']);
+  assert.deepEqual(skewed.tiles[1].rows[1], ['Share without the one largest wallet', '20%']);
+  assert.ok(skewed.text.length <= 280, `${skewed.text.length} characters`);
+});
+
+test('a picture with two rows a panel uses the large type, and one with more keeps the small type', () => {
+  const tile = (rows) => ({ heading: 'h', rows, big: { label: 'l', value: 'v', tone: 'good' } });
+  const base = { eyebrow: 'e', headline: ['x'], accent: null, footer: 'f' };
+  assert.match(cardHtml({ ...base, tiles: [tile([['a', '1'], ['b', '2']])] }), /class="card roomy"/);
+  assert.match(cardHtml({ ...base, tiles: [tile([['a', '1'], ['b', '2'], ['c', '3']])] }), /class="card"/);
+  assert.match(cardHtml({ ...base, tiles: [] }), /@font-face\{font-family:"Inter"/);
 });

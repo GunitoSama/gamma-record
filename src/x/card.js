@@ -66,7 +66,7 @@ function purchase(receipts, state, today, { generalOnly = false } = {}) {
     headline: [`We paid ${label} ${usd2(next.paidUsd)} with ${next.rail}.`, next.arrived ? 'The service arrived.' : 'Nothing arrived.'],
     accent: next.arrived ? 'The service arrived.' : 'Nothing arrived.',
     tiles: [
-      { heading: `${label} · ${longDate(next.date)}`, rows: [['Paid', usd2(next.paidUsd)], ['Paid with', next.rail], ['Arrived', next.arrived ? 'Yes' : 'No']], big: { label: 'Charge matched the price', value: next.chargeMatched ? 'Yes' : 'No', tone: next.chargeMatched ? 'good' : 'warn' } },
+      { heading: `${label} · ${longDate(next.date)}`, rows: [['Paid', usd2(next.paidUsd)], ['Arrived', next.arrived ? 'Yes' : 'No']], big: { label: 'Charge matched the price', value: next.chargeMatched ? 'Yes' : 'No', tone: next.chargeMatched ? 'good' : 'warn' } },
       // The tile fits about seven lines; longer findings end at a sentence and the rest is on the site.
       { heading: 'What we found', body: fitSentences(withoutPaidSentence(next.finding), 320) },
     ],
@@ -98,6 +98,28 @@ function weekly(feed, today) {
   const weekClause = ownWeek !== null && ownWeek / week >= 0.05 ? `${usd(ownWeek)} of it a subnet team buying its own service` : oneWallet !== null ? `${usd(oneWallet)} of it from one wallet` : `about ${usd(week / 7)} a day`;
   const shareClause = outside !== null ? ` Of everything spent since ${shortDate(feed.countingSince)}, ${pct(outside)} was outside money${caveat !== null ? ` (${pct(caveat)} without the one largest wallet)` : ''}` : '';
   const restClause = ownAll !== null ? `; the rest was other subnets paying from their emissions and teams buying their own service.` : `; the rest was paid by other subnets from their own emissions.`;
+  // Where the reading says how much of the week was outside money, the post leads with that: who paid comes before how much.
+  const weekOut = typeof feed.demandSignals?.outsideWeekUsd === 'number' && week > 0 ? Math.min(feed.demandSignals.outsideWeekUsd, week) : null;
+  if (weekOut !== null && outside !== null) {
+    // One wallet that is a fifth or more of the week's outside money is always named as such.
+    const walletWeek = typeof weekTop === 'number' && weekOut > 0 && weekTop / weekOut >= 0.2 ? Math.min(weekTop, weekOut) : null;
+    const emissionsWeek = Math.max(0, week - weekOut - (ownWeek ?? 0));
+    const first = `${usd(weekOut)} of outside money was spent on Bittensor services with Gamma in the past 7 days${walletWeek !== null ? `, ${usd(walletWeek)} of it from one wallet` : ''}.`;
+    const all = ` All Gamma spending that week: ${usd(week)}${ownWeek !== null && ownWeek / week >= 0.05 ? `, ${usd(ownWeek)} of it a subnet team buying its own service` : ''}.`;
+    const since = ` Since ${shortDate(feed.countingSince)}, ${pct(outside)} has been outside money${caveat !== null ? ` (${pct(caveat)} without the one largest wallet)` : ''}.`;
+    return {
+      kind: 'weekly',
+      eyebrow: `The week in Gamma · read from the chain · ${longDate(today)}`,
+      headline: [`${usd(weekOut)} of outside money was spent on`, `Bittensor services with Gamma in the past 7 days.`],
+      accent: `${usd(weekOut)} of outside money`,
+      tiles: [
+        { heading: `Past 7 days · to ${shortDate(last.date)}`, rows: [['All Gamma spent', usd(week)], walletWeek !== null ? ['Outside money from the one largest wallet', usd(walletWeek)] : ownWeek !== null ? ['A team buying its own service', usd(ownWeek)] : ['Paid by other subnets from emissions', usd(emissionsWeek)]], big: { label: 'Outside money', value: usd(weekOut), tone: 'good' } },
+        { heading: `Since ${longDate(feed.countingSince)}`, rows: [['Outside money', usd(t.outsideSpentUsd)], caveat !== null ? ['Share without the one largest wallet', pct(caveat)] : ['All Gamma spent', usd(t.spentUsd)]], big: { label: 'Outside share', value: pct(outside), tone: 'plain' } },
+      ],
+      text: `${first}${all}${since}`.length <= 280 ? `${first}${all}${since}` : `${first}${since}`,
+      reply: '',
+    };
+  }
   const lead = `${usd(week)} was spent on Bittensor services with Gamma in the past 7 days, ${weekClause}.`;
   const text = outside === null ? lead : `${lead}${shareClause}${restClause}`.length <= 280 ? `${lead}${shareClause}${restClause}` : `${lead}${shareClause}.`;
   return {
@@ -131,8 +153,8 @@ function firstSale(feed, state, today) {
     headline: [`${name(s)} took its first payment with Gamma.`],
     accent: 'first payment',
     tiles: [
-      { heading: `${nameSn(s)} · first sale`, rows: [['Sold so far', usd(s.spentUsd)], ['Paying wallets', `${s.payers}`], ['Bought but not yet spent', usd(s.unspentUsd ?? 0)]], big: { label: 'Sold with Gamma', value: usd(s.spentUsd), tone: 'good' } },
-      { heading: 'Across Bittensor', rows: [['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`], ['Spent with Gamma since ' + shortDate(feed.countingSince), usd(t.spentUsd)], ['Paying wallets', `${t.payersUpperBound ? 'up to ' : ''}${t.payers}`]], big: { label: 'Subnets with any sale', value: `${t.subnetsWithSpend}`, tone: 'plain' } },
+      { heading: `${nameSn(s)} · first sale`, rows: [['Paying wallets', `${s.payers}`], ['Bought but not yet spent', usd(s.unspentUsd ?? 0)]], big: { label: 'Sold with Gamma', value: usd(s.spentUsd), tone: 'good' } },
+      { heading: 'Across Bittensor', rows: [['Spent with Gamma since ' + shortDate(feed.countingSince), usd(t.spentUsd)], ['Paying wallets', `${t.payersUpperBound ? 'up to ' : ''}${t.payers}`]], big: { label: 'Subnets with any sale', value: `${t.subnetsWithSpend}`, tone: 'plain' } },
     ],
     text: `${nameSn(s)} took its first payment with Gamma: ${usd(s.spentUsd)} so far from ${s.payers} paying wallet${s.payers === 1 ? '' : 's'}. That makes ${t.subnetsWithSpend} of the ${t.subnetsAcceptingGamma} subnets that accept Gamma with any sale.`,
     reply: '',
@@ -164,8 +186,8 @@ function recordDay(feed, today) {
     headline: [`${usd(last.spent)} was spent on Bittensor services with Gamma in one day,`, `the most since the count began.`],
     accent: usd(last.spent),
     tiles: [
-      { heading: `Past day · to ${shortDate(last.date)}`, rows: [['Spent', usd(last.spent)], without !== null ? ['Without the one largest wallet', usd(without)] : null, ['Previous best · ' + shortDate(prevBest.date), usd(prevBest.spent)], ['Running total since ' + shortDate(feed.countingSince), usd(t.spentUsd)]].filter(Boolean), big: { label: 'Spent in one day', value: usd(last.spent), tone: 'good' } },
-      { heading: week !== null ? 'Past 7 days' : 'Across Bittensor', rows: week !== null ? [['Spent', usd(week)], ['Average per day', usd(week / 7)], ['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`]] : [['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`], ['Paying wallets', `${t.payersUpperBound ? 'up to ' : ''}${t.payers}`], ['Bought but not yet spent', usd(t.unspentUsd)]], big: week !== null ? { label: 'Spent in the past 7 days', value: usd(week), tone: 'plain' } : { label: 'Subnets with any sale', value: `${t.subnetsWithSpend}`, tone: 'plain' } },
+      { heading: `Past day · to ${shortDate(last.date)}`, rows: [without !== null ? ['Without the one largest wallet', usd(without)] : ['Running total since ' + shortDate(feed.countingSince), usd(t.spentUsd)], ['Previous best · ' + shortDate(prevBest.date), usd(prevBest.spent)]], big: { label: 'Spent in one day', value: usd(last.spent), tone: 'good' } },
+      { heading: week !== null ? 'Past 7 days' : 'Across Bittensor', rows: week !== null ? [['Average per day', usd(week / 7)], ['Subnets with sales', `${t.subnetsWithSpend} of ${t.subnetsAcceptingGamma}`]] : [['Paying wallets', `${t.payersUpperBound ? 'up to ' : ''}${t.payers}`], ['Bought but not yet spent', usd(t.unspentUsd)]], big: week !== null ? { label: 'Spent in the past 7 days', value: usd(week), tone: 'plain' } : { label: 'Subnets with any sale', value: `${t.subnetsWithSpend}`, tone: 'plain' } },
     ],
     text: `${usd(last.spent)} was spent on Bittensor services with Gamma in the past day, the most in one day since the count began on ${shortDate(feed.countingSince)}. The previous best was ${usd(prevBest.spent)} on ${shortDate(prevBest.date)}.${last.own > 0 ? ` Not counted: ${usd(last.own)} a subnet team spent on its own service.` : ''}${without !== null ? ` Without the one largest wallet the day was ${usd(without)}.` : ''}`,
     reply: '',
