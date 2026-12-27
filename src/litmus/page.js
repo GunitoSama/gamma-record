@@ -7,7 +7,7 @@ import { INDEXNOW_KEY } from './indexnow.js';
 
 // Names for the subnets seen so far. A subnet not listed here is shown by number only.
 // Display names as each team publishes them (on-chain service listing or own site). Labels only, not findings.
-export const SUBNET_NAMES = { 4: 'Targon', 19: 'Blockmachine', 22: 'Desearch', 24: 'ms.computer', 28: 'SayGM', 34: 'Yugos', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 90: 'KubeTEE', 94: 'Cathedral', 110: 'Green Compute', 117: 'everyframe', 118: 'Ditto', 127: 'Zils', 130: 'Atlasbox', 67: 'Harnyx', 23: 'Trishool', 84: 'Soren' };
+export const SUBNET_NAMES = { 4: 'Targon', 19: 'Blockmachine', 22: 'Desearch', 24: 'ms.computer', 28: 'SayGM', 34: 'Yugos', 51: 'Lium', 53: 'Engy', 64: 'Chutes', 75: 'Hippius', 80: 'OpenRoboto', 90: 'KubeTEE', 94: 'Cathedral', 110: 'Green Compute', 117: 'everyframe', 118: 'Ditto', 127: 'Zils', 130: 'Atlasbox', 67: 'Harnyx', 23: 'Trishool', 84: 'Soren', 26: 'Pocket', 36: 'Weir', 76: 'Ormas', 81: 'Reliquary', 85: 'Vidaio', 91: 'Cascade', 105: 'Beam', 116: 'Carbon', 131: 'Unidroid', 134: 'Chain Insights' };
 
 // The chain only began keeping a running total of spending on this date.
 export const COUNTING_SINCE = '2026-11-19';
@@ -549,6 +549,14 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .tag { display:inline-block; font-size:13px; line-height:1.3; color:var(--soft); border:1px solid var(--line); border-radius:999px; padding:3px 10px; background:var(--bg); white-space:nowrap; }
   td.read { min-width:0; }
   .more { margin-top: 12px; }
+  table.checks td b { font-weight:650; }
+  .log { list-style:none; padding:0; margin:22px 0 0; border-top:1px solid var(--line); }
+  .log li { display:grid; grid-template-columns:118px 132px 1fr; gap:6px 18px; padding:14px 0; border-bottom:1px solid var(--line); line-height:1.5; align-items:baseline; }
+  .log time { color:var(--soft); font-size:14px; white-space:nowrap; }
+  .log .kind { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--soft); white-space:nowrap; }
+  .log .k-correction, .log .k-method { color:var(--accent); }
+  .log div { max-width:70ch; }
+  @media (max-width:760px) { .log li { grid-template-columns:auto 1fr; } .log .kind { text-align:right; } .log div { grid-column:1 / -1; } }
   .more + h2 { margin-top:36px; }
   .signal { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr); gap:28px; padding:20px 22px; border-bottom:1px solid var(--line); align-items:start; }
   .signal:last-child { border-bottom:0; }
@@ -636,6 +644,14 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
     .top .wrap { height:auto; flex-wrap:wrap; row-gap:0; padding-top:10px; }
     .top nav { width:100%; height:38px; gap:20px; margin-left:0; }
   }
+  @media (max-width: 400px) {
+    /* Four links: spread them across the line instead of a fixed gap, so the last one never runs off a narrow phone. */
+    .top nav { gap:8px; justify-content:space-between; }
+  }
+  @media (max-width: 340px) {
+    /* The narrowest phones fit three. Method stays in the footer of every page. */
+    .top nav a[href$="method.html"] { display:none; }
+  }
   @media (max-width: 640px) {
     h1, .hero.plain h1 { font-size:32px; } .hero.open h1 { font-size:28px; }
     /* Who-we-are cells: two by two on a phone, so each cell is wide enough for its words. */
@@ -686,6 +702,7 @@ function topBar(active, root, hasReceipts) {
   const links = [
     hasReceipts ? ['purchases', 'purchases.html', 'Purchases'] : null,
     ['spending', 'spending.html', 'Gamma spending'],
+    ['new', 'whats-new.html', "What's new"],
     ['method', 'method.html', 'Method'],
   ].filter(Boolean);
   return `<header class="top"><div class="wrap">
@@ -773,7 +790,7 @@ const footer = (root, hasReceipts = false) => `<footer><div class="wrap">
     <p>Subnet Ledger is independent: it holds no stake in any subnet, takes no payment or sponsorship from them, and pays for every test purchase with its own money. Its author holds TAO, Bittensor's main token. <a href="${root}method.html">How this is done</a>.</p>
     <p>See a number that looks wrong, or run one of these subnets? Email <a href="mailto:${EMAIL}">${EMAIL}</a> or message <a href="${CONTACT}">@subnetledger on X</a>, and it will be checked and corrected in public.</p>
   </div>
-  <nav class="links"><b>On this site</b>${hasReceipts ? `<a href="${root}purchases.html">Purchases</a>` : ''}<a href="${root}spending.html">Gamma spending</a><a href="${root}method.html">Method</a><a href="${root}facts.html">Facts and how to cite</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
+  <nav class="links"><b>On this site</b>${hasReceipts ? `<a href="${root}purchases.html">Purchases</a>` : ''}<a href="${root}spending.html">Gamma spending</a><a href="${root}whats-new.html">What's new</a><a href="${root}method.html">Method</a><a href="${root}facts.html">Facts and how to cite</a><a href="${root}feed.json">feed.json</a><a href="${root}llms.txt">llms.txt</a><a href="mailto:${EMAIL}">Email</a><a href="${CONTACT}">@subnetledger on X</a></nav>
 </div></footer>`;
 
 const READS = [
@@ -959,13 +976,56 @@ function receiptRows(list, { details = true } = {}) {
 
 const RECEIPT_HEAD = '<thead><tr><th>Service</th><th>Date</th><th>Paid with</th><th class="n">Paid</th><th>Arrived</th><th>Matched price list</th><th>What we found</th></tr></thead>';
 
+// Repeat checks: after the first purchase we keep sending a service the same small request and count how many
+// were answered. The numbers are kept by hand in receipts/checks.json (counted with scripts/hourly-checks.mjs).
+// Only rows marked "publish": true are shown, and a row that does not add up is left out, so a slip in the file
+// can never stop the daily update.
+const isDay = (v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
+export function publishedChecks(checks) {
+  if (!checks || typeof checks !== 'object' || !isDay(checks.through) || !Array.isArray(checks.services)) return null;
+  const rows = checks.services.filter((r) => r && r.publish === true && Number.isInteger(r.netuid) && isDay(r.since) && Number.isInteger(r.checks) && r.checks > 0 && Number.isInteger(r.answered) && r.answered >= 0 && r.answered <= r.checks)
+    .sort((a, b) => b.checks - a.checks || a.netuid - b.netuid);
+  if (rows.length === 0) return null;
+  return { through: checks.through, held: Number.isInteger(checks.held) && checks.held > 0 ? checks.held : 0, rows };
+}
+const count = (n) => n.toLocaleString('en-US');
+const EVERY = { hour: 'About once an hour', '6 hours': 'About four times a day', day: 'About once a day' };
+// "633 of 633" in words for one service, used on its subnet page.
+export function checkSentence(row, through) {
+  const often = (EVERY[row.every] ?? 'Regularly').toLowerCase();
+  return `After our first purchase we kept sending this service the same small paid request, ${often}${row.request ? ` (${row.request.charAt(0).toLowerCase()}${row.request.slice(1)})` : ''}. From ${niceDate(row.since)} to ${niceDate(through)}, ${count(row.answered)} of ${count(row.checks)} were answered.${row.lastMiss ? ` The most recent one that was not answered was on ${niceDate(row.lastMiss)}.` : ''}`;
+}
+export function checksTable(found, root = '') {
+  if (!found) return '';
+  return `
+  <h2 id="checks">Repeat checks</h2>
+  <p class="soft">After the first purchase we keep sending each service the same small paid request and count how many were answered. Counted through ${esc(niceDate(found.through))}. We do not score the answers. A check that failed on our own side is left out.</p>
+  <div class="scroll">
+    <table class="checks">
+      <thead><tr><th>Service</th><th>What we ask for</th><th>How often</th><th>Since</th><th class="n">Answered</th><th>Last one not answered</th></tr></thead>
+      <tbody>${found.rows.map((r) => `
+        <tr>
+          <th scope="row"><a href="${root}sn/${r.netuid}.html">${badge(r.netuid)}</a></th>
+          <td class="wrap" data-l="What we ask for">${esc(r.request ?? '—')}</td>
+          <td data-l="How often">${esc(EVERY[r.every] ?? '—')}</td>
+          <td data-l="Since">${esc(niceDate(r.since))}</td>
+          <td class="n" data-l="Answered"><b>${count(r.answered)}</b> of ${count(r.checks)}</td>
+          <td data-l="Last one not answered">${r.lastMiss ? esc(shortDate(r.lastMiss)) : 'None'}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>${found.held > 0 ? `
+  <p><small>${found.held} more service${found.held === 1 ? ' is' : 's are'} checked the same way and ${found.held === 1 ? 'is' : 'are'} not in this table yet. ${found.held === 1 ? 'Its record includes' : 'Their records include'} requests that were not answered, so we ask the team first, since we may be doing it wrong. Each is added with the team's answer, as the <a href="${root}method.html">Method page</a> describes.</small></p>` : ''}`;
+}
+
 // How much buying has been done, said on the front page and at the top of the Purchases page. Counted by hand from the purchase records: update the date with the numbers.
 const BOUGHT = { asOf: 'Dec 22, 2026', paid: 23, hourly: 16 };
 const PURCHASES_SO_FAR = `As of ${BOUGHT.asOf} we have paid ${BOUGHT.paid} Bittensor services with Gamma, and we run small test requests on ${BOUGHT.hourly} of them about once an hour.`;
 const PURCHASES_SHORT = `As of ${BOUGHT.asOf}: ${BOUGHT.paid} services paid with Gamma, ${BOUGHT.hourly} of them checked about once an hour. Results are written up one service at a time.`;
 
-export function buildReceiptsHtml(receipts) {
+export function buildReceiptsHtml(receipts, checks = null) {
   const list = publishedReceipts(receipts);
+  const found = publishedChecks(checks);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -998,12 +1058,84 @@ ${purchaseOnly(list).length > 0 ? `
     </table>
   </div>
   <p><small>Prices are in US dollars at the time of purchase. When we asked a team about a problem, its answer is included, or "no reply yet". Fixes are added with the date.</small></p>` : ''}
+${checksTable(found)}
   </section>
 
 </main>
 ${footer('', list.length > 0)}
 </body>
 </html>
+`;
+}
+
+// "What's new": one dated list of everything added or changed on the site, newest first. Purchases, buying tips and
+// team answers are taken from the records above. Method changes, corrections and new sections are written here by hand.
+export const CHANGES = [
+  { date: '2026-12-27', kind: 'New', title: 'Repeat check results', text: 'How many of our repeated test requests each service has answered since our first purchase.', link: 'purchases.html#checks' },
+  { date: '2026-12-25', kind: 'Team statement', title: 'SN51 Lium', text: 'Lium says Gamma is about a tenth of its revenue. Added to its page as the team\'s own statement, which we have not measured.', link: 'sn/51.html' },
+  { date: '2026-12-21', kind: 'Correction', title: 'Small Gamma purchases lose more to fees', text: 'The fee is fixed in TAO, so we now give it in TAO as well as dollars. We first gave it only in dollars.', link: 'purchases.html' },
+  { date: '2026-12-20', kind: 'Method', title: 'A team buying its own service is now its own group', text: 'It is counted apart from outside money and from spending paid from emissions. The first is $115,287 at SN53 Engy, by the team\'s own statement.', link: 'method.html#buyback' },
+  { date: '2026-12-19', kind: 'Method', title: 'The largest outside wallet is always shown', text: 'Wherever outside money is shown, we also show how much came from the single largest wallet, and the share without it.', link: 'method.html' },
+  { date: '2026-12-14', kind: 'Correction', title: 'Which btcli can buy Gamma', text: 'We first wrote that a pre-release was needed. It is not: the btcli that comes with pip install bittensor has the Gamma commands.', link: 'purchases.html' },
+  { date: '2026-12-12', kind: 'New', title: 'Gamma demand signals', text: 'Five things we watch to see whether Gamma spending is turning into outside demand, each with the level we watch for.', link: 'spending.html#signals' },
+];
+export function changeLog(receipts = [], list = CHANGES) {
+  const shown = publishedReceipts(receipts);
+  const fromReceipts = shown.map((r) => (isGeneral(r)
+    ? { date: r.date, kind: 'Buying tip', title: r.service, text: takeaway(r) ?? r.finding ?? '', link: 'purchases.html' }
+    : { date: r.date, kind: 'Purchase', title: receiptName(r), text: takeaway(r) ?? r.finding ?? '', link: r.netuid ? `sn/${r.netuid}.html` : 'purchases.html' }));
+  const fromTeams = shown.length > 0 ? TEAM_ANSWERS.map((a) => ({ date: a.date, kind: 'Team answer', title: a.team, text: `${a.asked} ${a.answer} ${a.changed}`, link: a.link ?? 'purchases.html' })) : [];
+  const order = ['Correction', 'Method', 'Team answer', 'Team statement', 'Purchase', 'Buying tip', 'New'];
+  return [...list, ...fromTeams, ...fromReceipts].filter((e) => e && isDay(e.date) && e.title)
+    .sort((a, b) => b.date.localeCompare(a.date) || order.indexOf(a.kind) - order.indexOf(b.kind) || a.title.localeCompare(b.title));
+}
+
+export function buildChangesHtml(receipts = []) {
+  const log = changeLog(receipts);
+  const hasReceipts = publishedReceipts(receipts).length > 0;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's new · Subnet Ledger</title>
+<meta name="description" content="Every purchase, team answer, method change and correction on Subnet Ledger, with its date, newest first.">
+${social("What's new on Subnet Ledger", 'Every purchase, team answer, method change and correction, with its date.', 'whats-new.html')}
+<link rel="alternate" type="application/rss+xml" title="Subnet Ledger: what's new" href="${SITE}/updates.xml">
+${STYLE}
+</head>
+<body>
+${topBar('new', '', hasReceipts)}
+<div class="hero plain"><div class="wrap">
+  <h1>What's new</h1>
+  <p class="lede">Every purchase, team answer, method change and correction, with its date. Newest first.</p>
+</div></div>
+<main>
+  <section>
+  <p class="soft">The Gamma spending numbers update every day and are not listed here. To follow this page in a feed reader, use <a href="updates.xml">updates.xml</a>.</p>
+  <ol class="log">${log.map((e) => `
+    <li><time datetime="${esc(e.date)}">${esc(niceDate(e.date))}</time><span class="kind k-${esc(e.kind.toLowerCase().replace(/[^a-z]+/g, '-'))}">${esc(e.kind)}</span><div><b>${esc(e.title)}</b><br>${esc(e.text)}${e.link ? ` <a href="${esc(e.link)}">See it</a>` : ''}</div></li>`).join('')}
+  </ol>
+  </section>
+</main>
+${footer('', hasReceipts)}
+</body>
+</html>
+`;
+}
+
+// The same list for feed readers.
+export function buildUpdatesFeed(receipts = []) {
+  const x = (text) => String(text).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const log = changeLog(receipts).slice(0, 40);
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+<title>Subnet Ledger: what's new</title>
+<link>${SITE}/whats-new.html</link>
+<description>Every purchase, team answer, method change and correction on Subnet Ledger, with its date.</description>
+<language>en</language>${log.map((e) => `
+<item><title>${x(`${e.kind}: ${e.title}`)}</title><link>${SITE}/${x(e.link ?? 'whats-new.html')}</link><guid isPermaLink="false">${x(`${e.date}:${e.kind}:${e.title}`)}</guid><pubDate>${new Date(`${e.date}T12:00:00Z`).toUTCString()}</pubDate><description>${x(e.text)}</description></item>`).join('')}
+</channel></rss>
 `;
 }
 
@@ -1252,8 +1384,9 @@ ${footer('', hasReceipts)}
 `;
 }
 
-export function buildHtml(feed, receipts = []) {
+export function buildHtml(feed, receipts = [], checks = null) {
   const shown = publishedReceipts(receipts);
+  const found = publishedChecks(checks);
   const hasReceipts = shown.length > 0;
   const small = feed.subnets.filter((s) => s.spentUsd > 0 && s.spentUsd < 100);
   const rows = feed.subnets.filter((s) => s.spentUsd >= 100).map((s) => `
@@ -1316,7 +1449,7 @@ ${purchaseOnly(shown).length > 0 ? `
       </tbody>
     </table>
   </div>
-  <p class="more"><a href="purchases.html">All ${purchaseOnly(shown).length} purchase${purchaseOnly(shown).length === 1 ? '' : 's'}, with full details</a></p>` : `${generalFindings(generalOnly(shown).slice(0, 3))}
+  <p class="more"><a href="purchases.html">All ${purchaseOnly(shown).length} purchase${purchaseOnly(shown).length === 1 ? '' : 's'}, with full details</a>${found ? ` · <a href="purchases.html#checks">Repeat checks on ${found.rows.length} services: how many requests each has answered</a>` : ''} · <a href="whats-new.html">What's new</a></p>` : `${generalFindings(generalOnly(shown).slice(0, 3))}
   <p class="more"><a href="purchases.html">Purchases</a></p>`}
 ${purchaseOnly(shown).length > 0 ? generalFindings(generalOnly(shown).slice(0, 3), { short: true }) : ''}
 ${teamAnswers()}
@@ -1367,7 +1500,9 @@ ${footer('', hasReceipts)}
 `;
 }
 
-export function buildSubnetHtml(feed, s, trend, receipts = []) {
+export function buildSubnetHtml(feed, s, trend, receipts = [], checks = null) {
+  const found = publishedChecks(checks);
+  const check = found?.rows.find((r) => r.netuid === s.netuid) ?? null;
   const name = label(s.netuid);
   const shown = publishedReceipts(receipts);
   const mine = purchaseOnly(shown).filter((r) => Number(r.netuid) === s.netuid);
@@ -1379,7 +1514,7 @@ export function buildSubnetHtml(feed, s, trend, receipts = []) {
     TEAM_STATEMENTS[s.netuid] ? `${TEAM_STATEMENTS[s.netuid].says} This is the team's own statement, made by ${TEAM_STATEMENTS[s.netuid].source}. We have not measured it: the figures on this page count Gamma payments only.` : null,
     hasBuyback(s) ? `${usd(s.buybackSpentUsd)} of the spending was ${SUBNET_NAMES[s.netuid] ?? 'the team'}'s own buyback: Gamma the team bought and spent at its own service, by its own statement. It is not counted as outside money.` : null,
     s.outsideSpentUsd > 0 && s.outsideTopWalletShare !== null && s.outsideTopWalletShare !== undefined ? `The largest outside wallet paid ${usd(s.outsideTopWalletUsd)} of the outside money here (${sharePct(s.outsideTopWalletShare)}).` : null,
-    `${s.payers}${s.payersUnconfirmed ? ' or fewer' : ''} wallets have paid.${s.topWalletShare !== null ? ` The largest one accounts for ${pct(s.topWalletShare)} of the spending.` : ''}`,
+    `${s.payers}${s.payersUnconfirmed ? ' or fewer' : ''} ${s.payers === 1 && !s.payersUnconfirmed ? 'wallet has' : 'wallets have'} paid.${s.topWalletShare !== null && s.payers > 1 ? ` The largest one accounts for ${pct(s.topWalletShare)} of the spending.` : ''}`,
     s.repeatPayerShare !== null ? `${pct(s.repeatPayerShare)} of paying wallets spent on two or more separate days.` : null,
     began && began > feed.countingSince ? `Spending here started around ${niceDate(began)}, so these patterns rest on a short history.` : null,
     `${usd(s.unspentUsd)} of Gamma has been bought for this subnet and not yet spent.`,
@@ -1407,20 +1542,21 @@ ${topBar('spending', '../', shown.length > 0)}
 
   <div class="tiles">
     <div class="tile"><b>${usd(s.spentUsd)}</b><small>Gamma spent since ${esc(niceDate(feed.countingSince))}</small></div>
-    <div class="tile"><b>${s.payers}${s.payersUnconfirmed ? '*' : ''}</b><small>paying wallets</small></div>
+    <div class="tile"><b>${s.payers}${s.payersUnconfirmed ? '*' : ''}</b><small>paying wallet${s.payers === 1 ? '' : 's'}</small></div>
     <div class="tile"><b>${pct(s.topWalletShare)}</b><small>from the largest wallet${hasBuyback(s) && s.topWalletShare !== null && Math.abs(s.topWalletShare * s.spentUsd - s.buybackSpentUsd) <= s.spentUsd * 0.01 ? ', the team\'s own buyback' : ''}</small></div>
     <div class="tile"><b>${pct(s.repeatPayerShare)}</b><small>of payers came back</small></div>
   </div>
-${mine.length > 0 ? `
+${mine.length > 0 || check ? `
   <section>
-  <h2>Our purchases</h2>
+  <h2>Our purchases</h2>${check ? `
+  <p class="soft">${esc(checkSentence(check, found.through))} <a href="../purchases.html#checks">All repeat checks</a>.</p>` : ''}${mine.length > 0 ? `
   <div class="scroll">
     <table>
       ${RECEIPT_HEAD}
       <tbody>${receiptRows(mine)}
       </tbody>
     </table>
-  </div>
+  </div>` : ''}
   </section>
 ` : ''}
   <section class="duo">
@@ -1451,26 +1587,28 @@ ${footer('../', shown.length > 0)}
 `;
 }
 
-export function buildSite(report, series = [], { baseUrl = '', receipts = [], ownExcluded = false, ownWallets = [] } = {}) {
+export function buildSite(report, series = [], { baseUrl = '', receipts = [], checks = null, ownExcluded = false, ownWallets = [] } = {}) {
   const built = withFindings(buildFeed(report, series), series);
   // When our own wallet has been left out of the readings, say so to people and to programs.
   const feed = ownExcluded ? { ...built, ownPurchasesExcluded: true, ...(ownWallets.length > 0 ? { ownBuyerWallets: ownWallets } : {}), caveats: [...built.caveats, OWN_PURCHASES_EXCLUDED] } : built;
   const hasReceipts = publishedReceipts(receipts).length > 0;
   const pages = {};
-  for (const s of feed.subnets.filter((x) => x.spentUsd > 0)) pages[`sn/${s.netuid}.html`] = buildSubnetHtml(feed, s, subnetTrend(series, s.netuid), receipts);
-  if (hasReceipts) pages['purchases.html'] = buildReceiptsHtml(receipts);
+  for (const s of feed.subnets.filter((x) => x.spentUsd > 0)) pages[`sn/${s.netuid}.html`] = buildSubnetHtml(feed, s, subnetTrend(series, s.netuid), receipts, checks);
+  if (hasReceipts) pages['purchases.html'] = buildReceiptsHtml(receipts, checks);
   const html = {
-    'index.html': buildHtml(feed, receipts),
+    'index.html': buildHtml(feed, receipts, checks),
     ...(hasReceipts ? { 'purchases.html': pages['purchases.html'] } : {}),
     'method.html': buildMethodHtml(hasReceipts, ownExcluded, ownExcluded ? ownWallets : []),
     'spending.html': buildSpendingHtml(feed, hasReceipts),
     'facts.html': buildFactsHtml(feed, hasReceipts),
+    'whats-new.html': buildChangesHtml(receipts),
   };
   const subnetPages = Object.keys(pages).filter((path) => path.startsWith('sn/')).sort((a, b) => parseInt(a.slice(3), 10) - parseInt(b.slice(3), 10));
   return {
     ...pages,
     ...html,
     'feed.json': `${JSON.stringify(feed, null, 2)}\n`,
+    'updates.xml': buildUpdatesFeed(receipts),
     'llms.txt': buildLlmsTxt(feed, baseUrl),
     '404.html': notFoundHtml(hasReceipts),
     'sitemap.xml': buildSitemap([...Object.keys(html), ...subnetPages], feed.updated.slice(0, 10)),

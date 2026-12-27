@@ -117,9 +117,17 @@ export async function run(args, { log = console.log, connectImpl = connect, dbPa
           receipts = [];
           log(`Warning: receipts/receipts.json could not be read, so no purchases are shown (${error.message}).`);
         }
+        // Repeat-check counts, written by hand. A file that cannot be read only hides that table.
+        let checks = null;
+        try {
+          if (existsSync('receipts/checks.json')) checks = JSON.parse(readFileSync('receipts/checks.json', 'utf8'));
+        } catch (error) {
+          checks = null;
+          log(`Warning: receipts/checks.json could not be read, so no repeat checks are shown (${error.message}).`);
+        }
         const bad = unusableReceipts(receipts);
         if (bad.length > 0) log(`Warning: ${bad.length} purchase${bad.length === 1 ? '' : 's'} marked to publish ${bad.length === 1 ? 'is' : 'are'} left out because the service name or the date (like 2026-12-09) is missing.`);
-        const files = buildSite(computeMetrics(mine.snapshot, mine.events, series), series, { baseUrl: option(args, 'url', ''), receipts, ownExcluded: ownKeys.length > 0, ownWallets: OWN_WALLETS });
+        const files = buildSite(computeMetrics(mine.snapshot, mine.events, series), series, { baseUrl: option(args, 'url', ''), receipts, checks, ownExcluded: ownKeys.length > 0, ownWallets: OWN_WALLETS });
         mkdirSync(out, { recursive: true });
         for (const [name, content] of Object.entries(files)) {
           mkdirSync(dirname(join(out, name)), { recursive: true });
