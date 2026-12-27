@@ -462,6 +462,11 @@ def use_service(netuid, receipt, repeats=1, model_override=None):
         inputs = {"model": "zils-shared", "state": {"service": "a GPU rental", "uptime_last_30_days": 0.997, "price_per_hour_usd": 0.5, "refund_policy": "none"},
                   "questions": {"reliable": {"type": "noul", "instructions": "Is this service reliable enough for a one-hour batch job?"}}}
         calls.append({"step": "ask a yes/no question", **btcli("service", "call", *svc(127), "post-v1-systemone", "--inputs", json.dumps(inputs), wallet=True)})
+    elif netuid == 31:  # Recall: one embedding ($0.00002 listed), the cheapest ordinary request
+        for i in range(repeats):
+            inputs = json.dumps({"text": "A checksum is a short value computed from data to detect errors."})
+            calls.append({"step": f"embed text {i + 1}", **btcli("service", "call", *svc(31), "embed-text", "--inputs", inputs, wallet=True)})
+            time.sleep(2)
     receipt["calls"] = calls
     receipt["balance_at_service_after"] = btcli("service", "balance", *svc(netuid), wallet=True)
 
