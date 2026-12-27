@@ -742,7 +742,7 @@ export function startedOn(trend) {
   return trend.find((p) => p.spentUsd >= total * 0.02)?.date ?? null;
 }
 
-const social = (title, description, path, image = 'og.png?v=3') => `<link rel="canonical" href="${SITE}/${path}">
+const social = (title, description, path, image = 'og.png?v=4') => `<link rel="canonical" href="${SITE}/${path}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Subnet Ledger">
 <meta property="og:title" content="${esc(title)}">
@@ -1033,7 +1033,7 @@ export function buildReceiptsHtml(receipts, checks = null) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Purchases · Subnet Ledger</title>
 <meta name="description" content="Bittensor services bought with our own money: what it cost, what arrived, whether the charge matched the price list, and what went wrong.">
-${social('Subnet Ledger purchases', 'Bittensor services bought with our own money: what it cost, what arrived, and what went wrong.', 'purchases.html', 'og-purchases.png?v=1')}
+${social('Subnet Ledger purchases', 'Bittensor services bought with our own money: what it cost, what arrived, and what went wrong.', 'purchases.html', 'og-purchases.png?v=2')}
 ${STYLE}
 </head>
 <body>
