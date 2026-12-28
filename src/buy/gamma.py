@@ -206,6 +206,9 @@ def cheapest_model(listing):
         mid = m.get("id") or m.get("model") or m.get("name")
         if not mid or any(w in str(mid).lower() for w in ("uncensored", "embed", "abliterat", "image", "video", "tts", "whisper", "rerank", "minilm", "sentence-transformers", "bge-", "/e5", "decisionmodels/", "reax-")):
             continue
+        # Some lists mark each model's mode (KubeTEE: "chat" or "decisions"); only chat models answer a chat request.
+        if m.get("mode") not in (None, "chat"):
+            continue
         first = first or mid
         p = m.get("pricing") or m.get("price") or {}
         def num(v):
