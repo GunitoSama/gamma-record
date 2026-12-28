@@ -1019,7 +1019,7 @@ export function checksTable(found, root = '') {
 }
 
 // How much buying has been done, said on the front page and at the top of the Purchases page. Counted by hand from the purchase records: update the date with the numbers.
-const BOUGHT = { asOf: 'Dec 22, 2026', paid: 23, hourly: 16 };
+const BOUGHT = { asOf: 'Dec 28, 2026', paid: 24, hourly: 17 };
 const PURCHASES_SO_FAR = `As of ${BOUGHT.asOf} we have paid ${BOUGHT.paid} Bittensor services with Gamma, and we run small test requests on ${BOUGHT.hourly} of them about once an hour.`;
 const PURCHASES_SHORT = `As of ${BOUGHT.asOf}: ${BOUGHT.paid} services paid with Gamma, ${BOUGHT.hourly} of them checked about once an hour. Results are written up one service at a time.`;
 
