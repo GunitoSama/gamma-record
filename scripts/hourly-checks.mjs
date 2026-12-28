@@ -12,7 +12,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const OURS = [/RPC endpoint rate limited this source/, /max_price_per_gpu_hour/];
+// Our own mistakes, not the service's: chain-node rate limits, our GPU price cap, and our picker sending a chat request to a model the service lists as a decisions model (KubeTEE).
+const OURS = [/RPC endpoint rate limited this source/, /max_price_per_gpu_hour/, /is a decisions model and does not answer chat requests/];
 
 export function tally(records) {
   const by = new Map();
