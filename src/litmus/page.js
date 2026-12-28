@@ -195,7 +195,7 @@ export function buildFeed(report, series = []) {
     // Payments counted as a team buying its own service, and why: the team's own statement, or proof on the chain.
     teamBuybacks: report.subnets.filter((s) => s.buybackSpentUsd > 0).map((s) => {
       const entry = TEAM_BUYBACKS.find((b) => b.netuid === s.netuid);
-      return { netuid: s.netuid, name: SUBNET_NAMES[s.netuid] ?? null, usd: Math.round(s.buybackSpentUsd), basis: entry?.basis ?? null, saidOn: entry?.saidOn ?? null };
+      return { netuid: s.netuid, name: SUBNET_NAMES[s.netuid] ?? null, usd: Math.round(s.buybackSpentUsd), basis: entry?.basis ?? null, saidOn: entry?.saidOn ?? null, paidOn: entry?.paidOn ?? null, source: entry?.source ?? null };
     }),
     demandSignals: feedSignals(report.signals),
     trend: withOutside(spendTrend(series), report.signals),
@@ -1071,6 +1071,8 @@ ${footer('', list.length > 0)}
 // "What's new": one dated list of everything added or changed on the site, newest first. Purchases, buying tips and
 // team answers are taken from the records above. Method changes, corrections and new sections are written here by hand.
 export const CHANGES = [
+  { date: '2026-12-28', kind: 'New', title: 'Team buybacks', text: 'A dated list of payments counted as a team buying its own service, starting with SN53 Engy, with the rule for what goes on it.', link: 'index.html#buybacks' },
+  { date: '2026-12-27', kind: 'Update', title: 'Small Gamma purchases lose more to fees', text: 'Since Bittensor release 603 the fee is about a quarter of before. The earlier figure stays, with its dates.', link: 'purchases.html' },
   { date: '2026-12-27', kind: 'New', title: 'Repeat check results', text: 'How many of our repeated test requests each service has answered since our first purchase.', link: 'purchases.html#checks' },
   { date: '2026-12-25', kind: 'Team statement', title: 'SN51 Lium', text: 'Lium says Gamma is about a tenth of its revenue. Added to its page as the team\'s own statement, which we have not measured.', link: 'sn/51.html' },
   { date: '2026-12-21', kind: 'Correction', title: 'Small Gamma purchases lose more to fees', text: 'The fee is fixed in TAO, so we now give it in TAO as well as dollars. We first gave it only in dollars.', link: 'purchases.html' },
@@ -1085,7 +1087,7 @@ export function changeLog(receipts = [], list = CHANGES) {
     ? { date: r.date, kind: 'Buying tip', title: r.service, text: takeaway(r) ?? r.finding ?? '', link: 'purchases.html' }
     : { date: r.date, kind: 'Purchase', title: receiptName(r), text: takeaway(r) ?? r.finding ?? '', link: r.netuid ? `sn/${r.netuid}.html` : 'purchases.html' }));
   const fromTeams = shown.length > 0 ? TEAM_ANSWERS.map((a) => ({ date: a.date, kind: 'Team answer', title: a.team, text: `${a.asked} ${a.answer} ${a.changed}`, link: a.link ?? 'purchases.html' })) : [];
-  const order = ['Correction', 'Method', 'Team answer', 'Team statement', 'Purchase', 'Buying tip', 'New'];
+  const order = ['Correction', 'Update', 'Method', 'Team answer', 'Team statement', 'Purchase', 'Buying tip', 'New'];
   return [...list, ...fromTeams, ...fromReceipts].filter((e) => e && isDay(e.date) && e.title)
     .sort((a, b) => b.date.localeCompare(a.date) || order.indexOf(a.kind) - order.indexOf(b.kind) || a.title.localeCompare(b.title));
 }
@@ -1235,6 +1237,33 @@ export const TOP_WALLET_NOTE = 'Added December 19, 2026: wherever outside money 
 // Dated note on the method page: a team's own buyback is its own group, and the first one counted.
 export const BUYBACK_NOTE = 'Changed December 20, 2026: a subnet team buying its own service (a buyback) is now counted as its own group, apart from outside money and from spending paid from emissions. The first is $115,287 spent at Engy (SN53), which appeared between our readings of December 19 and December 20, 2026. Engy\'s founder told us by email on December 19, 2026 that this was Engy\'s own buyback: Gamma that Engy minted with 696.55 TAO and spent at its own service. He said the wallet is the same one that signed Engy\'s earlier direct buy-and-burn buybacks on SN53; those were not Gamma payments, and we have not checked them on the chain ourselves. It was not a customer payment. On December 22, 2026 he told us by email that the TAO for this buyback came from revenue paid by Engy users for inference; we have not checked where that TAO came from on the chain. On the chain we can see that this wallet has spent Gamma only at Engy. Moving it lowered outside money by that amount and the site-wide outside share from 55% to 31% of all Gamma spending, in every reading since the wallet first spent. The 41% we showed before as the share "without that wallet" left the payment out of the total as well; it now stays in the total, as its own group. For a few hours on December 20 it was labelled as a buyback but still counted inside outside money. A payment is moved to this group only when the team itself tells us, or when the chain proves it. Other teams may have bought their own service without saying so, and that spending is still counted as outside money. The levels in the Gamma demand signals did not change.';
 
+export const BUYBACK_RULE = 'Rule, stated December 28, 2026: a payment is listed as a team buyback only when the team itself has said so, or when the paying wallet is tied on the chain to the owner of the subnet it paid. We never relabel a payment on a guess. Until then it stays in outside money, where the largest-wallet line shows how much of it came from one wallet.';
+
+// The dated list of team buybacks, with the rule for what goes on it. Empty when there are none.
+export function buybackList(feed, root = '') {
+  const list = (feed.teamBuybacks ?? []).filter((b) => b.usd > 0);
+  if (list.length === 0) return '';
+  return `
+  <section>
+  <h2 id="buybacks">Team buybacks</h2>
+  <p class="soft">Gamma a subnet team bought and spent at its own service. It is counted as its own group, not as outside money.</p>
+  <div class="scroll">
+    <table>
+      <thead><tr><th scope="col">Team</th><th scope="col">Paid</th><th scope="col" class="n">Amount</th><th scope="col">Source</th></tr></thead>
+      <tbody>${list.map((b) => `
+        <tr>
+          <th scope="row"><a href="${root}sn/${b.netuid}.html">${badge(b.netuid)}</a></th>
+          <td data-l="Paid">${esc(b.paidOn ? niceDate(b.paidOn) : '—')}</td>
+          <td class="n" data-l="Amount">${usd(b.usd)}</td>
+          <td data-l="Source">${esc(b.source ?? '—')}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>
+  <p class="note"><small>${esc(BUYBACK_RULE)} <a href="${root}method.html#buyback">Details</a></small></p>
+  </section>`;
+}
+
 export function buildMethodHtml(hasReceipts, ownExcluded = false, ownWallets = []) {
   return `<!doctype html>
 <html lang="en">
@@ -1288,6 +1317,7 @@ ${topBar('method', '', hasReceipts)}
     <li>Our buyer wallet is public, so anyone can check our purchases on the chain: ${ownWallets.map((w) => `<code style="overflow-wrap:anywhere;display:inline-block;margin-top:6px">${esc(w)}</code>`).join(', ')}</li>` : ''}
     <li>${ownWallets.length > 0 ? 'No other wallet addresses are published, only totals.' : 'Wallet addresses are never published, only totals.'}</li>
     <li>${esc(TOP_WALLET_NOTE)}</li>
+    <li id="buyback-rule">${esc(BUYBACK_RULE)}</li>
     <li id="buyback">${esc(BUYBACK_NOTE)}</li>
   </ul>
   </section>
@@ -1433,6 +1463,7 @@ ${onPage([
   purchaseOnly(shown).length > 0 ? ['purchases', 'Purchases'] : null,
   generalOnly(shown).length > 0 ? ['tips', 'Buying tips'] : null,
   hasReceipts && TEAM_ANSWERS.length > 0 ? ['teams', 'What teams told us', 'Team replies'] : null,
+  (feed.teamBuybacks ?? []).some((b) => b.usd > 0) ? ['buybacks', 'Team buybacks'] : null,
   (feed.thisWeek ?? []).length > 0 ? ['week', 'This week'] : null,
   ['subnets', 'By subnet'],
   ['feed', 'Data feed'],
@@ -1457,6 +1488,7 @@ ${teamAnswers()}
 ` : `
   <p class="note" style="margin-top:32px"><small>${esc(FIRST_ROUND)}</small></p>
 `}
+${buybackList(feed)}
   <section id="spending">
   <div class="sechead"><h2 id="week">${(feed.thisWeek ?? []).length > 0 ? 'This week on the chain' : 'On the chain'}</h2><span class="stamp">Updated ${esc(niceTime(feed.updated))} · block ${feed.block}</span></div>
 ${(feed.thisWeek ?? []).length > 0 ? `  <ul class="week panel">
