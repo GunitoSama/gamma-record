@@ -871,3 +871,15 @@ test("what's new lists purchases, team answers and hand-written changes newest f
   assert.match(feed, /<title>Purchase: SN84 Soren<\/title>/);
   assert.doesNotMatch(feed, /Hidden/);
 });
+
+test('team buybacks list shows dated rows with their source, and nothing when there are none', async () => {
+  const { buybackList, BUYBACK_RULE } = await import('../src/litmus/page.js');
+  assert.equal(buybackList({ teamBuybacks: [] }), '');
+  assert.equal(buybackList({}), '');
+  const html = buybackList({ teamBuybacks: [{ netuid: 53, name: 'Engy', usd: 115287, paidOn: '2026-12-19', source: "Confirmed by Engy's founder, by email, Dec 19, 2026" }] });
+  assert.match(html, /id="buybacks"/);
+  assert.match(html, /\$115,287/);
+  assert.match(html, /Confirmed by Engy&#39;s founder|Confirmed by Engy's founder/);
+  assert.ok(html.includes('never relabel') || html.includes('We never relabel'));
+  assert.match(BUYBACK_RULE, /December 28, 2026/);
+});
