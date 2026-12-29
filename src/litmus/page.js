@@ -913,7 +913,7 @@ const takeaway = (r) => (typeof r.takeaway === 'string' && r.takeaway.trim() !==
 // What a subnet team has said about its own business, shown on that subnet's page next to its outside money.
 // Each line is the team's own words as approved for the site, never our measurement; who said it and where is kept with it.
 export const TEAM_STATEMENTS = {
-  51: { says: 'Lium says Gamma is about a tenth of its revenue (Dec 24, 2026).', source: 'Fish, of the Lium team, in the Bittensor Discord (channel 51)' },
+  51: { says: 'Lium says Gamma is about a tenth of its revenue (Dec 24, 2026). Lium says it doesn\'t buy its own Gamma (Dec 29, 2026).', source: 'Fish, of the Lium team, in the Bittensor Discord (channel 51)' },
 };
 
 export const TEAM_ANSWERS = [
@@ -1071,6 +1071,7 @@ ${footer('', list.length > 0)}
 // "What's new": one dated list of everything added or changed on the site, newest first. Purchases, buying tips and
 // team answers are taken from the records above. Method changes, corrections and new sections are written here by hand.
 export const CHANGES = [
+  { date: '2026-12-29', kind: 'Team statement', title: 'SN51 Lium', text: 'Lium says it doesn\'t buy its own Gamma. Added to its page as the team\'s own statement.', link: 'sn/51.html' },
   { date: '2026-12-28', kind: 'New', title: 'Team buybacks', text: 'A dated list of payments counted as a team buying its own service, starting with SN53 Engy, with the rule for what goes on it.', link: 'index.html#buybacks' },
   { date: '2026-12-27', kind: 'Update', title: 'Small Gamma purchases lose more to fees', text: 'Since Bittensor release 603 the fee is about a quarter of before. The earlier figure stays, with its dates.', link: 'purchases.html' },
   { date: '2026-12-27', kind: 'New', title: 'Repeat check results', text: 'How many of our repeated test requests each service has answered since our first purchase.', link: 'purchases.html#checks' },
