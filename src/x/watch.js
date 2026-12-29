@@ -71,6 +71,8 @@ export async function watchAccounts({ accounts = [], conversation = null, query 
   const startTime = new Date(now.getTime() - (query ? 7 * 24 : conversation ? 72 : 6) * 3_600_000).toISOString();
   const perRun = Math.min(maxPosts, Math.max(10, Math.floor(capUsd / PRICE.post)));
   const found = await searchRecent(query ?? (conversation ? threadQuery(conversation) : watchQuery(accounts)), tokens.accessToken, { sinceId: query ? undefined : sinceIds[key], startTime, maxResults: perRun, withReplyTargets: Boolean(query), fetchImpl });
+  // X cuts long posts to about 280 characters in `text`; the whole post is in note_tweet.
+  for (const p of found.posts) if (p.note_tweet?.text) p.text = p.note_tweet.text;
   if (found.newestId) sinceIds[key] = found.newestId;
   const spent = found.posts.length * PRICE.post + found.users.length * PRICE.user;
   const digest = renderWatch({ posts: found.posts, users: found.users, ranAt: now, topics, accounts: query ? [`query ${query}`] : conversation ? [`thread ${conversation}`] : accounts });
