@@ -484,7 +484,7 @@ TEST_VIDEO = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_
 # HOLD (Dec 30, 2026): the Bittensor chain was halted at 06:22 UTC after a suspected attack. No mint, spend of new
 # Gamma or transfer runs until Opentensor gives an official all-clear after the restart and this is set back to False.
 # Service calls on credit already loaded keep running.
-MINT_HOLD = True
+MINT_HOLD = False
 MINT_HOLD_REASON = "Bittensor chain halted Dec 30 06:22 UTC (suspected attack); buying held until the official all-clear"
 
 
