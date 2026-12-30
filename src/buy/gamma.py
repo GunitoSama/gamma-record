@@ -533,12 +533,20 @@ def buy(netuid, usd):
     if spend["rc"] != 0:  # "all" may not be accepted; fall back to the dollar target less 1%
         spend = btcli("gamma", "spend", "--netuid", str(netuid), "--service-hotkey", hotkey, "--amount-gamma", f"{usd * 0.99:.2f}", wallet=True)
     receipt["spend"] = spend
-    # The service credits the spend after a few finalized blocks.
-    for wait in (30, 60, 90):
-        time.sleep(wait)
+    # The service credits the spend after a few finalized blocks. Check about every 5 seconds
+    # from the moment the spend returns, for up to 10 minutes, until the credited total rises
+    # above what it was before the buy, so the receipt shows when the credit really appeared.
+    before_bal = receipt["balance_at_service_before"]
+    before_credit = credited(before_bal["body"]) if before_bal.get("rc") == 0 else 0.0
+    receipt["credit_before_usd"] = before_credit
+    spend_done = time.time()
+    receipt["spend_returned_at"] = now()
+    while time.time() - spend_done < 600:
+        time.sleep(5)
         bal = btcli("service", "balance", *svc(netuid), wallet=True)
-        receipt.setdefault("credit_checks", []).append({"after_secs": wait, **bal})
-        if bal["rc"] == 0 and credited(bal["body"]) > 0:
+        receipt.setdefault("credit_checks", []).append({"after_secs": round(time.time() - spend_done, 1), "at": now(), **bal})
+        if bal["rc"] == 0 and credited(bal["body"]) > before_credit + 1e-9:
+            receipt["credit_seen_after_secs"] = round(time.time() - spend_done, 1)
             break
     use_service(netuid, receipt)
     receipt["wallet_after"] = btcli("wallet", "balance", wallet=True)
