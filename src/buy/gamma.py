@@ -481,7 +481,25 @@ SPEND_EXTRA = {85: ["--proxy-for", "self"]}  # (our kit rejects "all" with this 
 TEST_VIDEO = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4"
 
 
+# HOLD (Dec 30, 2026): the Bittensor chain was halted at 06:22 UTC after a suspected attack. No mint, spend of new
+# Gamma or transfer runs until Opentensor gives an official all-clear after the restart and this is set back to False.
+# Service calls on credit already loaded keep running.
+MINT_HOLD = True
+MINT_HOLD_REASON = "Bittensor chain halted Dec 30 06:22 UTC (suspected attack); buying held until the official all-clear"
+
+
+def held(kind, netuid, usd):
+    """Write a receipt saying the buy was held, and return True, when MINT_HOLD is on."""
+    if not MINT_HOLD:
+        return False
+    save({"kind": f"{kind} held", "netuid": netuid, "target_usd": usd, "at": now(), "reason": MINT_HOLD_REASON}, f"sn{netuid}-held")
+    print(f"HELD: {kind} on SN{netuid} for ${usd}: {MINT_HOLD_REASON}")
+    return True
+
+
 def buy(netuid, usd):
+    if held("gamma purchase", netuid, usd):
+        return
     if usd > PER_SUBNET_CAP_USD:
         sys.exit(f"${usd} is over the ${PER_SUBNET_CAP_USD} per-subnet cap. Nothing bought.")
     receipt = {"kind": "gamma purchase", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid, "target_usd": usd, "started": now(), "buyer_coldkey": coldkey_address()}
@@ -784,6 +802,8 @@ def topup(netuids):
 def transfer(netuid, usd, dest_coldkey):
     """Services that take Gamma only through an account (Targon SN4): mint into our own deposit,
     then send it to the account's wallet with `gamma transfer` (never `gamma spend` there)."""
+    if held("gamma purchase by transfer", netuid, usd):
+        return
     if usd > PER_SUBNET_CAP_USD:
         sys.exit(f"${usd} is over the ${PER_SUBNET_CAP_USD} per-subnet cap. Nothing bought.")
     receipt = {"kind": "gamma purchase by transfer", "service": SERVICES.get(netuid, f"SN{netuid}"), "netuid": netuid,
