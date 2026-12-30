@@ -557,7 +557,7 @@ def buy(netuid, usd):
 
 def use(targets):
     """Use credit already at a service: balance, ordinary requests, balance again. "64x5" = 5 requests.
-    Up to 3 services run side by side (each service still gets one request at a time), and all
+    Several services run side by side (each service still gets one request at a time), and all
     share one 30-second wait before the second balance reading, so an hourly panel stays short."""
     from concurrent.futures import ThreadPoolExecutor
 
@@ -568,7 +568,9 @@ def use(targets):
             print(f"::warning::panel item failed: {exc}")
             return None
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    # PANEL_PARALLEL services side by side (default 5; 8 once hit the chain node's per-minute connection limit): the panel spends most of its time waiting
+    # on the network, and a shorter run costs fewer Actions minutes. Chain-node 429s are retried.
+    with ThreadPoolExecutor(max_workers=int(os.environ.get("PANEL_PARALLEL") or 5)) as pool:
         receipts = [r for r in pool.map(lambda t: guarded(use_requests, t), targets) if r]
         time.sleep(30)
         list(pool.map(lambda r: guarded(use_finish, r), receipts))
