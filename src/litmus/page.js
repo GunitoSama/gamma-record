@@ -77,6 +77,7 @@ function whoCells(feed, shown) {
   return `<ul class="cells who">
     ${cell('We buy', `${BOUGHT.paid} services`, `paid at list price with our own funds${first ? ` since ${esc(niceDate(first))}` : ''}; ${BOUGHT.hourly} checked about once an hour`)}
     ${cell('We publish', `${published} ${published === 1 ? 'write-up' : 'write-ups'}`, 'what was charged, what was delivered and what failed')}
+    ${FOUND_AND_FIXED.length > 0 ? cell('Found and fixed', `${FOUND_AND_FIXED.length} ${FOUND_AND_FIXED.length === 1 ? 'fault' : 'faults'}`, `we reported to teams and the teams fixed, each with our re-test. <a href="#fixed">See them</a>.`) : ''}
     ${cell('We read the chain', `${feed.totals.subnetsAcceptingGamma} subnets`, 'that accept Gamma: who pays for their services, read every day')}
     ${cell('Independent', 'No sponsors', `No stake in any subnet; the author holds TAO, Bittensor's main token. <a href="method.html">How this is done</a>.`)}
   </ul>`;
@@ -443,7 +444,7 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   .hero.open .wrap { display:block; padding-top:26px; padding-bottom:22px; }
   .hero.open .eyebrow { margin-bottom:8px; }
   .hero.open h1 { font-size:40px; margin-bottom:14px; }
-  .cells.who { grid-template-columns:minmax(0,1.38fr) minmax(0,.98fr) minmax(0,1.1fr) minmax(0,1.38fr); }
+  .cells.who { grid-template-columns:minmax(0,1.3fr) minmax(0,.95fr) minmax(0,1.05fr) minmax(0,1.05fr) minmax(0,1.3fr); }
   .cells.who li { background:rgba(24,30,38,.6); padding:11px 13px 10px; }
   .cells.who b { font-size:19px; } .cells.who small { margin-bottom:0; } .cells.who a { color:#35c9a5; }
   /* the Gamma record: total, share bar and the parts on the left, the chart on the right */
@@ -628,7 +629,7 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   @media (max-width: 900px) {
     .hero .wrap { grid-template-columns:1fr; gap:32px; padding-top:44px; padding-bottom:40px; }
     h1 { font-size:40px; } .hero.open h1 { font-size:34px; }
-    .cells.who { grid-template-columns:minmax(0,1.38fr) minmax(0,.98fr) minmax(0,1.1fr) minmax(0,1.38fr); } .cells.who li:last-child { grid-column:auto; }
+    .cells.who { grid-template-columns:repeat(3, minmax(0,1fr)); } .cells.who li:last-child { grid-column:auto; }
     .gamma { grid-template-columns:1fr; gap:16px; } .gamma .spark { min-height:130px; }
     .duo { grid-template-columns:1fr; }
     footer .wrap { grid-template-columns:1fr; gap:28px; }
@@ -655,7 +656,7 @@ const STYLE = `<link rel="icon" href="/favicon.ico" sizes="48x48">
   @media (max-width: 640px) {
     h1, .hero.plain h1 { font-size:32px; } .hero.open h1 { font-size:28px; }
     /* Who-we-are cells: two by two on a phone, so each cell is wide enough for its words. */
-    .cells.who { grid-template-columns:1fr 1fr; } .cells.who li { padding:12px 13px 11px; } .cells.who b { font-size:18px; }
+    .cells.who { grid-template-columns:1fr 1fr; } .cells.who li:last-child { grid-column:1/-1; } .cells.who li { padding:12px 13px 11px; } .cells.who b { font-size:18px; }
     .lede { font-size:17px; }
     .hero .wrap { padding-top:32px; padding-bottom:32px; } .hero.open .wrap { padding-top:22px; padding-bottom:20px; }
     .gamma .big { font-size:34px; } .parts dd.p { min-width:0; }
@@ -975,16 +976,38 @@ export const FOUND_AND_FIXED = [
   },
 ];
 
+// Our most recent real-sized job at each team, written by hand from the job receipts. Results and dates only.
+// Only teams where we have run one; a job with failures goes here only after the team has been told and Anthony
+// has said yes, so until then the entry stays on the last job cleared to publish. charge: 'matched' (to the
+// price list), 'unchecked' (the price list does not give a price we could check against), or a short sentence.
+export const LAST_REAL_JOB = {
+  22: { date: '2026-12-28', worked: 100, of: 100, what: 'searches', charge: 'matched' },
+  34: { date: '2026-12-28', worked: 100, of: 100, what: 'requests', charge: 'unchecked' },
+  53: { date: '2026-12-28', worked: 100, of: 100, what: 'requests', charge: 'matched' },
+  64: { date: '2026-12-28', worked: 100, of: 100, what: 'requests', charge: 'The charge was about 2% below the listed Gamma price.' },
+  90: { date: '2026-12-28', worked: 100, of: 100, what: 'requests', charge: 'unchecked' },
+  118: { date: '2026-12-28', worked: 100, of: 100, what: 'requests', charge: 'unchecked' },
+};
+
+export function lastRealJobLine(netuid) {
+  const j = LAST_REAL_JOB[netuid];
+  if (!j) return null;
+  const charge = j.charge === 'matched' ? 'The charge matched the price list.' : j.charge === 'unchecked' ? 'We did not check the charge against a price list.' : j.charge;
+  return `Our last real-sized job here, ${niceDate(j.date)}: ${j.worked} of ${j.of} ${j.what} worked. ${charge}`;
+}
+
 const firstAsked = (list) => list.map((f) => f.asked).sort()[0];
 
-export function foundAndFixed(list = FOUND_AND_FIXED, root = '') {
+export function foundAndFixed(list = FOUND_AND_FIXED, root = '', feed = null) {
   if (!Array.isArray(list) || list.length === 0) return '';
+  // Link a team only where its subnet page exists: a page is built only for subnets with Gamma spending.
+  const hasPage = (n) => !feed || (feed.subnets ?? []).some((x) => x.netuid === n && x.spentUsd > 0);
   const n = list.length;
   return `
   <h2 id="fixed">Found and fixed</h2>
   <p class="soft">${n} fault${n === 1 ? '' : 's'} reported to teams and fixed since ${esc(niceDate(firstAsked(list)))}. Each is something that failed for us as a paying buyer, the date we told the team, the date the team fixed it, and our re-test.</p>
   <ul class="findings">${list.map((f) => `
-    <li><b><a href="${root}sn/${f.netuid}.html">${esc(f.team)}</a></b> <small>· fixed ${esc(niceDate(f.fixed))}</small><br><b>What failed:</b> ${esc(f.failed)}<br><b>We reported it:</b> ${esc(f.askedNote)}.<br><b>The team fixed it:</b> ${esc(f.fixedNote.charAt(0).toUpperCase() + f.fixedNote.slice(1))}${f.teamSaid ? `. The team told us${f.teamSaidAt ? ` at ${esc(f.teamSaidAt)}` : ''}: “${esc(f.teamSaid)}”` : ''}.<br><b>Our re-test:</b> ${esc(f.retest)}${f.link ? ` <a href="${root}${esc(f.link)}">Details</a>.` : ''}</li>`).join('')}
+    <li><b>${hasPage(f.netuid) ? `<a href="${root}sn/${f.netuid}.html">${esc(f.team)}</a>` : esc(f.team)}</b> <small>· fixed ${esc(niceDate(f.fixed))}</small><br><b>What failed:</b> ${esc(f.failed)}<br><b>We reported it:</b> ${esc(f.askedNote)}.<br><b>The team fixed it:</b> ${esc(f.fixedNote.charAt(0).toUpperCase() + f.fixedNote.slice(1))}${f.teamSaid ? `. The team told us${f.teamSaidAt ? ` at ${esc(f.teamSaidAt)}` : ''}: “${esc(f.teamSaid)}”` : ''}.<br><b>Our re-test:</b> ${esc(f.retest)}${f.link ? ` <a href="${root}${esc(f.link)}">Details</a>.` : ''}</li>`).join('')}
   </ul>
   <p class="note"><small>Thank you to these teams. A fault goes on this list only after the team has fixed it and our own re-test passes.</small></p>`;
 }
@@ -1115,6 +1138,7 @@ ${footer('', list.length > 0)}
 // "What's new": one dated list of everything added or changed on the site, newest first. Purchases, buying tips and
 // team answers are taken from the records above. Method changes, corrections and new sections are written here by hand.
 export const CHANGES = [
+  { date: '2026-12-30', kind: 'New', title: 'Team pages: last real-sized job and found and fixed', text: 'Each team page where we have run a real-sized job now shows its date, how many requests worked and whether the charge matched the price list. Teams on the Found and fixed list show that too. The count of fixes is in the page head.', link: 'index.html#fixed' },
   { date: '2026-12-30', kind: 'New', title: 'Found and fixed', text: 'A dated list of faults we hit as a buyer, reported to the team and fixed, with our re-test. It starts with SN84 Soren and SN34 Yugos.', link: 'index.html#fixed' },
   { date: '2026-12-29', kind: 'Team statement', title: 'SN51 Lium', text: 'Lium says it doesn\'t buy its own Gamma. Added to its page as the team\'s own statement.', link: 'sn/51.html' },
   { date: '2026-12-28', kind: 'New', title: 'Team buybacks', text: 'A dated list of payments counted as a team buying its own service, starting with SN53 Engy, with the rule for what goes on it.', link: 'index.html#buybacks' },
@@ -1531,7 +1555,7 @@ ${purchaseOnly(shown).length > 0 ? `
   <p class="more"><a href="purchases.html">Purchases</a></p>`}
 ${purchaseOnly(shown).length > 0 ? generalFindings(generalOnly(shown).slice(0, 3), { short: true }) : ''}
 ${teamAnswers()}
-${foundAndFixed()}
+${foundAndFixed(FOUND_AND_FIXED, '', feed)}
   </section>
 ` : `
   <p class="note" style="margin-top:32px"><small>${esc(FIRST_ROUND)}</small></p>
@@ -1592,6 +1616,8 @@ export function buildSubnetHtml(feed, s, trend, receipts = [], checks = null) {
     `${usd(s.spentUsd)} has been spent on ${name} in Gamma since ${niceDate(feed.countingSince)}, which is ${s.spentUsd > 0 && s.shareOfAllSpend < 0.01 ? 'less than 1%' : pct(s.shareOfAllSpend)} of all Gamma spending on Bittensor.`,
     s.emissionShare === null || s.emissionShare === undefined ? null : s.emissionSpentUsd > 0 ? `${usd(s.emissionSpentUsd)} of that (${pct(s.emissionShare)}) was paid by other subnets from their own token emissions. ${usd(s.outsideSpentUsd)} was outside money.` : 'None of it was paid by other subnets from their emissions.',
     TEAM_STATEMENTS[s.netuid] ? `${TEAM_STATEMENTS[s.netuid].says} This is the team's own statement, made by ${TEAM_STATEMENTS[s.netuid].source}. We have not measured it: the figures on this page count Gamma payments only.` : null,
+    lastRealJobLine(s.netuid),
+    FOUND_AND_FIXED.filter((x) => x.netuid === s.netuid).map((x) => `Found and fixed: ${x.failed} We reported it to the team on ${x.askedNote.replace(/, in the Bittensor Discord$/, '')}. The team fixed it: ${x.fixedNote.charAt(0).toUpperCase() + x.fixedNote.slice(1)}${x.teamSaid ? `; the team told us${x.teamSaidAt ? ` at ${x.teamSaidAt}` : ''}: “${x.teamSaid}”` : ''}. Our re-test: ${x.retest}`)[0] ?? null,
     hasBuyback(s) ? `${usd(s.buybackSpentUsd)} of the spending was ${SUBNET_NAMES[s.netuid] ?? 'the team'}'s own buyback: Gamma the team bought and spent at its own service, by its own statement. It is not counted as outside money.` : null,
     s.outsideSpentUsd > 0 && s.outsideTopWalletShare !== null && s.outsideTopWalletShare !== undefined ? `The largest outside wallet paid ${usd(s.outsideTopWalletUsd)} of the outside money here (${sharePct(s.outsideTopWalletShare)}).` : null,
     `${s.payers}${s.payersUnconfirmed ? ' or fewer' : ''} ${s.payers === 1 && !s.payersUnconfirmed ? 'wallet has' : 'wallets have'} paid.${s.topWalletShare !== null && s.payers > 1 ? ` The largest one accounts for ${pct(s.topWalletShare)} of the spending.` : ''}`,
