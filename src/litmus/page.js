@@ -951,6 +951,17 @@ export function teamAnswers(list = TEAM_ANSWERS, root = '') {
 // Newest first. Times are UTC.
 export const FOUND_AND_FIXED = [
   {
+    netuid: 31,
+    team: 'SN31 Recall',
+    failed: 'Grounded answers came back "Insufficient evidence" though the records held the answer: 2 of 4 answered on Dec 27, 0 of 16 on Dec 29.',
+    asked: '2026-12-28',
+    askedNote: 'Dec 28, 01:35 UTC, and again Dec 29, 21:37 UTC, in the Bittensor Discord',
+    fixed: '2026-12-30',
+    fixedNote: 'Dec 30, 01:14 UTC',
+    teamSaid: "the problem was on our side. It's now fixed",
+    retest: '8 of 8 answered at 01:24 UTC and 8 of 8 at 11:01 UTC on Dec 30, each citing the right records.',
+  },
+  {
     netuid: 84,
     team: 'SN84 Soren',
     failed: 'Speech requests returned HTTP 502 from Dec 25, 07:03 UTC.',
@@ -1139,6 +1150,7 @@ ${footer('', list.length > 0)}
 // "What's new": one dated list of everything added or changed on the site, newest first. Purchases, buying tips and
 // team answers are taken from the records above. Method changes, corrections and new sections are written here by hand.
 export const CHANGES = [
+  { date: '2026-12-30', kind: 'Found and fixed', title: 'SN31 Recall', text: 'Grounded answers that came back "Insufficient evidence" (2 of 4 answered on Dec 27, 0 of 16 on Dec 29) were fixed by the team on Dec 30. Our two re-tests answered 8 of 8.', link: 'index.html#fixed' },
   { date: '2026-12-30', kind: 'New', title: 'Team pages: last real-sized job and found and fixed', text: 'Each team page where we have run a real-sized job now shows its date, how many requests worked and whether the charge matched the price list. Teams on the Found and fixed list show that too. The count of fixes is in the page head.', link: 'index.html#fixed' },
   { date: '2026-12-30', kind: 'New', title: 'Found and fixed', text: 'A dated list of faults we hit as a buyer, reported to the team and fixed, with our re-test. It starts with SN84 Soren and SN34 Yugos.', link: 'index.html#fixed' },
   { date: '2026-12-29', kind: 'Team statement', title: 'SN51 Lium', text: 'Lium says it doesn\'t buy its own Gamma. Added to its page as the team\'s own statement.', link: 'sn/51.html' },
