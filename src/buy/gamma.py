@@ -542,12 +542,13 @@ def buy(netuid, usd):
     spend_done = time.time()
     receipt["spend_returned_at"] = now()
     while time.time() - spend_done < 600:
-        time.sleep(5)
+        t_check = time.time()
         bal = btcli("service", "balance", *svc(netuid), wallet=True)
         receipt.setdefault("credit_checks", []).append({"after_secs": round(time.time() - spend_done, 1), "at": now(), **bal})
         if bal["rc"] == 0 and credited(bal["body"]) > before_credit + 1e-9:
             receipt["credit_seen_after_secs"] = round(time.time() - spend_done, 1)
             break
+        time.sleep(max(0.0, 5 - (time.time() - t_check)))  # one balance call takes about 5 s itself
     use_service(netuid, receipt)
     receipt["wallet_after"] = btcli("wallet", "balance", wallet=True)
     receipt["finished"] = now()
