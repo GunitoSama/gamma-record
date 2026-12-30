@@ -883,3 +883,13 @@ test('team buybacks list shows dated rows with their source, and nothing when th
   assert.ok(html.includes('never relabel') || html.includes('We never relabel'));
   assert.match(BUYBACK_RULE, /December 28, 2026/);
 });
+
+test('found and fixed list: count line, team quote, nothing when empty', async () => {
+  const { foundAndFixed, FOUND_AND_FIXED } = await import('../src/litmus/page.js');
+  assert.equal(foundAndFixed([]), '');
+  const html = foundAndFixed();
+  assert.match(html, new RegExp(`${FOUND_AND_FIXED.length} faults reported to teams and fixed since Dec 22`));
+  assert.match(html, /“Should work fine now”/);
+  assert.match(html, /id="fixed"/);
+  for (const f of FOUND_AND_FIXED) assert.ok(f.asked <= f.fixed, `${f.team}: fixed before it was reported`);
+});

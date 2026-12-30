@@ -945,6 +945,49 @@ export function teamAnswers(list = TEAM_ANSWERS, root = '') {
   </ul>`;
 }
 
+// Found and fixed: faults we hit as a buyer, reported to the team, and fixed by the team, with our re-test.
+// Facts and dates only; the team's own words in quotes where we have them. Add a row only with Anthony's yes.
+// Newest first. Times are UTC.
+export const FOUND_AND_FIXED = [
+  {
+    netuid: 84,
+    team: 'SN84 Soren',
+    failed: 'Speech requests returned HTTP 502 from Dec 25, 07:03 UTC.',
+    asked: '2026-12-26',
+    askedNote: 'Dec 26, 16:48 UTC, in the Bittensor Discord',
+    fixed: '2026-12-28',
+    fixedNote: 'Dec 28, 08:12 UTC',
+    teamSaid: 'Should work fine now',
+    retest: 'Every hourly request has worked since Dec 28, 03:28 UTC: 76 of 76 to Dec 30.',
+  },
+  {
+    netuid: 34,
+    team: 'SN34 Yugos',
+    failed: 'Long requests (summaries of about 12,000 characters of text) returned HTTP 502 from Dec 21. Short requests kept working.',
+    asked: '2026-12-22',
+    askedNote: 'Dec 22, 16:41 UTC, in the Bittensor Discord',
+    fixed: '2026-12-22',
+    fixedNote: 'Dec 22, 18:04 UTC, 1 hour 23 minutes later',
+    teamSaid: null,
+    retest: '5 of 5 answered on Dec 22 and on Dec 23; 100 of 100 in our weekly job on Dec 28.',
+    link: 'purchases.html',
+  },
+];
+
+const firstAsked = (list) => list.map((f) => f.asked).sort()[0];
+
+export function foundAndFixed(list = FOUND_AND_FIXED, root = '') {
+  if (!Array.isArray(list) || list.length === 0) return '';
+  const n = list.length;
+  return `
+  <h2 id="fixed">Found and fixed</h2>
+  <p class="soft">${n} fault${n === 1 ? '' : 's'} reported to teams and fixed since ${esc(niceDate(firstAsked(list)))}. Each is something that failed for us as a paying buyer, the date we told the team, the date the team fixed it, and our re-test.</p>
+  <ul class="findings">${list.map((f) => `
+    <li><b><a href="${root}sn/${f.netuid}.html">${esc(f.team)}</a></b> <small>· fixed ${esc(niceDate(f.fixed))}</small><br><b>What failed:</b> ${esc(f.failed)}<br><b>We reported it:</b> ${esc(f.askedNote)}.<br><b>The team fixed it:</b> ${esc(f.fixedNote)}${f.teamSaid ? `. The team: “${esc(f.teamSaid)}”` : ''}.<br><b>Our re-test:</b> ${esc(f.retest)}${f.link ? ` <a href="${root}${esc(f.link)}">Details</a>.` : ''}</li>`).join('')}
+  </ul>
+  <p class="note"><small>Thank you to these teams. A fault goes on this list only after the team has fixed it and our own re-test passes.</small></p>`;
+}
+
 function generalFindings(list, { short = false } = {}) {
   if (list.length === 0) return '';
   return `
@@ -1071,6 +1114,7 @@ ${footer('', list.length > 0)}
 // "What's new": one dated list of everything added or changed on the site, newest first. Purchases, buying tips and
 // team answers are taken from the records above. Method changes, corrections and new sections are written here by hand.
 export const CHANGES = [
+  { date: '2026-12-30', kind: 'New', title: 'Found and fixed', text: 'A dated list of faults we hit as a buyer, reported to the team and fixed, with our re-test. It starts with SN84 Soren and SN34 Yugos.', link: 'index.html#fixed' },
   { date: '2026-12-29', kind: 'Team statement', title: 'SN51 Lium', text: 'Lium says it doesn\'t buy its own Gamma. Added to its page as the team\'s own statement.', link: 'sn/51.html' },
   { date: '2026-12-28', kind: 'New', title: 'Team buybacks', text: 'A dated list of payments counted as a team buying its own service, starting with SN53 Engy, with the rule for what goes on it.', link: 'index.html#buybacks' },
   { date: '2026-12-27', kind: 'Update', title: 'Small Gamma purchases lose more to fees', text: 'Since Bittensor release 603 the fee is about a quarter of before. The earlier figure stays, with its dates.', link: 'purchases.html' },
@@ -1464,6 +1508,7 @@ ${onPage([
   purchaseOnly(shown).length > 0 ? ['purchases', 'Purchases'] : null,
   generalOnly(shown).length > 0 ? ['tips', 'Buying tips'] : null,
   hasReceipts && TEAM_ANSWERS.length > 0 ? ['teams', 'What teams told us', 'Team replies'] : null,
+  hasReceipts && FOUND_AND_FIXED.length > 0 ? ['fixed', 'Found and fixed', 'Fixed'] : null,
   (feed.teamBuybacks ?? []).some((b) => b.usd > 0) ? ['buybacks', 'Team buybacks'] : null,
   (feed.thisWeek ?? []).length > 0 ? ['week', 'This week'] : null,
   ['subnets', 'By subnet'],
@@ -1485,6 +1530,7 @@ ${purchaseOnly(shown).length > 0 ? `
   <p class="more"><a href="purchases.html">Purchases</a></p>`}
 ${purchaseOnly(shown).length > 0 ? generalFindings(generalOnly(shown).slice(0, 3), { short: true }) : ''}
 ${teamAnswers()}
+${foundAndFixed()}
   </section>
 ` : `
   <p class="note" style="margin-top:32px"><small>${esc(FIRST_ROUND)}</small></p>
