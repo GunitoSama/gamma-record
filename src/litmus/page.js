@@ -956,8 +956,9 @@ export const FOUND_AND_FIXED = [
     asked: '2026-12-26',
     askedNote: 'Dec 26, 16:48 UTC, in the Bittensor Discord',
     fixed: '2026-12-28',
-    fixedNote: 'Dec 28, 08:12 UTC',
+    fixedNote: 'working again from Dec 28, 03:28 UTC',
     teamSaid: 'Should work fine now',
+    teamSaidAt: '08:12 UTC',
     retest: 'Every hourly request has worked since Dec 28, 03:28 UTC: 76 of 76 to Dec 30.',
   },
   {
@@ -983,7 +984,7 @@ export function foundAndFixed(list = FOUND_AND_FIXED, root = '') {
   <h2 id="fixed">Found and fixed</h2>
   <p class="soft">${n} fault${n === 1 ? '' : 's'} reported to teams and fixed since ${esc(niceDate(firstAsked(list)))}. Each is something that failed for us as a paying buyer, the date we told the team, the date the team fixed it, and our re-test.</p>
   <ul class="findings">${list.map((f) => `
-    <li><b><a href="${root}sn/${f.netuid}.html">${esc(f.team)}</a></b> <small>· fixed ${esc(niceDate(f.fixed))}</small><br><b>What failed:</b> ${esc(f.failed)}<br><b>We reported it:</b> ${esc(f.askedNote)}.<br><b>The team fixed it:</b> ${esc(f.fixedNote)}${f.teamSaid ? `. The team: “${esc(f.teamSaid)}”` : ''}.<br><b>Our re-test:</b> ${esc(f.retest)}${f.link ? ` <a href="${root}${esc(f.link)}">Details</a>.` : ''}</li>`).join('')}
+    <li><b><a href="${root}sn/${f.netuid}.html">${esc(f.team)}</a></b> <small>· fixed ${esc(niceDate(f.fixed))}</small><br><b>What failed:</b> ${esc(f.failed)}<br><b>We reported it:</b> ${esc(f.askedNote)}.<br><b>The team fixed it:</b> ${esc(f.fixedNote.charAt(0).toUpperCase() + f.fixedNote.slice(1))}${f.teamSaid ? `. The team told us${f.teamSaidAt ? ` at ${esc(f.teamSaidAt)}` : ''}: “${esc(f.teamSaid)}”` : ''}.<br><b>Our re-test:</b> ${esc(f.retest)}${f.link ? ` <a href="${root}${esc(f.link)}">Details</a>.` : ''}</li>`).join('')}
   </ul>
   <p class="note"><small>Thank you to these teams. A fault goes on this list only after the team has fixed it and our own re-test passes.</small></p>`;
 }
