@@ -893,3 +893,35 @@ test('found and fixed list: count line, team quote, nothing when empty', async (
   assert.match(html, /id="fixed"/);
   for (const f of FOUND_AND_FIXED) assert.ok(f.asked <= f.fixed, `${f.team}: fixed before it was reported`);
 });
+
+test('found and fixed: count cell in the page head and a line on each fixed team page', async () => {
+  const { FOUND_AND_FIXED } = await import('../src/litmus/page.js');
+  const day = (d) => Date.UTC(2026, 11, d);
+  const f = FOUND_AND_FIXED[0];
+  const snap = (d, usd) => ({ block: 100 + d, hash: `0x${d}`, ts: day(d), enabled: [f.netuid, 53], deposits: [{ netuid: f.netuid, hotkey: 'aHot', coldkey: 'A', balance: 0n }],
+    spent: [{ netuid: f.netuid, service: 's', hotkey: 'aHot', amount: BigInt(usd) * USD }, { netuid: 53, service: 't', hotkey: 'bHot', amount: BigInt(usd) * USD }], routes: [] });
+  const series = [snap(1, 100), snap(8, 300)];
+  const receipts = [{ publish: true, date: '2026-12-10', service: 'Engy', netuid: 53, rail: 'Gamma, no sign-up', paidUsd: 1.11, arrived: 'Yes', chargeMatched: true, finding: 'Arrived.' }];
+  const site = buildSite(computeMetrics(series.at(-1), [], series), series, { receipts });
+  assert.match(site['index.html'], new RegExp(`<span class="cname">Found and fixed</span><b>${FOUND_AND_FIXED.length} faults</b>`));
+  assert.match(site[`sn/${f.netuid}.html`], /Found and fixed: /);
+  assert.doesNotMatch(site['sn/53.html'], /Found and fixed: /);
+});
+
+test('found and fixed links a team only when its subnet page exists', async () => {
+  const { foundAndFixed } = await import('../src/litmus/page.js');
+  const list = [{ netuid: 84, team: 'SN84 Soren', failed: 'a', asked: '2026-12-26', askedNote: 'b', fixed: '2026-12-28', fixedNote: 'c', retest: 'd' }];
+  assert.doesNotMatch(foundAndFixed(list, '', { subnets: [] }), /sn\/84\.html/);
+  assert.match(foundAndFixed(list, '', { subnets: [{ netuid: 84, spentUsd: 5 }] }), /sn\/84\.html/);
+});
+
+test('last real-sized job line: only for teams with one, never a zero', async () => {
+  const { lastRealJobLine, LAST_REAL_JOB } = await import('../src/litmus/page.js');
+  assert.equal(lastRealJobLine(99999), null);
+  for (const [n, j] of Object.entries(LAST_REAL_JOB)) {
+    assert.ok(j.of > 0 && j.worked <= j.of, `SN${n}`);
+    assert.match(lastRealJobLine(Number(n)), /^Our last real-sized job here, Dec \d+, \d{4}: \d+ of \d+ /);
+  }
+  assert.match(lastRealJobLine(53), /matched the price list/);
+  assert.match(lastRealJobLine(34), /worked\.$/);
+});
