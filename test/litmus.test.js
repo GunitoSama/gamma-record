@@ -923,4 +923,5 @@ test('last real-sized job line: only for teams with one, never a zero', async ()
     assert.match(lastRealJobLine(Number(n)), /^Our last real-sized job here, Dec \d+, \d{4}: \d+ of \d+ /);
   }
   assert.match(lastRealJobLine(53), /matched the price list/);
+  assert.match(lastRealJobLine(34), /worked\.$/);
 });

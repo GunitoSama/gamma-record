@@ -992,8 +992,9 @@ export const LAST_REAL_JOB = {
 export function lastRealJobLine(netuid) {
   const j = LAST_REAL_JOB[netuid];
   if (!j) return null;
-  const charge = j.charge === 'matched' ? 'The charge matched the price list.' : j.charge === 'unchecked' ? 'We did not check the charge against a price list.' : j.charge;
-  return `Our last real-sized job here, ${niceDate(j.date)}: ${j.worked} of ${j.of} ${j.what} worked. ${charge}`;
+  // Where the listing gives no price to compare with, the line says nothing about the charge.
+  const charge = j.charge === 'matched' ? ' The charge matched the price list.' : j.charge === 'unchecked' ? '' : ` ${j.charge}`;
+  return `Our last real-sized job here, ${niceDate(j.date)}: ${j.worked} of ${j.of} ${j.what} worked.${charge}`;
 }
 
 const firstAsked = (list) => list.map((f) => f.asked).sort()[0];
