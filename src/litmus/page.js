@@ -118,20 +118,32 @@ export function weeklyFindings(feed, series) {
   const totalBefore = [...before.values()].reduce((t, v) => t + v, 0);
   const added = feed.totals.spentUsd - totalBefore;
   const lines = [`$${Math.round(added).toLocaleString('en-US')} was spent in the last 7 days, bringing the total to $${feed.totals.spentUsd.toLocaleString('en-US')}.`];
-  // A team buying its own service is not ranked as a subnet taking in money. With one such team the week's
-  // buyback is taken off its subnet; with several the split is not known, so nothing is taken off.
-  const buybacks = feed.teamBuybacks ?? [];
-  const ownWeek = buybacks.length === 1 && feed.demandSignals?.buybackWeekUsd > 0 ? feed.demandSignals.buybackWeekUsd : 0;
-  const ownNetuid = ownWeek > 0 ? buybacks[0].netuid : null;
+  // A team buying its own service is not ranked as a subnet taking in money, so each team's buyback this week is taken
+  // off its subnet. A team whose first buyback came inside the week bought all of its listed amount this week. The rest
+  // of the week's buyback total belongs to the older entry when there is exactly one; with several older entries the
+  // split is not known, so nothing more is taken off.
+  const buybacks = (feed.teamBuybacks ?? []).filter((b) => b.usd > 0);
+  const weekTotal = feed.demandSignals?.buybackWeekUsd > 0 ? feed.demandSignals.buybackWeekUsd : 0;
+  const since = day(then.ts);
+  const ownBy = new Map();
+  if (weekTotal > 0) {
+    const recent = buybacks.filter((b) => b.paidOn && b.paidOn >= since);
+    const older = buybacks.filter((b) => !(b.paidOn && b.paidOn >= since));
+    for (const b of recent) ownBy.set(b.netuid, b.usd);
+    const left = weekTotal - recent.reduce((t, b) => t + b.usd, 0);
+    if (older.length === 1 && left >= 1) ownBy.set(older[0].netuid, left);
+  }
+  const ownWeek = [...ownBy.values()].reduce((t, v) => t + v, 0);
+  const ownNames = buybacks.filter((b) => ownBy.has(b.netuid)).map((b) => label(b.netuid)).join(' and ');
   const movers = feed.subnets
-    .map((s) => ({ s, gain: s.spentUsd - (before.get(s.netuid) ?? 0) - (s.netuid === ownNetuid ? ownWeek : 0) }))
+    .map((s) => ({ s, gain: s.spentUsd - (before.get(s.netuid) ?? 0) - (ownBy.get(s.netuid) ?? 0) }))
     .filter((m) => m.gain >= 1)
     .sort((a, b) => b.gain - a.gain);
   const rest7 = added - ownWeek;
   if (movers.length > 0 && rest7 > 0) {
     const top = movers[0];
     lines.push(ownWeek > 0
-      ? `Not counting ${buybackTeams(feed)}'s own buyback, ${label(top.s.netuid)} took in the most: $${Math.round(top.gain).toLocaleString('en-US')}, or ${Math.round((top.gain / rest7) * 100)}% of the rest of the week's spending.`
+      ? `Not counting ${ownNames}'s own buyback, ${label(top.s.netuid)} took in the most: $${Math.round(top.gain).toLocaleString('en-US')}, or ${Math.round((top.gain / rest7) * 100)}% of the rest of the week's spending.`
       : `${label(top.s.netuid)} took in the most: $${Math.round(top.gain).toLocaleString('en-US')}, or ${Math.round((top.gain / added) * 100)}% of the week's spending.`);
     const rest = movers.slice(1, 4).map((m) => `${label(m.s.netuid)} +$${Math.round(m.gain).toLocaleString('en-US')}`);
     if (rest.length > 0) lines.push(`Next: ${rest.join(', ')}.`);
