@@ -1035,7 +1035,8 @@ export function foundAndFixed(list = FOUND_AND_FIXED, root = '', feed = null) {
   <ul class="findings">${list.map((f) => `
     <li><b>${hasPage(f.netuid) ? `<a href="${root}sn/${f.netuid}.html">${esc(f.team)}</a>` : esc(f.team)}</b> <small>· fixed ${esc(niceDate(f.fixed))}</small><br><b>What failed:</b> ${esc(f.failed)}<br><b>We reported it:</b> ${esc(f.askedNote)}.<br><b>The team fixed it:</b> ${esc(f.fixedNote.charAt(0).toUpperCase() + f.fixedNote.slice(1))}${f.teamSaid ? `. The team told us${f.teamSaidAt ? ` at ${esc(f.teamSaidAt)}` : ''}: “${esc(f.teamSaid)}”` : ''}.<br><b>Our re-test:</b> ${esc(f.retest)}${f.link ? ` <a href="${root}${esc(f.link)}">Details</a>.` : ''}</li>`).join('')}
   </ul>
-  <p class="note"><small>Thank you to these teams. A fault goes on this list only after the team has fixed it and our own re-test passes.</small></p>`;
+  <p class="note"><small>Thank you to these teams. A fault goes on this list only after the team has fixed it and our own re-test passes.</small></p>
+  <p class="note"><small>Teams: shipping a fix or a change? Say so in your subnet's channel in the Bittensor Discord and we will buy it that day and tell you what a paying customer got.</small></p>`;
 }
 
 function generalFindings(list, { short = false } = {}) {
