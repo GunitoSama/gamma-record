@@ -927,3 +927,20 @@ test('last real-sized job line: only for teams with one, never a zero', async ()
   assert.match(lastRealJobLine(53), /matched the price list/);
   assert.match(lastRealJobLine(34), /worked\.$/);
 });
+
+test('weekly findings take each team buyback off its own subnet, with two buyback teams', async () => {
+  const { weeklyFindings } = await import('../src/litmus/page.js');
+  const g = (usd) => BigInt(Math.round(usd * 1e9));
+  const snap = (ts, rows) => ({ ts, spent: rows.map(([netuid, usd]) => ({ netuid, hotkey: 'x', amount: g(usd) })) });
+  const series = [];
+  for (let i = 0; i < 8; i++) series.push(snap(Date.UTC(2026, 11, 24 + i), [[53, 115287], [64, 1000 + i * 100], [23, i === 7 ? 452 : 7]]));
+  const feed = {
+    totals: { spentUsd: 115287 + 1700 + 452 },
+    subnets: [{ netuid: 53, spentUsd: 115287 }, { netuid: 64, spentUsd: 1700 }, { netuid: 23, spentUsd: 452 }],
+    teamBuybacks: [{ netuid: 53, usd: 115287, paidOn: '2026-12-19' }, { netuid: 23, usd: 445, paidOn: '2026-12-31' }],
+    demandSignals: { buybackWeekUsd: 445 },
+  };
+  const text = weeklyFindings(feed, series).join(' ');
+  assert.match(text, /Not counting SN23 Trishool's own buyback, SN64 Chutes took in the most: \$700/);
+  assert.doesNotMatch(text, /SN23 Trishool \+\$4/);
+});
