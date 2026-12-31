@@ -892,6 +892,7 @@ test('found and fixed list: count line, team quote, nothing when empty', async (
   const html = foundAndFixed();
   assert.match(html, new RegExp(`${FOUND_AND_FIXED.length} faults reported to teams and fixed since Dec 22`));
   assert.match(html, /“Should work fine now”/);
+  assert.match(html, /Teams: shipping a fix or a change\? Say so in your subnet's channel in the Bittensor Discord and we will buy it that day and tell you what a paying customer got\./);
   assert.match(html, /id="fixed"/);
   for (const f of FOUND_AND_FIXED) assert.ok(f.asked <= f.fixed, `${f.team}: fixed before it was reported`);
 });
