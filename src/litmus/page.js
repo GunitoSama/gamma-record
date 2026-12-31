@@ -141,7 +141,7 @@ export function weeklyFindings(feed, series) {
   const quiet = feed.subnets.filter((s) => (before.get(s.netuid) ?? 0) >= 100 && s.spentUsd - (before.get(s.netuid) ?? 0) < 1);
   if (quiet.length > 0) lines.push(`No new spending this week on ${quiet.map((s) => label(s.netuid)).join(', ')}.`);
   const g = feed.demandSignals;
-  if (g && g.buybackWeekUsd > 0) lines.push(`${usd(g.buybackWeekUsd)} of this week's spending was ${buybackTeams(feed) || 'a subnet team'} ${buyingOwn(feed)}. It is counted as a team's own buyback, not as outside money.`);
+  if (g && g.buybackWeekUsd > 0) lines.push(`${usd(g.buybackWeekUsd)} of this week's spending was ${(feed.teamBuybacks ?? []).length === 1 ? `${buybackTeams(feed)} buying its own service` : 'subnet teams buying their own service (see Team buybacks)'}. It is counted as a team's own buyback, not as outside money.`);
   if (g && typeof g.outsideWeekUsd === 'number' && g.outsideTopWalletWeek) {
     const w = g.outsideTopWalletWeek;
     lines.push(`Outside money this week: $${g.outsideWeekUsd.toLocaleString('en-US')}. ${topWalletSentence(w)}${w.outsideShareWeekWithout === null || typeof g.outsideShareWeek !== 'number' ? '' : ` Outside share of the week: ${Math.round(g.outsideShareWeek * 100)}%, or ${Math.round(w.outsideShareWeekWithout * 100)}% without that wallet.`}`);
