@@ -882,6 +882,8 @@ test('team buybacks list shows dated rows with their source, and nothing when th
   assert.match(html, /Confirmed by Engy&#39;s founder|Confirmed by Engy's founder/);
   assert.ok(html.includes('never relabel') || html.includes('We never relabel'));
   assert.match(BUYBACK_RULE, /December 28, 2026/);
+  const later = buybackList({ teamBuybacks: [{ netuid: 53, usd: 115287, paidOn: '2026-12-19', source: 'Founder email', updates: ['Dec 30, 2026: team statement; we have not checked it.'] }] });
+  assert.match(later, /Founder email<br><small>Dec 30, 2026: team statement; we have not checked it\.<\/small>/);
 });
 
 test('found and fixed list: count line, team quote, nothing when empty', async () => {

@@ -196,7 +196,7 @@ export function buildFeed(report, series = []) {
     // Payments counted as a team buying its own service, and why: the team's own statement, or proof on the chain.
     teamBuybacks: report.subnets.filter((s) => s.buybackSpentUsd > 0).map((s) => {
       const entry = TEAM_BUYBACKS.find((b) => b.netuid === s.netuid);
-      return { netuid: s.netuid, name: SUBNET_NAMES[s.netuid] ?? null, usd: Math.round(s.buybackSpentUsd), basis: entry?.basis ?? null, saidOn: entry?.saidOn ?? null, paidOn: entry?.paidOn ?? null, source: entry?.source ?? null };
+      return { netuid: s.netuid, name: SUBNET_NAMES[s.netuid] ?? null, usd: Math.round(s.buybackSpentUsd), basis: entry?.basis ?? null, saidOn: entry?.saidOn ?? null, paidOn: entry?.paidOn ?? null, source: entry?.source ?? null, updates: entry?.updates ?? [] };
     }),
     demandSignals: feedSignals(report.signals),
     trend: withOutside(spendTrend(series), report.signals),
@@ -1338,7 +1338,7 @@ export function buybackList(feed, root = '') {
           <th scope="row"><a href="${root}sn/${b.netuid}.html">${badge(b.netuid)}</a></th>
           <td data-l="Paid">${esc(b.paidOn ? niceDate(b.paidOn) : '—')}</td>
           <td class="n" data-l="Amount">${usd(b.usd)}</td>
-          <td data-l="Source">${esc(b.source ?? '—')}</td>
+          <td data-l="Source">${esc(b.source ?? '—')}${(b.updates ?? []).map((u) => `<br><small>${esc(u)}</small>`).join('')}</td>
         </tr>`).join('')}
       </tbody>
     </table>
