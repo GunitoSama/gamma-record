@@ -61,6 +61,7 @@ function emissionWallets(snapshot, series) {
 export const TEAM_BUYBACKS = [
   { netuid: 53, minUsd: 100000, saidOn: '2026-12-19', basis: 'team statement', paidOn: '2026-12-19', source: "Confirmed by Engy's founder, by email, Dec 19, 2026",
     updates: ["Dec 30, 2026: Engy said in the Bittensor Discord that this was a revenue-funded buyback, a catch-up on usage revenue since its last burn on Nov 21, and not funded by staking rewards or emissions. This is the team's own statement; we have not checked it."] },
+  { netuid: 23, minUsd: 400, saidOn: '2026-12-31', basis: 'team statement', paidOn: '2026-12-31', source: "Trishool's team said so in the Bittensor Discord, Dec 31, 2026: a $450 Gamma buyback from revenue, with more to follow. This is the team's own statement; we have not checked where the money came from." },
 ];
 
 // Which wallet each entry stands for, judged on the latest reading. Returns Map(netuid -> Set of wallets).
