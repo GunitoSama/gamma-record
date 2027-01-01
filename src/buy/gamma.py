@@ -73,13 +73,25 @@ def svc(netuid):
 RATE_LIMIT_MARK = "rate limited this source"
 
 
-def btcli(*args, wallet=False, timeout=300):
+# Seconds one btcli command may take. The hourly panel sets BTCLI_TIMEOUT lower (Jan 1: one
+# hung call ran the 15-minute job out and the hour lost every receipt). A command that runs out
+# of time is stopped and recorded with rc 124, so the other services in the run still finish.
+DEFAULT_BTCLI_TIMEOUT = int(os.environ.get("BTCLI_TIMEOUT") or 300)
+
+
+def btcli(*args, wallet=False, timeout=None):
+    timeout = timeout or DEFAULT_BTCLI_TIMEOUT
     cmd = ["btcli", "--json", "-y", *args] + (WALLET if wallet else [])
     started = time.time()
     # The public chain node limits new connections per minute. Hitting that limit is our
     # side, not the service's, so wait and retry instead of logging a false failure.
     for attempt in range(4):
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            print(f"  timed out after {timeout}s: {' '.join(args)[:160]}", flush=True)
+            return {"cmd": " ".join(a for a in args), "rc": 124, "secs": round(time.time() - started, 2), "body": None,
+                    "stderr": f"no answer within {timeout} seconds; stopped by our script", "timed_out": True}
         if RATE_LIMIT_MARK not in (proc.stdout + proc.stderr):
             break
         time.sleep(60 + 15 * attempt)
