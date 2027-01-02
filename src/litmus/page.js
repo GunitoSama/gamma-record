@@ -965,6 +965,18 @@ export function teamAnswers(list = TEAM_ANSWERS, root = '') {
 // Newest first. Times are UTC.
 export const FOUND_AND_FIXED = [
   {
+    netuid: 34,
+    team: 'SN34 Yugos',
+    failed: 'Every request returned HTTP 503, "The routing release requires review", from Dec 31, 00:13 UTC.',
+    asked: '2026-12-31',
+    askedNote: 'Dec 31, 11:00 UTC, in the Bittensor Discord',
+    fixed: '2026-12-31',
+    fixedNote: 'working again from Dec 31, 17:57 UTC, about 17.6 hours after it started',
+    teamSaid: 'Fixed! thanks',
+    teamSaidAt: '17:52 UTC',
+    retest: '6 of 6 answered on Dec 31 (5 ordinary requests and 1 long one); every hourly request since has worked: 76 of 76 to Jan 2, 11:34 UTC.',
+  },
+  {
     netuid: 31,
     team: 'SN31 Recall',
     failed: 'Grounded answers came back "Insufficient evidence" though the records held the answer: 2 of 4 answered on Dec 27, 0 of 16 on Dec 29.',
@@ -1165,6 +1177,7 @@ ${footer('', list.length > 0)}
 // "What's new": one dated list of everything added or changed on the site, newest first. Purchases, buying tips and
 // team answers are taken from the records above. Method changes, corrections and new sections are written here by hand.
 export const CHANGES = [
+  { date: '2027-01-02', kind: 'Found and fixed', title: 'SN34 Yugos, second fix', text: 'Every Yugos request returned HTTP 503 from Dec 31, 00:13 UTC. We reported it in the Bittensor Discord at 11:00 UTC and the team fixed it the same day: working again from 17:57 UTC. Our re-test answered 6 of 6, and every hourly request since has worked.', link: 'index.html#fixed' },
   { date: '2026-12-31', kind: 'Team statement', title: 'SN23 Trishool in Team buybacks', text: 'Trishool said it made a $450 Gamma buyback from revenue and named the wallet. That wallet\'s spending at Trishool is now counted as the team\'s own buyback, not outside money. The team\'s own statement; we have not checked where the money came from.', link: 'index.html#buybacks' },
   { date: '2026-12-31', kind: 'Team statement', title: 'SN53 Engy buyback source', text: 'Engy said in the Bittensor Discord that its Dec 19 buyback was funded from revenue. Added to its Team buybacks row as the team\'s own statement.', link: 'index.html#buybacks' },
   { date: '2026-12-30', kind: 'Found and fixed', title: 'SN31 Recall', text: 'Grounded answers that came back "Insufficient evidence" (2 of 4 answered on Dec 27, 0 of 16 on Dec 29) were fixed by the team on Dec 30. Our two re-tests answered 8 of 8.', link: 'index.html#fixed' },
@@ -1647,7 +1660,8 @@ export function buildSubnetHtml(feed, s, trend, receipts = [], checks = null) {
     s.emissionShare === null || s.emissionShare === undefined ? null : s.emissionSpentUsd > 0 ? `${usd(s.emissionSpentUsd)} of that (${pct(s.emissionShare)}) was paid by other subnets from their own token emissions. ${usd(s.outsideSpentUsd)} was outside money.` : 'None of it was paid by other subnets from their emissions.',
     TEAM_STATEMENTS[s.netuid] ? `${TEAM_STATEMENTS[s.netuid].says} This is the team's own statement, made by ${TEAM_STATEMENTS[s.netuid].source}. We have not measured it: the figures on this page count Gamma payments only.` : null,
     lastRealJobLine(s.netuid),
-    FOUND_AND_FIXED.filter((x) => x.netuid === s.netuid).map((x) => `Found and fixed: ${x.failed} We reported it to the team on ${x.askedNote.replace(/, in the Bittensor Discord$/, '')}. The team fixed it: ${x.fixedNote.charAt(0).toUpperCase() + x.fixedNote.slice(1)}${x.teamSaid ? `; the team told us${x.teamSaidAt ? ` at ${x.teamSaidAt}` : ''}: “${x.teamSaid}”` : ''}. Our re-test: ${x.retest}`)[0] ?? null,
+    // A team can be on the list more than once (newest first); its page shows every entry.
+    FOUND_AND_FIXED.filter((x) => x.netuid === s.netuid).map((x) => `Found and fixed: ${x.failed} We reported it to the team on ${x.askedNote.replace(/, in the Bittensor Discord$/, '')}. The team fixed it: ${x.fixedNote.charAt(0).toUpperCase() + x.fixedNote.slice(1)}${x.teamSaid ? `; the team told us${x.teamSaidAt ? ` at ${x.teamSaidAt}` : ''}: “${x.teamSaid}”` : ''}. Our re-test: ${x.retest}`).join(' ') || null,
     hasBuyback(s) ? `${usd(s.buybackSpentUsd)} of the spending was ${SUBNET_NAMES[s.netuid] ?? 'the team'}'s own buyback: Gamma the team bought and spent at its own service, by its own statement. It is not counted as outside money.` : null,
     s.outsideSpentUsd > 0 && s.outsideTopWalletShare !== null && s.outsideTopWalletShare !== undefined ? `The largest outside wallet paid ${usd(s.outsideTopWalletUsd)} of the outside money here (${sharePct(s.outsideTopWalletShare)}).` : null,
     `${s.payers}${s.payersUnconfirmed ? ' or fewer' : ''} ${s.payers === 1 && !s.payersUnconfirmed ? 'wallet has' : 'wallets have'} paid.${s.topWalletShare !== null && s.payers > 1 ? ` The largest one accounts for ${pct(s.topWalletShare)} of the spending.` : ''}`,
